@@ -212,6 +212,23 @@ class CatalogTest {
     }
 
     @Test
+    fun mercedesClasseCW203() {
+        // VIN fictif de Classe C W203 (WDB 203 …) : modèle et génération reconnus, motorisation à choisir, pas d'année chez Mercedes.
+        val v = com.cardeck.app.data.Vin.decode("WDB2037161F123456", 2026)!!
+        assertEquals("Mercedes-Benz", v.brand)
+        assertEquals("Classe C", v.model)
+        assertEquals("W203", v.generation)
+        assertNull(v.templateId)
+        assertNull(v.year)
+        val w203 = CATALOG.first { it.name == "Mercedes-Benz" }.models.first { it.name == "Classe C" }.generations.first { it.name == "W203" }
+        val c30 = w203.variants.single { it.engine == "C 30 CDI AMG" }
+        assertEquals("231 ch", c30.power)
+        assertEquals("Diesel", c30.fuel)
+        // Générations dans l'ordre chronologique : W203 avant W204.
+        assertEquals("W203", CATALOG.first { it.name == "Mercedes-Benz" }.models.first { it.name == "Classe C" }.generations.first().name)
+    }
+
+    @Test
     fun profilClioV() {
         val clio = com.cardeck.app.data.CLIO_V_TCE90
         // Même identifiant que la motorisation du catalogue : le profil dédié la remplace, à sa place.

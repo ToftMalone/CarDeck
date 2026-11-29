@@ -102,6 +102,8 @@ object Vin {
         ModelCode("Suzuki", "ZC33S", "Suzuki", "Swift", "Sport ZC33S"),
         ModelCode("Suzuki", "ZC32S", "Suzuki", "Swift", "Sport ZC32S"),
         ModelCode("Renault", "RJA", "Renault", "Clio", "V"),
+        // Mercedes : caractères 4 à 6 = série du châssis (203 = Classe C W203, berline, break et coupé sport).
+        ModelCode("Mercedes-Benz", "203", "Mercedes-Benz", "Classe C", "W203"),
     )
 
     /**
