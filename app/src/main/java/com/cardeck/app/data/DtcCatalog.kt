@@ -313,8 +313,19 @@ object DtcCatalog {
 
     val all: Collection<DtcInfo> get() = map.values
 
-    /** Informations sur un code ; renvoie une fiche générique si le code n'est pas répertorié. */
-    fun info(code: String): DtcInfo = map[code] ?: unknown(code)
+    /**
+     * Informations sur un code ; [brand] (marque du véhicule) donne la priorité aux codes propres à la marque ([DtcBrands]).
+     * Renvoie une fiche générique si le code n'est pas répertorié.
+     */
+    fun info(code: String, brand: String? = null): DtcInfo = DtcBrands.info(code, brand) ?: map[code] ?: unknown(code)
+
+    /** Tous les codes, avec ceux propres à [brand] à la place des définitions génériques. */
+    fun all(brand: String?): Collection<DtcInfo> {
+        val own = DtcBrands.all(brand)
+        if (own.isEmpty()) return map.values
+        val codes = own.mapTo(HashSet()) { it.code }
+        return own + map.values.filter { it.code !in codes }
+    }
 
     private fun unknown(code: String): DtcInfo {
         // Codes constructeur (SAE J2012) : P1 / P3, et B1 / B2, C1 / C2, U1 / U2.

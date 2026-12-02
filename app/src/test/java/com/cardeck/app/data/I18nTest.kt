@@ -92,6 +92,29 @@ class I18nTest {
     }
 
     @Test
+    fun codesSuzukiTraduits() {
+        val infos = DtcBrands.all("Suzuki")
+        assertTrue(infos.size >= 9)
+        for (l in Lang.entries.drop(1)) {
+            I18n.lang = l
+            for (i in infos) for (t in listOfNotNull(i.title, i.desc) + i.causes + i.recos)
+                assertTrue("${l.code} ${i.code} : $t", tr(t) != t)
+        }
+        I18n.lang = Lang.Fr
+    }
+
+    @Test
+    fun codesParMarque() {
+        assertEquals("Capteur de courant de la batterie : caractéristiques anormales", DtcCatalog.info("P0A5A", "SUZUKI").title)
+        assertTrue(DtcCatalog.info("P0A5A", "Peugeot").title != DtcCatalog.info("P0A5A", "Suzuki").title)
+        assertEquals(DtcCatalog.info("P0A5A").title, DtcCatalog.info("P0A5A", null).title)
+        assertTrue(DtcCatalog.info("B1A30", "Suzuki").known)
+        val all = DtcCatalog.all("Suzuki")
+        assertEquals(1, all.count { it.code == "P0A5A" })
+        assertEquals("Capteur de courant de la batterie : caractéristiques anormales", all.first { it.code == "P0A5A" }.title)
+    }
+
+    @Test
     fun codesDetaillesTraduits() {
         val info = DtcCatalog.info("P0420")
         I18n.lang = Lang.En

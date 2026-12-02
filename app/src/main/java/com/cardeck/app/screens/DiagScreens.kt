@@ -137,10 +137,11 @@ fun DiagScreen(vm: AppViewModel) {
             if (ph == "search") {
                 // Filtre recalculé seulement quand le texte change (pas à chaque rafraîchissement de la page) : saisie fluide.
                 // Titre et système en français et dans la langue affichée ; les codes qui commencent par la saisie d'abord.
-                val res = remember(q, com.cardeck.app.data.I18n.lang) {
-                    DtcCatalog.all.filter { (it.code + " " + it.title + " " + it.sys.label + " " + tr(it.title) + " " + tr(it.sys.label)).lowercase().contains(q) }
+                val brand = v.template.brand
+                val res = remember(q, com.cardeck.app.data.I18n.lang, brand) {
+                    DtcCatalog.all(brand).filter { (it.code + " " + it.title + " " + it.sys.label + " " + tr(it.title) + " " + tr(it.sys.label)).lowercase().contains(q) }
                         .sortedBy { !it.code.lowercase().startsWith(q) }
-                        .ifEmpty { if (Regex("[pcbu][0-9a-f]{4}").matches(q)) listOf(DtcCatalog.info(q.uppercase())) else emptyList() }
+                        .ifEmpty { if (Regex("[pcbu][0-9a-f]{4}").matches(q)) listOf(DtcCatalog.info(q.uppercase(), brand)) else emptyList() }
                 }
                 T(if (res.isEmpty()) "Aucun code ne correspond" else "${res.size} résultat${if (res.size > 1) "s" else ""}", 14, c.onv, 500, Modifier.padding(start = 4.dp, top = 4.dp, bottom = 10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -197,7 +198,7 @@ fun DiagScreen(vm: AppViewModel) {
                 }
                 DiagActions(vm, v, connected) { dialog = true }
             } else {
-                val infos = scan.codes.map { it to DtcCatalog.info(it.code) }
+                val infos = scan.codes.map { it to DtcCatalog.info(it.code, v.template.brand) }
                 val counts = Severity.entries.associateWith { s -> infos.count { it.second.sev == s } }
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CdChip("Tous · ${infos.size}", vm.filter == "all") { vm.filter = "all" }
@@ -428,7 +429,7 @@ fun DtcDetailScreen(vm: AppViewModel, code: String) {
     val c = Cd.c
     val v = rememberActiveVehicle(vm)
     val scan = rememberLastScan(vm, v?.id)
-    val d = DtcCatalog.info(code)
+    val d = DtcCatalog.info(code, v?.template?.brand)
     val found = scan?.codes?.find { it.code == code }
     val s = sevStyle(d.sev, c)
     val scroll = rememberScrollState()
