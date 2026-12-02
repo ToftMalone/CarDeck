@@ -6,8 +6,11 @@ package com.cardeck.app.data
  *
  * Suzuki — sources :
  * - manuel d'atelier Suzuki Swift Sport ZC33S (traduction russe publiée dans github.com/maltcevrg/zc33s, public/manual) :
- *   P0A5A (section 1A, ECM K14C), C1630 (section 10A, régulateur de vitesse adaptatif), C16A8 (section 10F, DSBS),
- *   avec leurs conditions de détection, causes et modes dégradés ;
+ *   les 465 codes de ses listes de codes défaut (moteur K14C, boîte automatique, ABS/ESP®, direction assistée, régulateur
+ *   adaptatif, DSBS, climatisation, airbags, éclairage, combiné, caméras, BCM, accès sans clé, antidémarrage, réseau CAN).
+ *   Titres et conditions de détection rédigés à partir du manuel dans les 5 langues : ressource dtc_suzuki.txt
+ *   (« CODE|Système|Gravité|titre fr|en|de|ru|es|description fr|en|de|ru|es »). P0A5A, C1630 et C16A8 sont détaillés ci-dessous
+ *   (causes, modes dégradés) ;
  * - relevé d'un calculateur de pression des pneus Continental de Swift 2017-2023 (dataspin.net, cas 100259) : B1A30 à B1A33 ;
  * - relevé d'un calculateur de pression des pneus Continental de Vitara 2017 (github.com/merbanan/rtl_433, discussion 2922) : B1A11.
  */
@@ -24,8 +27,25 @@ object DtcBrands {
     /** Toutes les fiches propres à [brand]. */
     fun all(brand: String?): Collection<DtcInfo> = brand?.let { byBrand[it.lowercase()]?.values }.orEmpty()
 
+    /** Charge les fiches multilingues de [file] (voir le format ci-dessus) pour [brand] et enregistre leurs traductions. */
+    private fun load(brand: String, file: String) {
+        val text = DtcBrands::class.java.classLoader?.getResourceAsStream(file)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+        val translations = HashMap<String, Array<String?>>()
+        for (line in text.lineSequence()) {
+            val p = line.split('|')
+            if (p.size < 13) continue
+            val sys = DtcSystem.entries.find { it.name == p[1] } ?: continue
+            val sev = when (p[2]) { "C" -> Severity.Crit; "L" -> Severity.Low; else -> Severity.Mid }
+            add(brand, p[0], p[3], sys, sev, p[8], emptyList(), emptyList())
+            translations[p[3]] = arrayOf(p[4], p[5], p[6], p[7])
+            translations[p[8]] = arrayOf(p[9], p[10], p[11], p[12])
+        }
+        I18n.register(translations)
+    }
+
     init {
         val s = "Suzuki"
+        load(s, "dtc_suzuki.txt")
 
         // ---- Calculateur moteur (K14C)
         add(

@@ -94,7 +94,8 @@ class I18nTest {
     @Test
     fun codesSuzukiTraduits() {
         val infos = DtcBrands.all("Suzuki")
-        assertTrue(infos.size >= 9)
+        assertEquals(471, infos.size)
+        assertTrue(infos.all { it.desc != null })
         for (l in Lang.entries.drop(1)) {
             I18n.lang = l
             for (i in infos) for (t in listOfNotNull(i.title, i.desc) + i.causes + i.recos)
@@ -109,6 +110,9 @@ class I18nTest {
         assertTrue(DtcCatalog.info("P0A5A", "Peugeot").title != DtcCatalog.info("P0A5A", "Suzuki").title)
         assertEquals(DtcCatalog.info("P0A5A").title, DtcCatalog.info("P0A5A", null).title)
         assertTrue(DtcCatalog.info("B1A30", "Suzuki").known)
+        assertEquals("Électrovanne de la wastegate (WGV) : court-circuit à la masse", DtcCatalog.info("P0245", "Suzuki").title)
+        assertEquals(Severity.Crit, DtcCatalog.info("B1060", "Suzuki").sev)
+        assertTrue(DtcCatalog.info("P0245", "Suzuki").desc!!.endsWith("Détection en 1 cycle de conduite, voyant moteur allumé."))
         val all = DtcCatalog.all("Suzuki")
         assertEquals(1, all.count { it.code == "P0A5A" })
         assertEquals("Capteur de courant de la batterie : caractéristiques anormales", all.first { it.code == "P0A5A" }.title)

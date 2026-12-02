@@ -60,6 +60,9 @@ Reads fault codes (stored, pending, permanent) and freeze frame data, with a bui
 body (B0, B3), chassis (C0, C3) and network (U0, U3), hybrid and electric systems included, each with its system and severity. The most
 common ones are detailed with a description, possible causes and recommendations. Code search included (by code or by words, in your
 language). English titles of the codes beyond P0xxx come from [dtc-database](https://github.com/Wal33D/dtc-database) (MIT licence).
+On a **Suzuki**, **over 470 Suzuki-specific codes** (engine, automatic transmission, ABS/ESP®, power steering, radar and emergency
+braking, airbags, air conditioning, lighting, keyless entry, immobilizer, cameras, tyre pressure…) replace the generic definitions,
+most of them with the detection condition from the Swift Sport ZC33S workshop manual.
 
 **Two levels, for every car**:
 - 🩺 **Basic diagnosis**: the usual OBD codes (engine, warning light, freeze frame), in a few seconds.
