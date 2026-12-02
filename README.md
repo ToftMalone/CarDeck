@@ -150,7 +150,7 @@ Each launch greets you with a different message.
 
 ## Supported vehicles
 
-- **A list of more than 2,000 engines** from 48 brands (Peugeot, Renault, Citroën, Volkswagen, Toyota, Suzuki, BMW, Audi, Porsche,
+- **A list of more than 3,800 engines** from 54 brands (Peugeot, Renault, Citroën, Volkswagen, Toyota, Suzuki, BMW, Audi, Porsche,
   Ferrari…) with their models, generations and petrol, diesel, hybrid and LPG engines.
 - These vehicles use **standard OBD2 data** (RPM, speed, temperatures, pressures, fault diagnosis, trips and cost). The protocol is
   detected automatically on connection.

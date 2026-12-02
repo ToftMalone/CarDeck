@@ -84,6 +84,12 @@ object Vin {
         add("MG", "MG", "LSJ", "SDL")
         add("SsangYong", "SsangYong", "KPT")
         add("BYD", "BYD", "LGX")
+        add("Aston Martin", "Aston Martin", "SCF")
+        add("Bentley", "Bentley", "SCB")
+        add("Lotus", "Lotus", "SCC")
+        add("McLaren", "McLaren", "SBM")
+        add("Rolls-Royce", "Rolls-Royce", "SCA")
+        add("Rover", "Rover", "SAR")
         add("Geely / Polestar", null, "LB3", "LPS", "YSM")
         add("Smart / Mercedes", null, "WMX")
     }
