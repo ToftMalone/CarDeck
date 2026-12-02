@@ -76,6 +76,22 @@ class I18nTest {
     }
 
     @Test
+    fun codesGeneriquesMultilinguesTraduits() {
+        DtcCatalog.info("P0000") // charge la base (et ses traductions)
+        val rows = File("src/main/resources/dtc_generic.txt").readLines().filter { it.isNotBlank() }.map { it.split('|') }
+        assertTrue(rows.size > 8000)
+        for (l in Lang.entries.drop(1)) {
+            I18n.lang = l
+            // Chaque titre est traduit (par strings.tsv s'il y figure déjà, sinon par la base).
+            val wrong = rows.filter { r -> tr(r[3]) == r[3] }
+            assertTrue("${l.code} : ${wrong.size} titres, ex. ${wrong.take(3).map { it[0] }}", wrong.isEmpty())
+            val text = rows.joinToString("\n") { tr(it[3]) }
+            assertTrue("${l.code} : texte français restant", !Regex("\\b(signal bas|circuit de|défaut|capteur|calculateur|plage)\\b").containsMatchIn(text))
+            assertTrue("${l.code} : # restant", '#' !in text)
+        }
+    }
+
+    @Test
     fun codesDetaillesTraduits() {
         val info = DtcCatalog.info("P0420")
         I18n.lang = Lang.En

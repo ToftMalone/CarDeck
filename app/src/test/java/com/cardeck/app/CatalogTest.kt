@@ -197,6 +197,33 @@ class CatalogTest {
         assertTrue(parsed.filter { it.code[2] in '0'..'9' && it.code[3] in '0'..'9' }.all { it.code.drop(1).all(Char::isDigit) })
     }
 
+    @Test
+    fun codesGeneriquesMultilingues() {
+        val text = CatalogTest::class.java.classLoader!!.getResourceAsStream("dtc_generic.txt")!!.bufferedReader().readText()
+        val lines = text.lines().filter { it.isNotBlank() }
+        val codes = ArrayList<String>()
+        com.cardeck.app.data.DtcCatalog.parseMultilingual(text) { info, tr ->
+            codes += info.code
+            assertTrue(info.code, info.title.length > 3 && tr.all { !it.isNullOrBlank() })
+        }
+        assertEquals("Lignes invalides", lines.size, codes.size)
+        assertEquals("Doublons", codes.size, codes.toSet().size)
+        // Uniquement des codes génériques (pas de plages constructeur P1, P30-P33, B1 / B2, C1 / C2, U1 / U2).
+        val generic = Regex("P[02][0-9A-F]{3}|P3[4-9][0-9A-F]{2}|[BCU][03][0-9A-F]{3}")
+        assertTrue(codes.filterNot { generic.matches(it) }.toString(), codes.all { generic.matches(it) })
+        // Aucun recouvrement avec dtc_p0.txt (qui reste la référence pour ses codes).
+        val p0 = CatalogTest::class.java.classLoader!!.getResourceAsStream("dtc_p0.txt")!!.bufferedReader().readLines().map { it.substringBefore('|') }.toSet()
+        assertTrue(codes.none { it in p0 })
+        val d = com.cardeck.app.data.DtcCatalog
+        assertTrue(d.all.size > 9000)
+        assertEquals(com.cardeck.app.data.DtcSystem.Network, d.info("U0100").sys)
+        assertTrue(d.info("U0100").title.startsWith("Perte de communication avec le calculateur moteur"))
+        assertTrue(d.info("P2002").title.contains("filtre à particules", ignoreCase = true))
+        assertTrue(d.info("U0100").known && d.info("C0035").known && d.info("B0001").known)
+        // Les fiches écrites à la main restent prioritaires.
+        assertTrue(d.info("U0101").title == "Perte de communication avec le calculateur de boîte de vitesses")
+    }
+
     // ------------------------------------------------------------ Clio V (relevé de l'explorateur)
 
     @Test

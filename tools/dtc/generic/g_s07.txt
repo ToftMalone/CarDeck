@@ -1,0 +1,259 @@
+Passenger Seat Belt Indicator‖Témoin de ceinture passager‖Gurtwarnleuchte Beifahrer‖Индикатор ремня пассажира‖Testigo del cinturón del pasajero
+Passenger Seat Belt Load Limiter Deployment Control‖Commande du limiteur d'effort de la ceinture passager‖Auslösesteuerung des Gurtkraftbegrenzers Beifahrer‖Управление ограничителем натяжения ремня пассажира‖Control del limitador de carga del cinturón del pasajero
+Passenger Seat Belt Pretensioner # Deployment Control‖Commande de déclenchement du prétensionneur # de ceinture passager‖Auslösesteuerung des Gurtstraffers # Beifahrer‖Управление срабатыванием преднатяжителя # ремня пассажира‖Control de despliegue del pretensor # del cinturón del pasajero
+Passenger Seat Belt Sensor‖Capteur de ceinture passager‖Gurtsensor Beifahrer‖Датчик ремня пассажира‖Sensor del cinturón del pasajero
+Passenger Seat Belt Tension Sensor‖Capteur de tension de la ceinture passager‖Gurtspannungssensor Beifahrer‖Датчик натяжения ремня пассажира‖Sensor de tensión del cinturón del pasajero
+Passenger Seat Occupant Classification Sensor #‖Capteur de classification de l'occupant du siège passager #‖Insassenerkennungssensor Beifahrersitz #‖Датчик классификации пассажира #‖Sensor de clasificación del ocupante del asiento del pasajero #
+Passenger Seat Occupant Position Sensor #‖Capteur de position de l'occupant du siège passager #‖Insassenpositionssensor Beifahrersitz #‖Датчик положения пассажира #‖Sensor de posición del ocupante del asiento del pasajero #
+Passenger Seat Recline Position Restraints Sensor‖Capteur d'inclinaison du dossier passager (airbags)‖Lehnenneigungssensor Beifahrersitz (Airbag)‖Датчик наклона спинки сиденья пассажира (подушки безопасности)‖Sensor de inclinación del respaldo del pasajero (airbags)
+Passenger Seat Track Position Restraints Sensor‖Capteur de position longitudinale du siège passager (airbags)‖Sitzschienenpositionssensor Beifahrersitz (Airbag)‖Датчик продольного положения сиденья пассажира (подушки безопасности)‖Sensor de posición longitudinal del asiento del pasajero (airbags)
+PCV Filter Restriction‖Filtre de réaspiration des vapeurs d'huile (PCV) colmaté‖Verstopfung des Kurbelgehäuseentlüftungsfilters (PCV)‖Засорение фильтра вентиляции картера (PCV)‖Obstrucción del filtro de ventilación del cárter (PCV)
+PCV Heater #‖Réchauffeur du circuit de réaspiration des vapeurs d'huile (PCV) #‖Heizung der Kurbelgehäuseentlüftung (PCV) #‖Подогреватель вентиляции картера (PCV) #‖Calentador de la ventilación del cárter (PCV) #
+PCV Regulator Valve‖Clapet régulateur de réaspiration des vapeurs d'huile (PCV)‖Regelventil der Kurbelgehäuseentlüftung (PCV)‖Регулирующий клапан вентиляции картера (PCV)‖Válvula reguladora de la ventilación del cárter (PCV)
+Pedal Correlation PDS1 and PDS2‖Corrélation des capteurs de pédale PDS1 et PDS2‖Korrelation der Pedalsensoren PDS1 und PDS2‖Корреляция датчиков педали PDS1 и PDS2‖Correlación de los sensores del pedal PDS1 y PDS2
+Pedal Position Sensor #‖Capteur de position de la pédale #‖Pedalpositionssensor #‖Датчик положения педали #‖Sensor de posición del pedal #
+Pedestrian Alert Control Module‖Calculateur d'alerte sonore piétons‖Steuergerät der Fußgängerwarnung‖Блок звукового оповещения пешеходов‖Módulo de control de alerta a peatones
+Pedestrian Alert Speaker #‖Haut-parleur d'alerte piétons #‖Lautsprecher der Fußgängerwarnung #‖Динамик оповещения пешеходов #‖Altavoz de alerta a peatones #
+Piston Cooling Oil‖Huile de refroidissement des pistons‖Kolbenkühlöl‖Масло охлаждения поршней‖Aceite de refrigeración de los pistones
+Piston Cooling Oil Pressure‖Pression d'huile de refroidissement des pistons‖Kolbenkühlöldruck‖Давление масла охлаждения поршней‖Presión del aceite de refrigeración de los pistones
+Planetary Gear Set‖Train épicycloïdal‖Planetengetriebe‖Планетарная передача‖Tren epicicloidal
+Post Catalyst Fuel Trim System Too Lean‖Correction de richesse après catalyseur : mélange trop pauvre‖Gemischkorrektur nach Katalysator: zu mager‖Коррекция смеси после катализатора: слишком бедная‖Corrección de mezcla después del catalizador: demasiado pobre
+Post Catalyst Fuel Trim System Too Rich‖Correction de richesse après catalyseur : mélange trop riche‖Gemischkorrektur nach Katalysator: zu fett‖Коррекция смеси после катализатора: слишком богатая‖Corrección de mezcla después del catalizador: demasiado rica
+Power Steering Control Module - Rear‖Calculateur de direction arrière‖Hinterachslenkungs-Steuergerät‖Блок управления задним подруливанием‖Módulo de control de la dirección trasera
+Power Steering Control Module Processor‖Processeur du calculateur de direction assistée‖Prozessor des Servolenkungs-Steuergeräts‖Процессор блока усилителя руля‖Procesador del módulo de dirección asistida
+Power Steering Control Module Range/Performance – Rear‖Calculateur de direction arrière : plage / performances‖Hinterachslenkungs-Steuergerät: Bereich / Leistung‖Блок заднего подруливания: диапазон / работа‖Módulo de dirección trasera: rango / rendimiento
+Pressure‖Pression‖Druck‖Давление‖Presión
+Pressure Control Solenoid #‖Électrovanne de régulation de pression #‖Druckregel-Magnetventil #‖Соленоид регулирования давления #‖Solenoide de control de presión #
+Pressure Control Solenoid # Data Incompatible‖Données de l'électrovanne de régulation de pression # incompatibles‖Daten des Druckregel-Magnetventils # inkompatibel‖Данные соленоида регулирования давления # несовместимы‖Datos del solenoide de control de presión # incompatibles
+Pressure Control Solenoid # Electrical‖Défaut électrique de l'électrovanne de régulation de pression #‖Elektrischer Fehler des Druckregel-Magnetventils #‖Электрическая неисправность соленоида регулирования давления #‖Fallo eléctrico del solenoide de control de presión #
+Pressure Sensor‖Capteur de pression‖Drucksensor‖Датчик давления‖Sensor de presión
+Pressure Variation‖Variation de pression‖Druckschwankung‖Колебание давления‖Variación de presión
+Propulsion System Inactive Timer‖Minuterie d'inactivité du système de propulsion‖Inaktivitäts-Timer des Antriebssystems‖Таймер неактивности силовой установки‖Temporizador de inactividad del sistema de propulsión
+Propulsion Torque‖Couple de propulsion‖Antriebsmoment‖Тяговый момент‖Par de propulsión
+Proximity Detection‖Détection de proximité‖Näherungserkennung‖Обнаружение приближения‖Detección de proximidad
+PTO‖Prise de force‖Nebenabtrieb‖Коробка отбора мощности‖Toma de fuerza
+PTO Control Module‖Calculateur de prise de force‖Nebenabtriebs-Steuergerät‖Блок управления коробкой отбора мощности‖Módulo de control de la toma de fuerza
+PTO Enable Switch‖Commande d'activation de la prise de force‖Freigabeschalter des Nebenabtriebs‖Выключатель включения отбора мощности‖Interruptor de habilitación de la toma de fuerza
+PTO Engaged Lamp‖Témoin de prise de force engagée‖Kontrollleuchte Nebenabtrieb eingeschaltet‖Индикатор включения отбора мощности‖Testigo de toma de fuerza acoplada
+PTO Engine Shutdown‖Arrêt moteur par la prise de force‖Motorabschaltung durch Nebenabtrieb‖Остановка двигателя от отбора мощности‖Parada del motor por la toma de fuerza
+PTO Speed Selector Sensor/Switch #‖Sélecteur de régime de la prise de force #‖Drehzahlwahlschalter des Nebenabtriebs #‖Переключатель оборотов отбора мощности #‖Selector de velocidad de la toma de fuerza #
+Purge Valve‖Électrovanne de purge du canister‖Tankentlüftungsventil‖Клапан продувки адсорбера‖Válvula de purga del cánister
+PWM for Traction Control‖Signal PWM de l'antipatinage‖PWM-Signal der Antriebsschlupfregelung‖ШИМ-сигнал противобуксовочной системы‖Señal PWM del control de tracción
+Radiator Coolant Temperature Sensor‖Capteur de température du liquide en sortie de radiateur‖Kühlmitteltemperatursensor am Kühleraustritt‖Датчик температуры охлаждающей жидкости радиатора‖Sensor de temperatura del refrigerante del radiador
+Radiator Coolant Temperature/Engine Coolant Temperature Correlation‖Corrélation température radiateur / température du liquide de refroidissement‖Korrelation Kühlertemperatur / Kühlmitteltemperatur‖Корреляция температуры радиатора / температуры охлаждающей жидкости‖Correlación temperatura del radiador / temperatura del refrigerante
+Rear Drive Shaft Speed Sensor‖Capteur de vitesse de l'arbre de transmission arrière‖Drehzahlsensor der hinteren Antriebswelle‖Датчик скорости заднего карданного вала‖Sensor de velocidad del árbol de transmisión trasero
+Rear Tone Wheel‖Cible ABS arrière‖Hinteres Impulsrad‖Задний задающий диск ABS‖Rueda fónica trasera
+Rear Wheel Speed Sensor‖Capteur de vitesse de roue arrière‖Hinterer Raddrehzahlsensor‖Датчик скорости заднего колеса‖Sensor de velocidad de la rueda trasera
+Rear Wheel Speed Sensor Supply‖Alimentation du capteur de vitesse de roue arrière‖Versorgung des hinteren Raddrehzahlsensors‖Питание датчика скорости заднего колеса‖Alimentación del sensor de velocidad de la rueda trasera
+Reductant Consumption‖Consommation d'AdBlue‖AdBlue-Verbrauch‖Расход AdBlue‖Consumo de AdBlue
+Reductant Control Module‖Calculateur d'AdBlue‖AdBlue-Steuergerät‖Блок управления AdBlue‖Módulo de control de AdBlue
+Reductant Control Module Internal Temperature Sensor‖Capteur de température interne du calculateur d'AdBlue‖Interner Temperatursensor des AdBlue-Steuergeräts‖Внутренний датчик температуры блока AdBlue‖Sensor de temperatura interno del módulo de AdBlue
+Reductant Control Module Power Relay De-Energized Performance - Too Early‖Relais d'alimentation du calculateur d'AdBlue coupé trop tôt‖Hauptrelais des AdBlue-Steuergeräts zu früh abgeschaltet‖Реле питания блока AdBlue отключается слишком рано‖Relé de alimentación del módulo de AdBlue desactivado demasiado pronto
+Reductant Control Module Power Relay De-Energized Performance - Too Late‖Relais d'alimentation du calculateur d'AdBlue coupé trop tard‖Hauptrelais des AdBlue-Steuergeräts zu spät abgeschaltet‖Реле питания блока AdBlue отключается слишком поздно‖Relé de alimentación del módulo de AdBlue desactivado demasiado tarde
+Reductant Control Module Power Relay/Relays‖Relais d'alimentation du calculateur d'AdBlue‖Stromversorgungsrelais des AdBlue-Steuergeräts‖Реле питания блока AdBlue‖Relés de alimentación del módulo de AdBlue
+Reductant Control Module Requested MIL Illumination‖Allumage du voyant moteur demandé par le calculateur d'AdBlue‖AdBlue-Steuergerät fordert MIL-Aktivierung an‖Блок AdBlue запросил включение лампы MIL‖El módulo de AdBlue solicitó encender la luz MIL
+Reductant Control Module System Voltage‖Tension d'alimentation du calculateur d'AdBlue‖Systemspannung des AdBlue-Steuergeräts‖Напряжение питания блока AdBlue‖Tensión del módulo de AdBlue
+Reductant Heater #‖Réchauffeur d'AdBlue #‖AdBlue-Heizung #‖Подогреватель AdBlue #‖Calentador de AdBlue #
+Reductant Heater # Current‖Courant du réchauffeur d'AdBlue #‖Strom der AdBlue-Heizung #‖Ток подогревателя AdBlue #‖Corriente del calentador de AdBlue #
+Reductant Heater Control Module‖Calculateur du réchauffeur d'AdBlue‖Steuergerät der AdBlue-Heizung‖Блок управления подогревом AdBlue‖Módulo de control del calentador de AdBlue
+Reductant Heater Control Module Supply Voltage‖Tension d'alimentation du calculateur du réchauffeur d'AdBlue‖Versorgungsspannung des Steuergeräts der AdBlue-Heizung‖Напряжение питания блока подогрева AdBlue‖Tensión de alimentación del módulo del calentador de AdBlue
+Reductant Heater Coolant Control Valve‖Vanne de liquide de refroidissement du réchauffeur d'AdBlue‖Kühlmittelregelventil der AdBlue-Heizung‖Клапан охлаждающей жидкости подогревателя AdBlue‖Válvula de refrigerante del calentador de AdBlue
+Reductant Heater Coolant Control Valve Performance/Stuck‖Vanne de liquide du réchauffeur d'AdBlue : performances / bloquée‖Kühlmittelregelventil der AdBlue-Heizung: Leistung / blockiert‖Клапан охлаждающей жидкости подогревателя AdBlue: работа / заклинивание‖Válvula de refrigerante del calentador de AdBlue: rendimiento / bloqueada
+Reductant Heater Driver‖Étage de commande du réchauffeur d'AdBlue‖Endstufe der AdBlue-Heizung‖Выходной каскад подогревателя AdBlue‖Etapa de control del calentador de AdBlue
+Reductant Heater Relay‖Relais du réchauffeur d'AdBlue‖Relais der AdBlue-Heizung‖Реле подогревателя AdBlue‖Relé del calentador de AdBlue
+Reductant Injection Air Pressure‖Pression d'air d'injection d'AdBlue‖Luftdruck der AdBlue-Einspritzung‖Давление воздуха впрыска AdBlue‖Presión de aire de inyección de AdBlue
+Reductant Injection Air Pressure Control Valve‖Vanne de régulation de la pression d'air d'injection d'AdBlue‖Luftdruckregelventil der AdBlue-Einspritzung‖Клапан регулирования давления воздуха впрыска AdBlue‖Válvula de control de presión de aire de inyección de AdBlue
+Reductant Injection Air Pressure Leakage‖Fuite d'air d'injection d'AdBlue‖Luftleck der AdBlue-Einspritzung‖Утечка воздуха впрыска AdBlue‖Fuga de aire de inyección de AdBlue
+Reductant Injection Air Pressure Sensor #‖Capteur de pression d'air d'injection d'AdBlue #‖Luftdrucksensor der AdBlue-Einspritzung #‖Датчик давления воздуха впрыска AdBlue #‖Sensor de presión de aire de inyección de AdBlue #
+Reductant Injection Air Pressure Sensor A/B Correlation‖Corrélation des capteurs de pression d'air d'injection d'AdBlue A/B‖Korrelation der Luftdrucksensoren A/B der AdBlue-Einspritzung‖Корреляция датчиков давления воздуха впрыска AdBlue A/B‖Correlación de los sensores de presión de aire de inyección de AdBlue A/B
+Reductant Injection Air Pump‖Pompe à air d'injection d'AdBlue‖Luftpumpe der AdBlue-Einspritzung‖Воздушный насос впрыска AdBlue‖Bomba de aire de inyección de AdBlue
+Reductant Injection Valve Circuit High Bank # Unit #‖Injecteur d'AdBlue : signal haut (banc #, unité #)‖AdBlue-Einspritzventil: Kreis hoch (Bank #, Einheit #)‖Форсунка AdBlue: высокий уровень цепи (ряд #, блок #)‖Inyector de AdBlue: circuito alto (banco #, unidad #)
+Reductant Injection Valve Circuit Low Bank # Unit #‖Injecteur d'AdBlue : signal bas (banc #, unité #)‖AdBlue-Einspritzventil: Kreis niedrig (Bank #, Einheit #)‖Форсунка AdBlue: низкий уровень цепи (ряд #, блок #)‖Inyector de AdBlue: circuito bajo (banco #, unidad #)
+Reductant Injection Valve Circuit Range/Performance Bank # Unit #‖Injecteur d'AdBlue : plage / performances (banc #, unité #)‖AdBlue-Einspritzventil: Bereich / Leistung (Bank #, Einheit #)‖Форсунка AdBlue: диапазон / работа (ряд #, блок #)‖Inyector de AdBlue: rango / rendimiento (banco #, unidad #)
+Reductant Injection Valve Circuit/Open Bank # Unit #‖Injecteur d'AdBlue : circuit ouvert (banc #, unité #)‖AdBlue-Einspritzventil: Kreis offen (Bank #, Einheit #)‖Форсунка AdBlue: обрыв цепи (ряд #, блок #)‖Inyector de AdBlue: circuito abierto (banco #, unidad #)
+Reductant Injection Valve Stuck Closed Bank # Unit #‖Injecteur d'AdBlue bloqué fermé (banc #, unité #)‖AdBlue-Einspritzventil geschlossen blockiert (Bank #, Einheit #)‖Форсунка AdBlue заклинила закрытой (ряд #, блок #)‖Inyector de AdBlue bloqueado cerrado (banco #, unidad #)
+Reductant Injection Valve Stuck Open Bank # Unit #‖Injecteur d'AdBlue bloqué ouvert (banc #, unité #)‖AdBlue-Einspritzventil offen blockiert (Bank #, Einheit #)‖Форсунка AdBlue заклинила открытой (ряд #, блок #)‖Inyector de AdBlue bloqueado abierto (banco #, unidad #)
+Reductant Leakage‖Fuite d'AdBlue‖AdBlue-Leckage‖Утечка AdBlue‖Fuga de AdBlue
+Reductant Level‖Niveau d'AdBlue‖AdBlue-Füllstand‖Уровень AdBlue‖Nivel de AdBlue
+Reductant Level Sensor #‖Capteur de niveau d'AdBlue #‖AdBlue-Füllstandsensor #‖Датчик уровня AdBlue #‖Sensor de nivel de AdBlue #
+Reductant Level Sensor A/B Correlation‖Corrélation des capteurs de niveau d'AdBlue A/B‖Korrelation der AdBlue-Füllstandsensoren A/B‖Корреляция датчиков уровня AdBlue A/B‖Correlación de los sensores de nivel de AdBlue A/B
+Reductant Metering Unit #‖Module de dosage d'AdBlue #‖AdBlue-Dosiereinheit #‖Дозатор AdBlue #‖Unidad dosificadora de AdBlue #
+Reductant Metering Unit Heater‖Réchauffeur du module de dosage d'AdBlue‖Heizung der AdBlue-Dosiereinheit‖Подогреватель дозатора AdBlue‖Calentador de la unidad dosificadora de AdBlue
+Reductant Metering Unit Temperature Sensor‖Capteur de température du module de dosage d'AdBlue‖Temperatursensor der AdBlue-Dosiereinheit‖Датчик температуры дозатора AdBlue‖Sensor de temperatura de la unidad dosificadora de AdBlue
+Reductant No Flow Detected‖Aucun débit d'AdBlue détecté‖Kein AdBlue-Durchfluss erkannt‖Не обнаружена подача AdBlue‖No se detecta flujo de AdBlue
+Reductant Pressure‖Pression d'AdBlue‖AdBlue-Druck‖Давление AdBlue‖Presión de AdBlue
+Reductant Pressure Sensor‖Capteur de pression d'AdBlue‖AdBlue-Drucksensor‖Датчик давления AdBlue‖Sensor de presión de AdBlue
+Reductant Pump‖Pompe d'AdBlue‖AdBlue-Pumpe‖Насос AdBlue‖Bomba de AdBlue
+Reductant Pump #‖Pompe d'AdBlue #‖AdBlue-Pumpe #‖Насос AdBlue #‖Bomba de AdBlue #
+Reductant Pump # Current‖Courant de la pompe d'AdBlue #‖Strom der AdBlue-Pumpe #‖Ток насоса AdBlue #‖Corriente de la bomba de AdBlue #
+Reductant Pump Motor Position Sensor‖Capteur de position du moteur de la pompe d'AdBlue‖Positionssensor des AdBlue-Pumpenmotors‖Датчик положения мотора насоса AdBlue‖Sensor de posición del motor de la bomba de AdBlue
+Reductant Purge Control Valve #‖Vanne de purge d'AdBlue #‖AdBlue-Spülventil #‖Клапан продувки AdBlue #‖Válvula de purga de AdBlue #
+Reductant Quality‖Qualité de l'AdBlue‖AdBlue-Qualität‖Качество AdBlue‖Calidad del AdBlue
+Reductant Quality Module‖Module de qualité de l'AdBlue‖AdBlue-Qualitätsmodul‖Модуль качества AdBlue‖Módulo de calidad del AdBlue
+Reductant Quality Sensor‖Capteur de qualité de l'AdBlue‖AdBlue-Qualitätssensor‖Датчик качества AdBlue‖Sensor de calidad del AdBlue
+Reductant System‖Système AdBlue‖AdBlue-System‖Система AdBlue‖Sistema de AdBlue
+Reductant System Flow – Blocked‖Débit du système AdBlue bloqué‖Durchfluss des AdBlue-Systems blockiert‖Подача AdBlue заблокирована‖Flujo del sistema de AdBlue bloqueado
+Reductant System Flow – Restricted‖Débit du système AdBlue réduit‖Durchfluss des AdBlue-Systems eingeschränkt‖Подача AdBlue ограничена‖Flujo del sistema de AdBlue restringido
+Reductant System Leak Detected –‖Fuite détectée dans le système AdBlue‖Leck im AdBlue-System erkannt‖Обнаружена утечка в системе AdBlue‖Fuga detectada en el sistema de AdBlue
+Reductant System Leak Detected – Large‖Fuite importante détectée dans le système AdBlue‖Großes Leck im AdBlue-System erkannt‖Обнаружена крупная утечка в системе AdBlue‖Fuga grande detectada en el sistema de AdBlue
+Reductant System Malfunction Lamp‖Témoin de défaut du système AdBlue‖Störungsleuchte des AdBlue-Systems‖Лампа неисправности системы AdBlue‖Testigo de avería del sistema de AdBlue
+Reductant Tank Cap Switch‖Contacteur du bouchon du réservoir d'AdBlue‖Schalter des AdBlue-Tankdeckels‖Выключатель крышки бака AdBlue‖Interruptor del tapón del depósito de AdBlue
+Reductant Tank Heater‖Réchauffeur du réservoir d'AdBlue‖AdBlue-Tankheizung‖Подогреватель бака AdBlue‖Calentador del depósito de AdBlue
+Reductant Tank Temperature Sensor #‖Capteur de température du réservoir d'AdBlue #‖AdBlue-Tanktemperatursensor #‖Датчик температуры бака AdBlue #‖Sensor de temperatura del depósito de AdBlue #
+Reductant Tank Temperature/Fuel Temperature Correlation‖Corrélation température du réservoir d'AdBlue / température du carburant‖Korrelation AdBlue-Tanktemperatur / Kraftstofftemperatur‖Корреляция температуры бака AdBlue / температуры топлива‖Correlación temperatura del depósito de AdBlue / temperatura del combustible
+Reductant Temperature‖Température de l'AdBlue‖AdBlue-Temperatur‖Температура AdBlue‖Temperatura del AdBlue
+Reductant Temperature Sensor #‖Capteur de température d'AdBlue #‖AdBlue-Temperatursensor #‖Датчик температуры AdBlue #‖Sensor de temperatura de AdBlue #
+Reductant/Regeneration Supply‖Alimentation AdBlue / régénération‖Versorgung AdBlue / Regeneration‖Питание AdBlue / регенерации‖Alimentación AdBlue / regeneración
+Refueling Vapor Control Valve‖Vanne de contrôle des vapeurs au remplissage‖Betankungsentlüftungsventil‖Клапан управления парами при заправке‖Válvula de control de vapores de repostaje
+Refueling Vapor Control Valve Stuck Performance/Stuck‖Vanne de contrôle des vapeurs au remplissage : performances / bloquée‖Betankungsentlüftungsventil: Leistung / blockiert‖Клапан управления парами при заправке: работа / заклинивание‖Válvula de control de vapores de repostaje: rendimiento / bloqueada
+Regeneration Control Switch‖Commande de régénération‖Regenerationsschalter‖Переключатель регенерации‖Interruptor de regeneración
+Regeneration Torque‖Couple de récupération‖Rekuperationsmoment‖Момент рекуперации‖Par de regeneración
+Replace 12V Battery‖Remplacer la batterie 12 V‖12-V-Batterie ersetzen‖Замените 12-вольтовую батарею‖Sustituir la batería de 12 V
+Requested Driving Torque‖Couple de traction demandé‖Angefordertes Antriebsmoment‖Запрошенный тяговый момент‖Par de tracción solicitado
+Restraint Deployment Signal‖Signal de déclenchement des airbags‖Auslösesignal der Rückhaltesysteme‖Сигнал срабатывания систем безопасности‖Señal de despliegue de los airbags
+Restraint System Malfunction Audible Indicator‖Alerte sonore de défaut des airbags‖Akustische Störungsanzeige der Rückhaltesysteme‖Звуковой сигнал неисправности систем безопасности‖Aviso sonoro de avería de los airbags
+Restraint System Malfunction Indicator #‖Témoin de défaut des airbags #‖Airbag-Warnleuchte #‖Индикатор неисправности подушек безопасности #‖Testigo de avería de los airbags #
+Restraint System Passenger Disable Indicator‖Témoin de désactivation de l'airbag passager‖Anzeige Beifahrerairbag deaktiviert‖Индикатор отключения подушки пассажира‖Testigo de airbag del pasajero desactivado
+Restraints Deployed‖Airbags déclenchés‖Rückhaltesysteme ausgelöst‖Системы безопасности сработали‖Airbags desplegados
+Retained Accessory Power‖Alimentation des accessoires maintenue‖Beibehaltene Zubehörstromversorgung‖Сохранённое питание аксессуаров‖Alimentación de accesorios mantenida
+Reverse # Incorrect Ratio‖Marche arrière # : démultiplication incorrecte‖Rückwärtsgang #: falsche Übersetzung‖Задняя передача #: неверное передаточное отношение‖Marcha atrás #: relación incorrecta
+Reverse Inhibit‖Interdiction de marche arrière‖Rückwärtsgangsperre‖Блокировка задней передачи‖Bloqueo de marcha atrás
+Right Curtain Deployment Control #‖Commande de déclenchement du rideau gonflable droit #‖Auslösesteuerung des rechten Kopfairbags #‖Управление срабатыванием правой шторки безопасности #‖Control de despliegue de la cortina derecha #
+Right Front Hydraulic Release Too Long‖Relâchement hydraulique avant droit trop long‖Hydraulischer Druckabbau vorne rechts zu lang‖Слишком долгий сброс давления спереди справа‖Liberación hidráulica delantera derecha demasiado larga
+Right Front Inlet Control‖Commande de la vanne d'admission avant droite (ABS)‖Ansteuerung Einlassventil vorne rechts (ABS)‖Управление впускным клапаном переднего правого (ABS)‖Control de la válvula de entrada delantera derecha (ABS)
+Right Front Outlet Control‖Commande de la vanne d'échappement avant droite (ABS)‖Ansteuerung Auslassventil vorne rechts (ABS)‖Управление выпускным клапаном переднего правого (ABS)‖Control de la válvula de salida delantera derecha (ABS)
+Right Front Tone Wheel‖Cible ABS avant droite‖Impulsrad vorne rechts‖Задающий диск ABS переднего правого колеса‖Rueda fónica delantera derecha
+Right Front Wheel Speed Sensor‖Capteur de vitesse de roue avant droite‖Raddrehzahlsensor vorne rechts‖Датчик скорости переднего правого колеса‖Sensor de velocidad de la rueda delantera derecha
+Right Front Wheel Speed Sensor #‖Capteur de vitesse de roue avant droite #‖Raddrehzahlsensor vorne rechts #‖Датчик скорости переднего правого колеса #‖Sensor de velocidad de la rueda delantera derecha #
+Right Front Wheel Speed Sensor # Correlation‖Corrélation du capteur de vitesse de roue avant droite #‖Korrelation des Raddrehzahlsensors vorne rechts #‖Корреляция датчика скорости переднего правого колеса #‖Correlación del sensor de velocidad de la rueda delantera derecha #
+Right Front Wheel Speed Sensor # Incorrect Component Installed‖Capteur de vitesse de roue avant droite # : pièce incorrecte montée‖Raddrehzahlsensor vorne rechts #: falsches Bauteil eingebaut‖Датчик скорости переднего правого колеса #: установлена неверная деталь‖Sensor de velocidad de la rueda delantera derecha #: pieza incorrecta instalada
+Right Front Wheel Speed Sensor Supply‖Alimentation du capteur de vitesse de roue avant droite‖Versorgung des Raddrehzahlsensors vorne rechts‖Питание датчика скорости переднего правого колеса‖Alimentación del sensor de velocidad de la rueda delantera derecha
+Right Frontal Restraints Sensor‖Capteur de choc frontal droit (airbags)‖Rechter Frontaufprallsensor (Airbag)‖Правый датчик фронтального удара (подушки безопасности)‖Sensor de impacto frontal derecho (airbags)
+Right Park Brake Actuator‖Actionneur de frein de stationnement droit‖Feststellbremsaktor rechts‖Правый привод стояночного тормоза‖Actuador del freno de estacionamiento derecho
+Right Rear Hydraulic Release Too Long‖Relâchement hydraulique arrière droit trop long‖Hydraulischer Druckabbau hinten rechts zu lang‖Слишком долгий сброс давления сзади справа‖Liberación hidráulica trasera derecha demasiado larga
+Right Rear Inlet Control‖Commande de la vanne d'admission arrière droite (ABS)‖Ansteuerung Einlassventil hinten rechts (ABS)‖Управление впускным клапаном заднего правого (ABS)‖Control de la válvula de entrada trasera derecha (ABS)
+Right Rear Outlet Control‖Commande de la vanne d'échappement arrière droite (ABS)‖Ansteuerung Auslassventil hinten rechts (ABS)‖Управление выпускным клапаном заднего правого (ABS)‖Control de la válvula de salida trasera derecha (ABS)
+Right Rear Tone Wheel‖Cible ABS arrière droite‖Impulsrad hinten rechts‖Задающий диск ABS заднего правого колеса‖Rueda fónica trasera derecha
+Right Rear Wheel Speed Sensor‖Capteur de vitesse de roue arrière droite‖Raddrehzahlsensor hinten rechts‖Датчик скорости заднего правого колеса‖Sensor de velocidad de la rueda trasera derecha
+Right Rear Wheel Speed Sensor #‖Capteur de vitesse de roue arrière droite #‖Raddrehzahlsensor hinten rechts #‖Датчик скорости заднего правого колеса #‖Sensor de velocidad de la rueda trasera derecha #
+Right Rear Wheel Speed Sensor # Correlation‖Corrélation du capteur de vitesse de roue arrière droite #‖Korrelation des Raddrehzahlsensors hinten rechts #‖Корреляция датчика скорости заднего правого колеса #‖Correlación del sensor de velocidad de la rueda trasera derecha #
+Right Rear Wheel Speed Sensor # Incorrect Component Installed‖Capteur de vitesse de roue arrière droite # : pièce incorrecte montée‖Raddrehzahlsensor hinten rechts #: falsches Bauteil eingebaut‖Датчик скорости заднего правого колеса #: установлена неверная деталь‖Sensor de velocidad de la rueda trasera derecha #: pieza incorrecta instalada
+Right Rear Wheel Speed Sensor Supply‖Alimentation du capteur de vitesse de roue arrière droite‖Versorgung des Raddrehzahlsensors hinten rechts‖Питание датчика скорости заднего правого колеса‖Alimentación del sensor de velocidad de la rueda trasera derecha
+Right Side Airbag Deployment Control‖Commande de déclenchement de l'airbag latéral droit‖Auslösesteuerung des rechten Seitenairbags‖Управление срабатыванием правой боковой подушки‖Control de despliegue del airbag lateral derecho
+Right Side Restraints‖Airbags latéraux droits‖Rechte Seitenairbags‖Правые боковые подушки безопасности‖Airbags laterales derechos
+Roll Over Sensor‖Capteur de retournement‖Überschlagsensor‖Датчик опрокидывания‖Sensor de vuelco
+Roll Rate Sensor‖Capteur de roulis‖Wankratensensor‖Датчик скорости крена‖Sensor de balanceo
+Rough Idle‖Ralenti instable‖Unruhiger Leerlauf‖Неустойчивый холостой ход‖Ralentí irregular
+SCR Catalyst Incorrect‖Catalyseur SCR incorrect‖Falscher SCR-Katalysator‖Неподходящий катализатор SCR‖Catalizador SCR incorrecto
+SCR Inducement - Forced Engine Shutdown‖Mesure incitative SCR : arrêt forcé du moteur‖SCR-Aufforderung: erzwungene Motorabschaltung‖Принуждение SCR: принудительная остановка двигателя‖Incentivo SCR: parada forzada del motor
+SCR NOx Catalyst‖Catalyseur SCR (NOx)‖SCR-Katalysator (NOx)‖Катализатор SCR (NOx)‖Catalizador SCR (NOx)
+SCR NOx Catalyst Efficiency Below Threshold‖Efficacité du catalyseur SCR sous le seuil‖Wirkungsgrad des SCR-Katalysators unter Schwellenwert‖Эффективность катализатора SCR ниже порога‖Eficiencia del catalizador SCR por debajo del umbral
+SCR NOx Catalyst Efficiency Below Threshold Bank # Catalyst #‖Efficacité du catalyseur SCR sous le seuil (banc #, catalyseur #)‖Wirkungsgrad des SCR-Katalysators unter Schwellenwert (Bank #, Katalysator #)‖Эффективность катализатора SCR ниже порога (ряд #, катализатор #)‖Eficiencia del catalizador SCR por debajo del umbral (banco #, catalizador #)
+SCR NOx Catalyst Inlet Temperature‖Température d'entrée du catalyseur SCR‖Eingangstemperatur des SCR-Katalysators‖Температура на входе катализатора SCR‖Temperatura de entrada del catalizador SCR
+SCR NOx Catalyst Inlet Temperature Too High During Particulate Filter Regeneration‖Température d'entrée du catalyseur SCR trop élevée pendant la régénération du FAP‖Eingangstemperatur des SCR-Katalysators bei Partikelfilterregeneration zu hoch‖Температура на входе SCR слишком высока при регенерации сажевого фильтра‖Temperatura de entrada del catalizador SCR demasiado alta durante la regeneración del FAP
+SCR NOx Catalyst Outlet Temperature‖Température de sortie du catalyseur SCR‖Ausgangstemperatur des SCR-Katalysators‖Температура на выходе катализатора SCR‖Temperatura de salida del catalizador SCR
+SCR NOx Catalyst Outlet Temperature Too High During Particulate Filter Regeneration‖Température de sortie du catalyseur SCR trop élevée pendant la régénération du FAP‖Ausgangstemperatur des SCR-Katalysators bei Partikelfilterregeneration zu hoch‖Температура на выходе SCR слишком высока при регенерации сажевого фильтра‖Temperatura de salida del catalizador SCR demasiado alta durante la regeneración del FAP
+SCR NOx Pre- Catalyst Efficiency Below Threshold‖Efficacité du pré-catalyseur SCR sous le seuil‖Wirkungsgrad des SCR-Vorkatalysators unter Schwellenwert‖Эффективность предкатализатора SCR ниже порога‖Eficiencia del precatalizador SCR por debajo del umbral
+SCR NOx Pre-Catalyst‖Pré-catalyseur SCR (NOx)‖SCR-Vorkatalysator (NOx)‖Предкатализатор SCR (NOx)‖Precatalizador SCR (NOx)
+Seat Driver Memory Position Error‖Erreur de position mémorisée du siège conducteur‖Fehler der Memory-Position des Fahrersitzes‖Ошибка памяти положения сиденья водителя‖Error de posición memorizada del asiento del conductor
+Seat Passenger Memory Position Error‖Erreur de position mémorisée du siège passager‖Fehler der Memory-Position des Beifahrersitzes‖Ошибка памяти положения сиденья пассажира‖Error de posición memorizada del asiento del pasajero
+Second Row Center Inflatable Seat Belt Deployment Control‖Commande de la ceinture gonflable centrale de 2ᵉ rang‖Auslösesteuerung des aufblasbaren Gurts 2. Reihe Mitte‖Управление надувным ремнём 2-го ряда, центр‖Control del cinturón inflable central de la 2.ª fila
+Second Row Center Seat Belt Load Limiter Deployment Control‖Commande du limiteur d'effort de la ceinture centrale de 2ᵉ rang‖Auslösesteuerung des Gurtkraftbegrenzers 2. Reihe Mitte‖Управление ограничителем натяжения ремня 2-го ряда, центр‖Control del limitador de carga del cinturón central de la 2.ª fila
+Second Row Center Seat Belt Pretensioner # Deployment Control‖Commande du prétensionneur # de la ceinture centrale de 2ᵉ rang‖Auslösesteuerung des Gurtstraffers # 2. Reihe Mitte‖Управление преднатяжителем # ремня 2-го ряда, центр‖Control del pretensor # del cinturón central de la 2.ª fila
+Second Row Center Seat Belt Pretensioner Deployment Control‖Commande du prétensionneur de la ceinture centrale de 2ᵉ rang‖Auslösesteuerung des Gurtstraffers 2. Reihe Mitte‖Управление преднатяжителем ремня 2-го ряда, центр‖Control del pretensor del cinturón central de la 2.ª fila
+Second Row Center Seat Belt Sensor‖Capteur de ceinture centrale de 2ᵉ rang‖Gurtsensor 2. Reihe Mitte‖Датчик ремня 2-го ряда, центр‖Sensor del cinturón central de la 2.ª fila
+Second Row Left Frontal Stage # Deployment Control‖Commande de l'étage # de l'airbag frontal gauche de 2ᵉ rang‖Auslösesteuerung der Stufe # des Frontairbags 2. Reihe links‖Управление ступенью # фронтальной подушки 2-го ряда слева‖Control de la etapa # del airbag frontal izquierdo de la 2.ª fila
+Second Row Left Inflatable Seat Belt Deployment Control‖Commande de la ceinture gonflable gauche de 2ᵉ rang‖Auslösesteuerung des aufblasbaren Gurts 2. Reihe links‖Управление надувным ремнём 2-го ряда слева‖Control del cinturón inflable izquierdo de la 2.ª fila
+Second Row Left Seat Belt Load Limiter Deployment Control‖Commande du limiteur d'effort de la ceinture gauche de 2ᵉ rang‖Auslösesteuerung des Gurtkraftbegrenzers 2. Reihe links‖Управление ограничителем натяжения ремня 2-го ряда слева‖Control del limitador de carga del cinturón izquierdo de la 2.ª fila
+Second Row Left Seat Belt Pretensioner # Deployment Control‖Commande du prétensionneur # de la ceinture gauche de 2ᵉ rang‖Auslösesteuerung des Gurtstraffers # 2. Reihe links‖Управление преднатяжителем # ремня 2-го ряда слева‖Control del pretensor # del cinturón izquierdo de la 2.ª fila
+Second Row Left Seat Belt Pretensioner Deployment Control‖Commande du prétensionneur de la ceinture gauche de 2ᵉ rang‖Auslösesteuerung des Gurtstraffers 2. Reihe links‖Управление преднатяжителем ремня 2-го ряда слева‖Control del pretensor del cinturón izquierdo de la 2.ª fila
+Second Row Left Seat Belt Sensor‖Capteur de ceinture gauche de 2ᵉ rang‖Gurtsensor 2. Reihe links‖Датчик ремня 2-го ряда слева‖Sensor del cinturón izquierdo de la 2.ª fila
+Second Row Left Side Airbag Deployment Control‖Commande de l'airbag latéral gauche de 2ᵉ rang‖Auslösesteuerung des Seitenairbags 2. Reihe links‖Управление боковой подушкой 2-го ряда слева‖Control del airbag lateral izquierdo de la 2.ª fila
+Second Row Right Frontal Stage # Deployment Control‖Commande de l'étage # de l'airbag frontal droit de 2ᵉ rang‖Auslösesteuerung der Stufe # des Frontairbags 2. Reihe rechts‖Управление ступенью # фронтальной подушки 2-го ряда справа‖Control de la etapa # del airbag frontal derecho de la 2.ª fila
+Second Row Right Inflatable Seat Belt Deployment Control‖Commande de la ceinture gonflable droite de 2ᵉ rang‖Auslösesteuerung des aufblasbaren Gurts 2. Reihe rechts‖Управление надувным ремнём 2-го ряда справа‖Control del cinturón inflable derecho de la 2.ª fila
+Second Row Right Seat Belt Load Limiter Deployment Control‖Commande du limiteur d'effort de la ceinture droite de 2ᵉ rang‖Auslösesteuerung des Gurtkraftbegrenzers 2. Reihe rechts‖Управление ограничителем натяжения ремня 2-го ряда справа‖Control del limitador de carga del cinturón derecho de la 2.ª fila
+Second Row Right Seat Belt Pretensioner # Deployment Control‖Commande du prétensionneur # de la ceinture droite de 2ᵉ rang‖Auslösesteuerung des Gurtstraffers # 2. Reihe rechts‖Управление преднатяжителем # ремня 2-го ряда справа‖Control del pretensor # del cinturón derecho de la 2.ª fila
+Second Row Right Seat Belt Pretensioner Deployment Control‖Commande du prétensionneur de la ceinture droite de 2ᵉ rang‖Auslösesteuerung des Gurtstraffers 2. Reihe rechts‖Управление преднатяжителем ремня 2-го ряда справа‖Control del pretensor del cinturón derecho de la 2.ª fila
+Second Row Right Seat Belt Sensor‖Capteur de ceinture droite de 2ᵉ rang‖Gurtsensor 2. Reihe rechts‖Датчик ремня 2-го ряда справа‖Sensor del cinturón derecho de la 2.ª fila
+Second Row Right Side Airbag Deployment Control‖Commande de l'airbag latéral droit de 2ᵉ rang‖Auslösesteuerung des Seitenairbags 2. Reihe rechts‖Управление боковой подушкой 2-го ряда справа‖Control del airbag lateral derecho de la 2.ª fila
+Secondary Switch Solenoid‖Électrovanne de commutation secondaire‖Sekundäres Schaltmagnetventil‖Вторичный переключающий соленоид‖Solenoide de conmutación secundario
+Sensor Cleaning Air Blower Actuator #‖Soufflerie de nettoyage des capteurs #‖Luftgebläse der Sensorreinigung #‖Воздуходувка очистки датчиков #‖Soplador de aire de limpieza de sensores #
+Sensor Cleaning Air Blower Actuator # Control‖Commande de la soufflerie de nettoyage des capteurs #‖Ansteuerung des Luftgebläses der Sensorreinigung #‖Управление воздуходувкой очистки датчиков #‖Control del soplador de limpieza de sensores #
+Sensor Cleaning Air Blower Actuator # Control Relay‖Relais de la soufflerie de nettoyage des capteurs #‖Relais des Luftgebläses der Sensorreinigung #‖Реле воздуходувки очистки датчиков #‖Relé del soplador de limpieza de sensores #
+Sensor Power Supply #‖Alimentation des capteurs #‖Sensorversorgung #‖Питание датчиков #‖Alimentación de los sensores #
+Sensor Reference Voltage #‖Tension de référence des capteurs #‖Sensor-Referenzspannung #‖Опорное напряжение датчиков #‖Tensión de referencia de los sensores #
+Service/Park Brake Chamber Pressure‖Pression du cylindre de frein de service / stationnement‖Druck im Betriebs- / Federspeicherbremszylinder‖Давление в камере рабочего / стояночного тормоза‖Presión de la cámara de freno de servicio / estacionamiento
+Service/Park Brake Chamber Pressure Sensor‖Capteur de pression du cylindre de frein de service / stationnement‖Drucksensor des Betriebs- / Federspeicherbremszylinders‖Датчик давления в камере рабочего / стояночного тормоза‖Sensor de presión de la cámara de freno de servicio / estacionamiento
+SGC (Cam Position) Sensor Circuit Malfunction/ Crankshaft Position - Camshaft Position Correlation‖Défaut du capteur d'arbre à cames (SGC) / corrélation vilebrequin – arbre à cames‖Fehler Nockenwellensensor (SGC) / Korrelation Kurbelwelle – Nockenwelle‖Неисправность датчика распредвала (SGC) / корреляция коленвал – распредвал‖Fallo del sensor del árbol de levas (SGC) / correlación cigüeñal – árbol de levas
+Shift Fork #‖Fourchette de passage #‖Schaltgabel #‖Вилка переключения #‖Horquilla de cambio #
+Shift Fork # Actuator‖Actionneur de la fourchette de passage #‖Schaltgabelaktor #‖Привод вилки переключения #‖Actuador de la horquilla de cambio #
+Shift Fork # Actuator Control Circuit Driver Current/Temperature‖Étage de commande de l'actionneur de la fourchette # (courant / température)‖Endstufe des Schaltgabelaktors # (Strom / Temperatur)‖Выходной каскад привода вилки # (ток / температура)‖Etapa de control del actuador de la horquilla # (corriente / temperatura)
+Shift Fork # Calibration‖Étalonnage de la fourchette de passage #‖Kalibrierung der Schaltgabel #‖Калибровка вилки переключения #‖Calibración de la horquilla de cambio #
+Shift Fork # Position‖Position de la fourchette de passage #‖Position der Schaltgabel #‖Положение вилки переключения #‖Posición de la horquilla de cambio #
+Shift Fork # Position Sensor Incorrect Neutral Position Indicated‖Capteur de la fourchette # : position de point mort incorrecte‖Positionssensor der Schaltgabel #: falsche Neutralstellung angezeigt‖Датчик вилки #: неверное положение нейтрали‖Sensor de la horquilla #: posición de punto muerto incorrecta
+Shift Fork # Unrequested Movement‖Mouvement non demandé de la fourchette de passage #‖Unangeforderte Bewegung der Schaltgabel #‖Самопроизвольное движение вилки переключения #‖Movimiento no solicitado de la horquilla de cambio #
+Shift Fork Position Sensor A/B Correlation‖Corrélation des capteurs de position des fourchettes A/B‖Korrelation der Schaltgabel-Positionssensoren A/B‖Корреляция датчиков положения вилок A/B‖Correlación de los sensores de posición de las horquillas A/B
+Shift Fork Position Sensor C/D Correlation‖Corrélation des capteurs de position des fourchettes C/D‖Korrelation der Schaltgabel-Positionssensoren C/D‖Корреляция датчиков положения вилок C/D‖Correlación de los sensores de posición de las horquillas C/D
+Shift Motor‖Moteur de passage des rapports‖Schaltmotor‖Мотор переключения передач‖Motor de cambio de marchas
+Shift Motor Driver Current/Temperature‖Étage de commande du moteur de passage (courant / température)‖Endstufe des Schaltmotors (Strom / Temperatur)‖Выходной каскад мотора переключения (ток / температура)‖Etapa de control del motor de cambio (corriente / temperatura)
+Shift Motor Overspeed‖Survitesse du moteur de passage des rapports‖Überdrehzahl des Schaltmotors‖Превышение оборотов мотора переключения‖Sobrevelocidad del motor de cambio
+Shift Motor Phase #-#-#‖Phases #-#-# du moteur de passage des rapports‖Phasen #-#-# des Schaltmotors‖Фазы #-#-# мотора переключения‖Fases #-#-# del motor de cambio
+Shift Motor Position‖Position du moteur de passage des rapports‖Position des Schaltmotors‖Положение мотора переключения‖Posición del motor de cambio
+Shift Motor Position Sensor‖Capteur de position du moteur de passage des rapports‖Positionssensor des Schaltmotors‖Датчик положения мотора переключения‖Sensor de posición del motor de cambio
+Shift Solenoid #‖Électrovanne de passage #‖Schaltmagnetventil #‖Соленоид переключения передач #‖Solenoide de cambio #
+Shift Solenoid # Electrical‖Défaut électrique de l'électrovanne de passage #‖Elektrischer Fehler des Schaltmagnetventils #‖Электрическая неисправность соленоида переключения #‖Fallo eléctrico del solenoide de cambio #
+Shift Time Too Long‖Temps de passage trop long‖Schaltzeit zu lang‖Слишком долгое переключение‖Tiempo de cambio demasiado largo
+Shift Time Too Short‖Temps de passage trop court‖Schaltzeit zu kurz‖Слишком короткое переключение‖Tiempo de cambio demasiado corto
+Shift Timing Solenoid #‖Électrovanne de temporisation des passages #‖Schaltzeit-Magnetventil #‖Соленоид синхронизации переключений #‖Solenoide de sincronización de cambios #
+SPCUT Solenoid‖Électrovanne SPCUT‖SPCUT-Magnetventil‖Соленоид SPCUT‖Solenoide SPCUT
+Stability System‖Contrôle de stabilité (ESP)‖Stabilitätssystem (ESP)‖Система стабилизации (ESP)‖Sistema de estabilidad (ESP)
+Stability System Active Too Long‖Contrôle de stabilité actif trop longtemps‖Stabilitätssystem zu lange aktiv‖Система стабилизации активна слишком долго‖Sistema de estabilidad activo demasiado tiempo
+Stack Differential Pressure Sensor‖Capteur de pression différentielle de la pile à combustible‖Differenzdrucksensor des Brennstoffzellenstapels‖Датчик перепада давления батареи топливных элементов‖Sensor de presión diferencial de la pila de combustible
+Stack Inlet Coolant Temperature Sensor‖Capteur de température d'entrée du liquide de la pile à combustible‖Kühlmitteleintritts-Temperatursensor des Stapels‖Датчик температуры жидкости на входе батареи топливных элементов‖Sensor de temperatura de entrada del refrigerante de la pila
+Stack Outlet Coolant Temperature Sensor #‖Capteur de température de sortie du liquide de la pile à combustible #‖Kühlmittelaustritts-Temperatursensor des Stapels #‖Датчик температуры жидкости на выходе батареи топливных элементов #‖Sensor de temperatura de salida del refrigerante de la pila #
+Starter Disable‖Inhibition du démarreur‖Anlassersperre‖Блокировка стартера‖Inhibición del motor de arranque
+Starter Relay #‖Relais de démarreur #‖Anlasserrelais #‖Реле стартера #‖Relé del motor de arranque #
+Starter/Generator Control Module‖Calculateur de l'alterno-démarreur‖Startergenerator-Steuergerät‖Блок управления стартер-генератором‖Módulo de control del motor de arranque-generador
+Starter/Generator Excitation Current‖Courant d'excitation de l'alterno-démarreur‖Erregerstrom des Startergenerators‖Ток возбуждения стартер-генератора‖Corriente de excitación del motor de arranque-generador
+Starter/Generator Mechanical‖Défaut mécanique de l'alterno-démarreur‖Mechanischer Fehler des Startergenerators‖Механическая неисправность стартер-генератора‖Fallo mecánico del motor de arranque-generador
+Starter/Generator Phase # Current‖Courant de la phase # de l'alterno-démarreur‖Strom der Phase # des Startergenerators‖Ток фазы # стартер-генератора‖Corriente de la fase # del motor de arranque-generador
+Starter/Generator Phase # Current Sensor‖Capteur de courant de la phase # de l'alterno-démarreur‖Stromsensor der Phase # des Startergenerators‖Датчик тока фазы # стартер-генератора‖Sensor de corriente de la fase # del motor de arranque-generador
+Starter/Generator Phase #-#-# Current Sensor Correlation‖Corrélation des capteurs de courant des phases #-#-# de l'alterno-démarreur‖Korrelation der Stromsensoren der Phasen #-#-# des Startergenerators‖Корреляция датчиков тока фаз #-#-# стартер-генератора‖Correlación de los sensores de corriente de las fases #-#-# del motor de arranque-generador
+Starter/Generator Position Sensor Correlation‖Corrélation du capteur de position de l'alterno-démarreur‖Korrelation des Positionssensors des Startergenerators‖Корреляция датчика положения стартер-генератора‖Correlación del sensor de posición del motor de arranque-generador
+Steering Angle Sensor Module‖Module du capteur d'angle de volant‖Lenkwinkelsensor-Modul‖Модуль датчика угла поворота руля‖Módulo del sensor de ángulo de dirección
+Steering Angle Sensor Module Correlation‖Corrélation du module de capteur d'angle de volant‖Korrelation des Lenkwinkelsensor-Moduls‖Корреляция модуля датчика угла поворота руля‖Correlación del módulo del sensor de ángulo de dirección
+Steering Wheel Angle Sensor‖Capteur d'angle de volant‖Lenkradwinkelsensor‖Датчик угла поворота руля‖Sensor de ángulo del volante
+Steering Wheel Angle Sensor Signal - Yaw Rate Sensor Signal Correlation‖Corrélation signal d'angle de volant / signal du capteur de lacet‖Korrelation Lenkradwinkelsignal / Gierratensignal‖Корреляция сигнала угла руля / сигнала датчика рыскания‖Correlación señal de ángulo del volante / señal del sensor de guiñada
+Steering Wheel Position Sensor‖Capteur de position du volant‖Lenkradpositionssensor‖Датчик положения руля‖Sensor de posición del volante
+Steering Wheel Position Sensor Signal #‖Signal # du capteur de position du volant‖Signal # des Lenkradpositionssensors‖Сигнал # датчика положения руля‖Señal # del sensor de posición del volante
+Stop Lamp Control‖Commande des feux stop‖Bremslichtansteuerung‖Управление стоп-сигналами‖Control de las luces de freno
+Stop-Start Mode Lamp‖Témoin du Stop & Start‖Kontrollleuchte Start-Stopp‖Индикатор системы старт-стоп‖Testigo del Stop & Start
+Stop-Start Mode Switch‖Commande du Stop & Start‖Start-Stopp-Schalter‖Выключатель системы старт-стоп‖Interruptor del Stop & Start
+Stop-Start Status Signal‖Signal d'état du Stop & Start‖Statussignal Start-Stopp‖Сигнал состояния системы старт-стоп‖Señal de estado del Stop & Start
+Stuck in Drive‖Bloqué en position D‖In Fahrstufe D blockiert‖Заклинило в положении D‖Bloqueado en D
+Stuck in Gear #‖Bloqué sur le rapport #‖Im Gang # blockiert‖Заклинило на передаче #‖Bloqueado en la marcha #
+Stuck In Gear - Not Specified‖Bloqué sur un rapport (non précisé)‖In einem Gang blockiert (nicht angegeben)‖Заклинило на передаче (не указано)‖Bloqueado en una marcha (no especificada)
+Stuck in Neutral‖Bloqué au point mort‖Im Leerlauf blockiert‖Заклинило в нейтрали‖Bloqueado en punto muerto
+Stuck in Park‖Bloqué en position P‖In Parkstellung blockiert‖Заклинило в положении P‖Bloqueado en P
+Stuck In Reverse‖Bloqué en marche arrière‖Im Rückwärtsgang blockiert‖Заклинило на задней передаче‖Bloqueado en marcha atrás
+Supercharger Disconnect Clutch‖Embrayage de découplage du compresseur‖Trennkupplung des Kompressors‖Муфта отключения нагнетателя‖Embrague de desacoplamiento del compresor
+System Too Lean at Higher Load‖Mélange trop pauvre à forte charge‖Gemisch zu mager bei hoher Last‖Слишком бедная смесь при высокой нагрузке‖Sistema demasiado pobre con carga alta
+System Too Lean at Idle‖Mélange trop pauvre au ralenti‖Gemisch zu mager im Leerlauf‖Слишком бедная смесь на холостом ходу‖Sistema demasiado pobre en ralentí
+System Too Lean During Cylinder Deactivation‖Mélange trop pauvre pendant la désactivation des cylindres‖Gemisch zu mager bei Zylinderabschaltung‖Слишком бедная смесь при отключении цилиндров‖Sistema demasiado pobre durante la desactivación de cilindros
+System Too Lean Off Idle‖Mélange trop pauvre hors ralenti‖Gemisch zu mager außerhalb des Leerlaufs‖Слишком бедная смесь вне холостого хода‖Sistema demasiado pobre fuera de ralentí
+System Too Rich at Higher Load‖Mélange trop riche à forte charge‖Gemisch zu fett bei hoher Last‖Слишком богатая смесь при высокой нагрузке‖Sistema demasiado rico con carga alta
+System Too Rich at Idle‖Mélange trop riche au ralenti‖Gemisch zu fett im Leerlauf‖Слишком богатая смесь на холостом ходу‖Sistema demasiado rico en ralentí
+System Too Rich During Cylinder Deactivation‖Mélange trop riche pendant la désactivation des cylindres‖Gemisch zu fett bei Zylinderabschaltung‖Слишком богатая смесь при отключении цилиндров‖Sistema demasiado rico durante la desactivación de cilindros
+System Too Rich Off Idle‖Mélange trop riche hors ralenti‖Gemisch zu fett außerhalb des Leerlaufs‖Слишком богатая смесь вне холостого хода‖Sistema demasiado rico fuera de ralentí
+System Voltage Too Low for Voltage Step Down Conversion‖Tension trop basse pour l'abaissement de tension‖Systemspannung zu niedrig für die Abwärtswandlung‖Напряжение системы слишком низкое для понижающего преобразования‖Tensión del sistema demasiado baja para la reducción de tensión
+TCM Request - Forced Engine Shutdown‖Demande du calculateur de boîte : arrêt forcé du moteur‖Anforderung des Getriebesteuergeräts: erzwungene Motorabschaltung‖Запрос блока КПП: принудительная остановка двигателя‖Solicitud del módulo de la transmisión: parada forzada del motor
+TCS Control Channel # Valve #‖Vanne #2 du canal #1 de l'antipatinage‖Ventil #2 des ASR-Kanals #1‖Клапан #2 канала #1 противобуксовочной системы‖Válvula #2 del canal #1 del control de tracción
+TCS Disable Switch‖Bouton de désactivation de l'antipatinage‖ASR-Deaktivierungsschalter‖Выключатель противобуксовочной системы‖Interruptor de desactivación del control de tracción
+TCS Mode Control‖Commande du mode d'antipatinage‖ASR-Modussteuerung‖Управление режимом противобуксовочной системы‖Control del modo del control de tracción
+Third Row Center Inflatable Seat Belt Deployment Control‖Commande de la ceinture gonflable centrale de 3ᵉ rang‖Auslösesteuerung des aufblasbaren Gurts 3. Reihe Mitte‖Управление надувным ремнём 3-го ряда, центр‖Control del cinturón inflable central de la 3.ª fila
+Third Row Center Seat Belt Load Limiter Deployment Control‖Commande du limiteur d'effort de la ceinture centrale de 3ᵉ rang‖Auslösesteuerung des Gurtkraftbegrenzers 3. Reihe Mitte‖Управление ограничителем натяжения ремня 3-го ряда, центр‖Control del limitador de carga del cinturón central de la 3.ª fila
+Third Row Center Seat Belt Pretensioner # Deployment Control‖Commande du prétensionneur # de la ceinture centrale de 3ᵉ rang‖Auslösesteuerung des Gurtstraffers # 3. Reihe Mitte‖Управление преднатяжителем # ремня 3-го ряда, центр‖Control del pretensor # del cinturón central de la 3.ª fila
+Third Row Center Seat Belt Pretensioner Deployment Control‖Commande du prétensionneur de la ceinture centrale de 3ᵉ rang‖Auslösesteuerung des Gurtstraffers 3. Reihe Mitte‖Управление преднатяжителем ремня 3-го ряда, центр‖Control del pretensor del cinturón central de la 3.ª fila
+Third Row Center Seat Belt Sensor‖Capteur de ceinture centrale de 3ᵉ rang‖Gurtsensor 3. Reihe Mitte‖Датчик ремня 3-го ряда, центр‖Sensor del cinturón central de la 3.ª fila
+Third Row Left Frontal Stage # Deployment Control‖Commande de l'étage # de l'airbag frontal gauche de 3ᵉ rang‖Auslösesteuerung der Stufe # des Frontairbags 3. Reihe links‖Управление ступенью # фронтальной подушки 3-го ряда слева‖Control de la etapa # del airbag frontal izquierdo de la 3.ª fila
+Third Row Left Inflatable Seat Belt Deployment Control‖Commande de la ceinture gonflable gauche de 3ᵉ rang‖Auslösesteuerung des aufblasbaren Gurts 3. Reihe links‖Управление надувным ремнём 3-го ряда слева‖Control del cinturón inflable izquierdo de la 3.ª fila

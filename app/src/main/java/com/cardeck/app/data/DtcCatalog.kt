@@ -47,7 +47,7 @@ data class DtcInfo(
     val recos: List<String> = emptyList(),
 )
 
-/** Base française des codes défaut OBD2 génériques (SAE J2012) les plus courants. */
+/** Base des codes défaut OBD2 génériques (SAE J2012) : fiches détaillées, codes P0xxx, puis tous les autres codes génériques. */
 object DtcCatalog {
     private val map = LinkedHashMap<String, DtcInfo>()
 
@@ -276,9 +276,31 @@ object DtcCatalog {
 
     // Codes génériques P0xxx de la norme SAE J2012 (src/main/resources/dtc_p0.txt, généré par tools/dtc/gen_p0.py) :
     // ils complètent les fiches détaillées ci-dessus, qui restent prioritaires.
+    // Puis les autres codes génériques P0 / P2 / P3, B0 / B3, C0 / C3, U0 / U3 (dtc_generic.txt, généré par
+    // tools/dtc/gen_generic.py depuis Wal33D/dtc-database, MIT), titrés dans les cinq langues.
     init {
-        parseGeneric(DtcCatalog::class.java.classLoader?.getResourceAsStream("dtc_p0.txt")?.bufferedReader(Charsets.UTF_8)?.readText().orEmpty())
-            .forEach { if (it.code !in map) map[it.code] = it }
+        parseGeneric(resource("dtc_p0.txt")).forEach { if (it.code !in map) map[it.code] = it }
+        val translations = HashMap<String, Array<String?>>()
+        parseMultilingual(resource("dtc_generic.txt")) { info, tr ->
+            if (info.code !in map) map[info.code] = info
+            translations[info.title] = tr
+        }
+        I18n.register(translations)
+    }
+
+    private fun resource(name: String) =
+        DtcCatalog::class.java.classLoader?.getResourceAsStream(name)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+
+    private fun severity(s: String) = when (s) { "C" -> Severity.Crit; "L" -> Severity.Low; else -> Severity.Mid }
+
+    /** Lignes « CODE|Système|Gravité|fr|en|de|ru|es » ; [onEntry] reçoit la fiche (titre français) et ses traductions. */
+    internal fun parseMultilingual(text: String, onEntry: (DtcInfo, Array<String?>) -> Unit) {
+        for (line in text.lineSequence()) {
+            val p = line.trim().split('|')
+            if (p.size < 8) continue
+            val sys = DtcSystem.entries.find { it.name == p[1] } ?: continue
+            onEntry(DtcInfo(p[0], p[3], sys, severity(p[2])), arrayOf(p[4], p[5], p[6], p[7]))
+        }
     }
 
     /** Lignes « CODE|Titre|Système|Gravité » (gravité C / M / L) ; les lignes invalides sont ignorées. */
@@ -286,8 +308,7 @@ object DtcCatalog {
         val p = line.trim().split('|')
         if (p.size < 4) return@mapNotNull null
         val sys = DtcSystem.entries.find { it.name == p[2] } ?: return@mapNotNull null
-        val sev = when (p[3]) { "C" -> Severity.Crit; "L" -> Severity.Low; else -> Severity.Mid }
-        DtcInfo(p[0], p[1], sys, sev)
+        DtcInfo(p[0], p[1], sys, severity(p[3]))
     }.toList()
 
     val all: Collection<DtcInfo> get() = map.values

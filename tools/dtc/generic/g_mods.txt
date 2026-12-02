@@ -1,0 +1,281 @@
+A/C Compressor Control Module‖le calculateur du compresseur de climatisation‖dem Steuergerät des Klimakompressors‖блок управления компрессором кондиционера‖el módulo de control del compresor del aire acondicionado
+A/C Refrigerant Distribution Valve Actuator #‖l'actionneur # de la vanne de répartition du fluide frigorigène‖dem Stellglied # des Kältemittel-Verteilerventils‖привод # клапана распределения хладагента‖el actuador # de la válvula de distribución del refrigerante
+A/C Refrigerant Expansion Valve Actuator‖l'actionneur du détendeur de climatisation‖dem Stellglied des Kältemittel-Expansionsventils‖привод расширительного клапана кондиционера‖el actuador de la válvula de expansión del aire acondicionado
+A/C Refrigerant Pressure Sensor #‖le capteur # de pression du fluide frigorigène‖dem Kältemitteldrucksensor #‖датчик # давления хладагента‖el sensor # de presión del refrigerante
+A/C Refrigerant Temperature Sensor #‖le capteur # de température du fluide frigorigène‖dem Kältemitteltemperatursensor #‖датчик # температуры хладагента‖el sensor # de temperatura del refrigerante
+AC/AC Converter Control Module‖le calculateur du convertisseur AC/AC‖dem Steuergerät des AC/AC-Wandlers‖блок управления преобразователем AC/AC‖el módulo de control del convertidor CA/CA
+AC/DC Converter Control Module #‖le calculateur # du convertisseur AC/DC‖dem Steuergerät # des AC/DC-Wandlers‖блок управления # преобразователем AC/DC‖el módulo de control # del convertidor CA/CC
+Accelerator Pedal Module‖le module de la pédale d'accélérateur‖dem Fahrpedalmodul‖модуль педали акселератора‖el módulo del pedal del acelerador
+Accessory Protocol Interface Module‖le module d'interface des accessoires‖dem Zubehör-Schnittstellenmodul‖модуль интерфейса аксессуаров‖el módulo de interfaz de accesorios
+Active Air Dam Module‖le module du déflecteur d'air actif‖dem Modul des aktiven Frontspoilers‖модуль активного воздушного спойлера‖el módulo del deflector de aire activo
+Active Grille Air Shutter Module #‖le module # des volets de calandre pilotés‖dem Modul # der aktiven Kühlerjalousie‖модуль # активных жалюзи решётки радиатора‖el módulo # de las persianas activas de la parrilla
+Active Radiator Air Flow Control Module #‖le calculateur # du flux d'air actif du radiateur‖dem Steuergerät # der aktiven Kühlerluftführung‖блок управления # активным потоком воздуха радиатора‖el módulo de control # del flujo de aire activo del radiador
+Active Roll Control Module‖le calculateur de l'antiroulis actif‖dem Steuergerät der aktiven Wankstabilisierung‖блок управления активной стабилизацией крена‖el módulo de control de la estabilización activa del balanceo
+Active Vibration Control Module‖le calculateur du contrôle actif des vibrations‖dem Steuergerät der aktiven Schwingungsdämpfung‖блок активного гашения вибраций‖el módulo de control activo de vibraciones
+Air Conditioning Control Module‖le calculateur de climatisation‖dem Klimasteuergerät‖блок управления кондиционером‖el módulo de control del aire acondicionado
+Air Intake Actuator‖l'actionneur d'entrée d'air‖dem Stellglied der Luftansaugung‖привод воздухозаборника‖el actuador de la admisión de aire
+All Terrain Control Module‖le calculateur du mode tout-terrain‖dem Geländemodus-Steuergerät‖блок управления режимом бездорожья‖el módulo de control todoterreno
+All Wheel Drive Control Module‖le calculateur de transmission intégrale‖dem Allradsteuergerät‖блок управления полным приводом‖el módulo de control de la tracción integral
+Alternative Fuel Control Module‖le calculateur du carburant alternatif (GPL / GNV)‖dem Steuergerät für alternativen Kraftstoff (LPG / CNG)‖блок управления альтернативным топливом (ГБО)‖el módulo de control del combustible alternativo (GLP / GNC)
+Antenna Control Module‖le calculateur d'antenne‖dem Antennensteuergerät‖блок управления антенной‖el módulo de control de la antena
+Anti-Lock Brake System (ABS) Control Module‖le calculateur ABS‖dem ABS-Steuergerät‖блок управления ABS‖el módulo de control del ABS
+Anti-Lock Brake System (ABS) Control Module #‖le calculateur ABS #‖dem ABS-Steuergerät #‖блок управления ABS #‖el módulo de control del ABS #
+Audible Alert Control Module‖le calculateur des alertes sonores‖dem Steuergerät für akustische Warnungen‖блок звуковых предупреждений‖el módulo de control de las alertas sonoras
+Audio Amplifier #‖l'amplificateur audio #‖dem Audioverstärker #‖аудиоусилитель #‖el amplificador de audio #
+Automated Driving System Control Module #‖le calculateur # de conduite automatisée‖dem Steuergerät # für automatisiertes Fahren‖блок управления # автоматизированным вождением‖el módulo de control # de conducción automatizada
+Automated Driving System Interface Module #‖le module d'interface # de conduite automatisée‖dem Schnittstellenmodul # für automatisiertes Fahren‖модуль интерфейса # автоматизированного вождения‖el módulo de interfaz # de conducción automatizada
+Automatic Lighting Control Module‖le calculateur d'allumage automatique des feux‖dem Steuergerät der Lichtautomatik‖блок автоматического управления освещением‖el módulo de control del encendido automático de luces
+Auxiliary Heater Control Module‖le calculateur du chauffage additionnel‖dem Zusatzheizungs-Steuergerät‖блок управления дополнительным отопителем‖el módulo de control de la calefacción auxiliar
+Barometric Pressure Sensor #‖le capteur de pression atmosphérique #‖dem Luftdrucksensor #‖датчик атмосферного давления #‖el sensor de presión barométrica #
+Battery Charger Control Module #‖le calculateur # du chargeur de batterie‖dem Steuergerät # des Batterieladegeräts‖блок управления # зарядным устройством‖el módulo de control # del cargador de batería
+Battery Energy Control Module #‖le calculateur # de gestion de la batterie‖dem Batteriemanagement-Steuergerät #‖блок управления # энергией батареи‖el módulo de control # de energía de la batería
+Battery Isolation/Voltage Stabilization Control Module‖le calculateur de séparation de batterie / stabilisation de tension‖dem Steuergerät für Batterietrennung / Spannungsstabilisierung‖блок разъединения батареи / стабилизации напряжения‖el módulo de control de aislamiento de batería / estabilización de tensión
+Battery Monitor Module‖le module de surveillance de la batterie‖dem Batterieüberwachungsmodul‖модуль контроля батареи‖el módulo de supervisión de la batería
+Body Control Module‖le boîtier de servitude (BCM)‖dem Karosseriesteuergerät (BCM)‖блок управления кузовом (BCM)‖el módulo de control de la carrocería (BCM)
+Body Control Module #‖le boîtier de servitude (BCM) #‖dem Karosseriesteuergerät (BCM) #‖блок управления кузовом (BCM) #‖el módulo de control de la carrocería (BCM) #
+Brake Blending Actuator‖l'actionneur de répartition du freinage‖dem Stellglied der Bremsüberblendung‖привод смешивания торможения‖el actuador de mezcla de frenado
+Brake Booster Control‖la commande du servofrein‖der Bremskraftverstärker-Steuerung‖управление усилителем тормозов‖el control del servofreno
+Brake System Control Module #‖le calculateur # du système de freinage‖dem Bremssystem-Steuergerät #‖блок управления # тормозной системой‖el módulo de control # del sistema de frenos
+Camera Module - Rear‖le module de caméra arrière‖dem Rückfahrkameramodul‖модуль задней камеры‖el módulo de la cámara trasera
+Camshaft Position Control Module‖le calculateur de position d'arbre à cames‖dem Steuergerät der Nockenwellenverstellung‖блок управления положением распредвала‖el módulo de control de posición del árbol de levas
+Catalyst Heater Control Module‖le calculateur de chauffage du catalyseur‖dem Steuergerät der Katalysatorheizung‖блок управления подогревом катализатора‖el módulo de control del calentador del catalizador
+Catalyst Temperature‖la température du catalyseur‖der Katalysatortemperatur‖температура катализатора‖la temperatura del catalizador
+Charge Air Cooler Coolant Pump‖la pompe de liquide de refroidissement de l'échangeur d'air de suralimentation‖der Kühlmittelpumpe des Ladeluftkühlers‖насос охлаждающей жидкости интеркулера‖la bomba de refrigerante del intercooler
+Charge Air Cooler Coolant Pump #‖la pompe # de liquide de refroidissement de l'échangeur d'air de suralimentation‖der Kühlmittelpumpe # des Ladeluftkühlers‖насос # охлаждающей жидкости интеркулера‖la bomba # de refrigerante del intercooler
+Charge Air Cooler Temperature Sensor‖le capteur de température de l'échangeur d'air de suralimentation‖dem Ladeluftkühler-Temperatursensor‖датчик температуры интеркулера‖el sensor de temperatura del intercooler
+Chassis Control Module #‖le calculateur # du châssis‖dem Fahrwerksteuergerät #‖блок управления # шасси‖el módulo de control # del chasis
+Column Lock Module‖le module de verrouillage de colonne de direction‖dem Lenksäulenverriegelungsmodul‖модуль блокировки рулевой колонки‖el módulo de bloqueo de la columna de dirección
+Comfort and Convenience Display #‖l'afficheur # de confort‖dem Komfortdisplay #‖дисплей # комфорта‖la pantalla # de confort
+Compass Module‖le module boussole‖dem Kompassmodul‖модуль компаса‖el módulo de brújula
+Convenience Recall Module‖le module de mémorisation des réglages‖dem Modul der Memory-Funktion‖модуль памяти настроек‖el módulo de memoria de ajustes
+Coolant Bypass Valve Actuator #‖l'actionneur # de la vanne de dérivation du liquide de refroidissement‖dem Stellglied # des Kühlmittel-Bypassventils‖привод # перепускного клапана охлаждающей жидкости‖el actuador # de la válvula de derivación del refrigerante
+Coolant Pump #‖la pompe de liquide de refroidissement #‖der Kühlmittelpumpe #‖насос охлаждающей жидкости #‖la bomba de refrigerante #
+Coolant Temperature Control Module‖le calculateur de température du liquide de refroidissement‖dem Steuergerät der Kühlmitteltemperatur‖блок управления температурой охлаждающей жидкости‖el módulo de control de la temperatura del refrigerante
+Crankcase Pressure Sensor‖le capteur de pression du carter‖dem Kurbelgehäusedrucksensor‖датчик давления в картере‖el sensor de presión del cárter
+Cruise Control Module‖le module du régulateur de vitesse‖dem Tempomatmodul‖модуль круиз-контроля‖el módulo del control de crucero
+DC/AC Converter Control Module #‖le calculateur # du convertisseur DC/AC‖dem Steuergerät # des DC/AC-Wandlers‖блок управления # преобразователем DC/AC‖el módulo de control # del convertidor CC/CA
+DC/DC Converter Control Module #‖le calculateur # du convertisseur DC/DC‖dem Steuergerät # des DC/DC-Wandlers‖блок управления # преобразователем DC/DC‖el módulo de control # del convertidor CC/CC
+Diesel Intake Air Flow # Position Sensor‖le capteur de position # du volet d'admission diesel‖dem Positionssensor # der Diesel-Ansaugluftklappe‖датчик положения # заслонки впуска дизеля‖el sensor de posición # de la mariposa de admisión diésel
+Differential Control Module - Front‖le calculateur du différentiel avant‖dem Steuergerät des Vorderachsdifferenzials‖блок управления передним дифференциалом‖el módulo de control del diferencial delantero
+Differential Control Module - Rear‖le calculateur du différentiel arrière‖dem Steuergerät des Hinterachsdifferenzials‖блок управления задним дифференциалом‖el módulo de control del diferencial trasero
+Digital Audio Control Module #‖le calculateur audio numérique #‖dem digitalen Audiosteuergerät #‖блок цифрового аудио #‖el módulo de control de audio digital #
+Digital Disc Player/Changer Module #‖le lecteur / changeur de disques #‖dem CD-Spieler / -Wechsler #‖проигрыватель / чейнджер дисков #‖el reproductor / cambiador de discos #
+Direct Ozone Reduction Catalyst Temperature Sensor‖le capteur de température du catalyseur de réduction d'ozone‖dem Temperatursensor des Ozonreduktionskatalysators‖датчик температуры катализатора разложения озона‖el sensor de temperatura del catalizador de reducción de ozono
+Door Control Module #‖le calculateur de porte #‖dem Türsteuergerät #‖блок управления дверью #‖el módulo de control de puerta #
+Door Switch #‖le contacteur de porte #‖dem Türschalter #‖выключатель двери #‖el interruptor de puerta #
+Door Window Motor #‖le moteur de lève-vitre #‖dem Fensterhebermotor #‖мотор стеклоподъёмника #‖el motor del elevalunas #
+Drive Motor Control Module‖le calculateur du moteur électrique de traction‖dem Steuergerät des Antriebsmotors‖блок управления тяговым электродвигателем‖el módulo de control del motor de tracción
+Drive Motor Control Module #‖le calculateur # du moteur électrique de traction‖dem Steuergerät # des Antriebsmotors‖блок управления # тяговым электродвигателем‖el módulo de control # del motor de tracción
+Driver Monitoring System Module‖le module de surveillance du conducteur‖dem Modul der Fahrerüberwachung‖модуль контроля водителя‖el módulo de supervisión del conductor
+ECM/PCM‖le calculateur moteur (ECM/PCM)‖dem Motorsteuergerät (ECM/PCM)‖блок управления двигателем (ECM/PCM)‖el módulo de control del motor (ECM/PCM)
+ECM/PCM #‖le calculateur moteur (ECM/PCM) #‖dem Motorsteuergerät (ECM/PCM) #‖блок управления двигателем (ECM/PCM) #‖el módulo de control del motor (ECM/PCM) #
+EGR Cooler Bypass Position Sensor‖le capteur de position du bypass du refroidisseur EGR‖dem Positionssensor des AGR-Kühler-Bypasses‖датчик положения байпаса охладителя EGR‖el sensor de posición del bypass del enfriador EGR
+EGR Sensor #‖le capteur EGR #‖dem AGR-Sensor #‖датчик EGR #‖el sensor EGR #
+EGR Temperature Sensor #‖le capteur de température EGR #‖dem AGR-Temperatursensor #‖датчик температуры EGR #‖el sensor de temperatura EGR #
+Electronic Brake Booster Control Module #‖le calculateur # du servofrein électronique‖dem Steuergerät # des elektronischen Bremskraftverstärkers‖блок управления # электронным усилителем тормозов‖el módulo de control # del servofreno electrónico
+Emissions Critical Control Information‖les informations de contrôle des émissions‖den emissionsrelevanten Steuerinformationen‖критически важные данные по выбросам‖la información de control de emisiones
+Engine Coolant Bypass Valve #‖la vanne de dérivation du liquide de refroidissement #‖dem Kühlmittel-Bypassventil #‖перепускной клапан охлаждающей жидкости #‖la válvula de derivación del refrigerante #
+Engine Coolant Flow Control Valve Position Sensor‖le capteur de position de la vanne de débit du liquide de refroidissement‖dem Positionssensor des Kühlmittelregelventils‖датчик положения клапана расхода охлаждающей жидкости‖el sensor de posición de la válvula de caudal del refrigerante
+Engine Coolant Pump‖la pompe de liquide de refroidissement‖der Kühlmittelpumpe‖насос охлаждающей жидкости‖la bomba de refrigerante del motor
+Engine Coolant Pump Control Module‖le calculateur de la pompe de liquide de refroidissement‖dem Steuergerät der Kühlmittelpumpe‖блок управления насосом охлаждающей жидкости‖el módulo de control de la bomba de refrigerante
+Engine Coolant Temperature‖la température du liquide de refroidissement‖der Kühlmitteltemperatur‖температура охлаждающей жидкости‖la temperatura del refrigerante
+Engine Disconnect Clutch‖l'embrayage de découplage du moteur‖der Trennkupplung des Motors‖муфта отключения двигателя‖el embrague de desacoplamiento del motor
+Engine Disconnect Clutch Pressure Sensor‖le capteur de pression de l'embrayage de découplage du moteur‖dem Drucksensor der Motortrennkupplung‖датчик давления муфты отключения двигателя‖el sensor de presión del embrague de desacoplamiento
+Engine Oil Level Sensor Circuit‖le circuit du capteur de niveau d'huile‖dem Stromkreis des Ölstandsensors‖цепь датчика уровня масла‖el circuito del sensor de nivel de aceite
+Engine Oil Pressure Sensor #‖le capteur de pression d'huile #‖dem Öldrucksensor #‖датчик давления масла #‖el sensor de presión de aceite #
+Engine Oil Temperature Sensor #‖le capteur de température d'huile #‖dem Öltemperatursensor #‖датчик температуры масла #‖el sensor de temperatura de aceite #
+Engine Sound Control #‖la commande du son moteur #‖der Motorsound-Steuerung #‖управление звуком двигателя #‖el control del sonido del motor #
+Entertainment Control Module - Front‖le calculateur multimédia avant‖dem vorderen Infotainment-Steuergerät‖передний мультимедийный блок‖el módulo de control multimedia delantero
+Entertainment Control Module - Rear #‖le calculateur multimédia arrière #‖dem hinteren Infotainment-Steuergerät #‖задний мультимедийный блок #‖el módulo de control multimedia trasero #
+Entrapment Control Module #‖le calculateur # d'anti-pincement‖dem Einklemmschutz-Steuergerät #‖блок защиты от защемления #‖el módulo de control # antiatrapamiento
+EVAP Fuel Vapor Temperature Sensor Circuit‖le circuit du capteur de température des vapeurs de carburant‖dem Stromkreis des Kraftstoffdampf-Temperatursensors‖цепь датчика температуры паров топлива‖el circuito del sensor de temperatura del vapor de combustible
+EVAP System Pressure Sensor/Switch Circuit #‖le circuit # du capteur / contacteur de pression EVAP‖dem Stromkreis # des EVAP-Drucksensors / -schalters‖цепь # датчика / выключателя давления EVAP‖el circuito # del sensor / interruptor de presión EVAP
+Evaporative Emission System Leak Detection Control Module‖le calculateur de détection de fuite du circuit EVAP‖dem Steuergerät der Tankleckdiagnose‖блок обнаружения утечек системы улавливания паров‖el módulo de detección de fugas del sistema EVAP
+Exhaust Gas Recirculation Control Module #‖le calculateur # de recirculation des gaz d'échappement (EGR)‖dem AGR-Steuergerät #‖блок управления # рециркуляцией ОГ (EGR)‖el módulo de control # de recirculación de gases de escape (EGR)
+Exhaust Gas Sensor Module #‖le module de sonde des gaz d'échappement #‖dem Abgassensormodul #‖модуль датчика выхлопных газов #‖el módulo del sensor de gases de escape #
+Exhaust Gas Temperature Sensor‖le capteur de température des gaz d'échappement‖dem Abgastemperatursensor‖датчик температуры выхлопных газов‖el sensor de temperatura de gases de escape
+Exhaust Heat Exchanger Bypass Valve Actuator #‖l'actionneur # de la vanne de dérivation de l'échangeur thermique d'échappement‖dem Stellglied # des Abgaswärmetauscher-Bypassventils‖привод # перепускного клапана теплообменника выхлопа‖el actuador # de la válvula de derivación del intercambiador de calor del escape
+Exhaust Pressure Control Valve # Sensor/Switch‖le capteur / contacteur de la vanne de contre-pression d'échappement #‖dem Sensor / Schalter des Abgasdruckregelventils #‖датчик / выключатель клапана противодавления выхлопа #‖el sensor / interruptor de la válvula de control de presión de escape #
+Exhaust Pressure Sensor #‖le capteur de pression d'échappement #‖dem Abgasdrucksensor #‖датчик давления выхлопа #‖el sensor de presión de escape #
+Fan #‖le ventilateur #‖dem Lüfter #‖вентилятор #‖el ventilador #
+Folding Top Control Module‖le calculateur de capote‖dem Verdecksteuergerät‖блок управления складной крышей‖el módulo de control de la capota
+Four-Wheel Drive Clutch Control Module‖le calculateur du coupleur de transmission intégrale‖dem Steuergerät der Allradkupplung‖блок управления муфтой полного привода‖el módulo de control del embrague de tracción 4x4
+Front Controls Interface Module #‖le module d'interface # des commandes avant‖dem Schnittstellenmodul # der vorderen Bedienelemente‖модуль интерфейса # передних органов управления‖el módulo de interfaz # de los mandos delanteros
+Front Controls/Display Interface Module‖le module d'interface des commandes / écran avant‖dem Schnittstellenmodul der vorderen Bedienelemente / Anzeige‖модуль интерфейса передних органов управления / дисплея‖el módulo de interfaz de mandos / pantalla delanteros
+Front Display Interface Module‖le module d'interface de l'écran avant‖dem Schnittstellenmodul der vorderen Anzeige‖модуль интерфейса переднего дисплея‖el módulo de interfaz de la pantalla delantera
+Front Distance Range Sensor - Left‖le capteur de distance avant gauche‖dem vorderen linken Abstandssensor‖передний левый датчик расстояния‖el sensor de distancia delantero izquierdo
+Front Distance Range Sensor - Right‖le capteur de distance avant droit‖dem vorderen rechten Abstandssensor‖передний правый датчик расстояния‖el sensor de distancia delantero derecho
+Front Distance Range Sensor - Single Sensor or Center‖le capteur de distance avant (unique ou central)‖dem vorderen Abstandssensor (einzeln oder mittig)‖передний датчик расстояния (единственный или центральный)‖el sensor de distancia delantero (único o central)
+Front Radar Module #‖le module radar avant #‖dem vorderen Radarmodul #‖передний радарный модуль #‖el módulo de radar delantero #
+Fuel Additive Control Module‖le calculateur d'additif carburant‖dem Kraftstoffadditiv-Steuergerät‖блок управления присадкой к топливу‖el módulo de control del aditivo de combustible
+Fuel Cell Control Module‖le calculateur de la pile à combustible‖dem Brennstoffzellen-Steuergerät‖блок управления топливным элементом‖el módulo de control de la pila de combustible
+Fuel Heater Control Module‖le calculateur du réchauffeur de carburant‖dem Steuergerät der Kraftstoffheizung‖блок управления подогревом топлива‖el módulo de control del calentador de combustible
+Fuel Injector Control Module‖le calculateur des injecteurs‖dem Einspritzventil-Steuergerät‖блок управления форсунками‖el módulo de control de los inyectores
+Fuel Level Sensor #‖le capteur de niveau de carburant #‖dem Kraftstoffstandsensor #‖датчик уровня топлива #‖el sensor de nivel de combustible #
+Fuel Pressure Sensor #‖le capteur de pression de carburant #‖dem Kraftstoffdrucksensor #‖датчик давления топлива #‖el sensor de presión de combustible #
+Fuel Pump Control Module‖le calculateur de la pompe à carburant‖dem Kraftstoffpumpen-Steuergerät‖блок управления топливным насосом‖el módulo de control de la bomba de combustible
+Fuel Pump Control Module #‖le calculateur # de la pompe à carburant‖dem Kraftstoffpumpen-Steuergerät #‖блок управления # топливным насосом‖el módulo de control # de la bomba de combustible
+Fuel Rail Pressure Sensor‖le capteur de pression de rampe d'injection‖dem Raildrucksensor‖датчик давления в топливной рампе‖el sensor de presión del rail de combustible
+Fuel Temperature Sensor #‖le capteur de température de carburant #‖dem Kraftstofftemperatursensor #‖датчик температуры топлива #‖el sensor de temperatura de combustible #
+Gear Shift Control Module #‖le calculateur # du sélecteur de vitesses‖dem Schaltungssteuergerät #‖блок управления # переключением передач‖el módulo de control # del selector de marchas
+Generator # Control Module‖le calculateur de l'alternateur #‖dem Generator-Steuergerät #‖блок управления генератором #‖el módulo de control del generador #
+Global Positioning System Module‖le module GPS‖dem GPS-Modul‖модуль GPS‖el módulo GPS
+Glow Plug Control Module #‖le calculateur # de préchauffage‖dem Glühzeitsteuergerät #‖блок управления # свечами накаливания‖el módulo de control # de las bujías de precalentamiento
+Haptic Control Module‖le calculateur de retour haptique‖dem Haptik-Steuergerät‖блок тактильной обратной связи‖el módulo de control háptico
+Head Up Display‖l'affichage tête haute‖dem Head-up-Display‖проекционный дисплей‖la pantalla de visualización frontal (HUD)
+Headlamp Control Module #‖le calculateur # des projecteurs‖dem Scheinwerfersteuergerät #‖блок управления # фарами‖el módulo de control # de los faros
+Headlamp Leveling Control Module #‖le calculateur # de correction de portée des projecteurs‖dem Steuergerät # der Leuchtweitenregulierung‖блок управления # корректором фар‖el módulo de control # de nivelación de los faros
+Heated Steering Wheel Module‖le module du volant chauffant‖dem Modul der Lenkradheizung‖модуль подогрева руля‖el módulo del volante calefactado
+Humidity Sensor‖le capteur d'humidité‖dem Feuchtigkeitssensor‖датчик влажности‖el sensor de humedad
+HVAC Control Module‖le calculateur de climatisation / chauffage‖dem Klima- / Heizungssteuergerät‖блок управления климатом‖el módulo de control de climatización
+HVAC Control Module - Rear‖le calculateur de climatisation arrière‖dem hinteren Klimasteuergerät‖задний блок управления климатом‖el módulo de control de climatización trasero
+Hybrid/EV Battery Inductive Charger Control Module‖le calculateur du chargeur par induction de la batterie de traction‖dem Steuergerät des induktiven Ladegeräts der Traktionsbatterie‖блок управления индукционной зарядкой тяговой батареи‖el módulo de control del cargador inductivo de la batería de tracción
+Hybrid/EV Battery Inductive Charging Module‖le module de recharge par induction de la batterie de traction‖dem induktiven Lademodul der Traktionsbatterie‖модуль индукционной зарядки тяговой батареи‖el módulo de carga inductiva de la batería de tracción
+Hybrid/EV Battery Interface Control Module #‖le calculateur d'interface # de la batterie de traction‖dem Schnittstellensteuergerät # der Traktionsbatterie‖блок интерфейса # тяговой батареи‖el módulo de interfaz # de la batería de tracción
+Hybrid/EV Battery Pack Coolant Control Valve #‖la vanne # de liquide de refroidissement de la batterie de traction‖dem Kühlmittelregelventil # der Traktionsbatterie‖клапан # охлаждающей жидкости тяговой батареи‖la válvula # de refrigerante de la batería de tracción
+Hybrid/EV Battery Pack Coolant Pump #‖la pompe # de liquide de refroidissement de la batterie de traction‖der Kühlmittelpumpe # der Traktionsbatterie‖насос # охлаждающей жидкости тяговой батареи‖la bomba # de refrigerante de la batería de tracción
+Hybrid/EV Battery Pack Coolant Temperature Sensor #‖le capteur # de température du liquide de refroidissement de la batterie de traction‖dem Kühlmitteltemperatursensor # der Traktionsbatterie‖датчик # температуры охлаждающей жидкости тяговой батареи‖el sensor # de temperatura del refrigerante de la batería de tracción
+Hybrid/EV Battery Pack Current Sensor #‖le capteur de courant # de la batterie de traction‖dem Stromsensor # der Traktionsbatterie‖датчик тока # тяговой батареи‖el sensor de corriente # de la batería de tracción
+Hybrid/EV Battery Pack Sensor Module‖le module de capteurs de la batterie de traction‖dem Sensormodul der Traktionsbatterie‖модуль датчиков тяговой батареи‖el módulo de sensores de la batería de tracción
+Hybrid/EV Electronics Coolant Pump #‖la pompe # de refroidissement de l'électronique de puissance‖der Kühlmittelpumpe # der Leistungselektronik‖насос # охлаждения силовой электроники‖la bomba # de refrigerante de la electrónica de potencia
+Hybrid/EV Electronics Coolant Temperature Sensor #‖le capteur # de température de refroidissement de l'électronique de puissance‖dem Kühlmitteltemperatursensor # der Leistungselektronik‖датчик # температуры охлаждения силовой электроники‖el sensor # de temperatura del refrigerante de la electrónica de potencia
+Hybrid/EV Powertrain Control Module‖le calculateur de la chaîne de traction hybride / électrique‖dem Steuergerät des Hybrid- / Elektroantriebs‖блок управления гибридной / электрической трансмиссией‖el módulo de control del sistema de propulsión híbrido / eléctrico
+Image Processing Module #‖le module de traitement d'image #‖dem Bildverarbeitungsmodul #‖модуль обработки изображения #‖el módulo de procesamiento de imagen #
+Image Processing Sensor #‖le capteur de traitement d'image #‖dem Bildverarbeitungssensor #‖датчик обработки изображения #‖el sensor de procesamiento de imagen #
+Impact Classification System Module‖le module de classification des chocs‖dem Modul der Aufprallklassifizierung‖модуль классификации ударов‖el módulo de clasificación de impactos
+Information Center #‖le centre d'information #‖dem Informationszentrum #‖информационный центр #‖el centro de información #
+Instrument Panel Cluster (IPC) Control Module‖le combiné d'instruments‖dem Kombiinstrument‖комбинация приборов‖el cuadro de instrumentos
+Instrument Panel Cluster Control Module‖le combiné d'instruments‖dem Kombiinstrument‖комбинация приборов‖el cuadro de instrumentos
+Instrument Panel Control Module‖le calculateur de la planche de bord‖dem Armaturenbrett-Steuergerät‖блок управления панели приборов‖el módulo de control del tablero
+Intake Air Temperature Sensor #‖le capteur de température d'air d'admission #‖dem Ansauglufttemperatursensor #‖датчик температуры впускного воздуха #‖el sensor de temperatura del aire de admisión #
+Intake Manifold Runner Position Sensor‖le capteur de position des volets de collecteur d'admission‖dem Positionssensor der Saugrohrklappen‖датчик положения заслонок впускного коллектора‖el sensor de posición de las aletas del colector de admisión
+Interior Lighting Control Module #‖le calculateur # d'éclairage intérieur‖dem Innenbeleuchtungs-Steuergerät #‖блок управления # внутренним освещением‖el módulo de control # de la iluminación interior
+Ion Sense Module‖le module de détection ionique‖dem Ionenstrom-Messmodul‖модуль ионного тока‖el módulo de detección iónica
+Lateral Acceleration Sensor Module‖le module du capteur d'accélération transversale‖dem Querbeschleunigungssensor-Modul‖модуль датчика поперечного ускорения‖el módulo del sensor de aceleración lateral
+Left Front Mode Actuator‖l'actionneur de répartition d'air avant gauche‖dem Luftverteilungs-Stellmotor vorne links‖привод распределения воздуха передний левый‖el actuador de modo delantero izquierdo
+Left Front Temperature Actuator‖l'actionneur de température avant gauche‖dem Temperatur-Stellmotor vorne links‖привод температуры передний левый‖el actuador de temperatura delantero izquierdo
+Left Rear Temperature Actuator #‖l'actionneur de température arrière gauche #‖dem Temperatur-Stellmotor hinten links #‖привод температуры задний левый #‖el actuador de temperatura trasero izquierdo #
+Lighting Control Module - Front‖le calculateur d'éclairage avant‖dem vorderen Lichtsteuergerät‖передний блок управления освещением‖el módulo de control de iluminación delantero
+Lighting Control Module - Rear #‖le calculateur d'éclairage arrière #‖dem hinteren Lichtsteuergerät #‖задний блок управления освещением #‖el módulo de control de iluminación trasero #
+Lighting Driver Control Module #‖le module de pilotage d'éclairage #‖dem Lichttreiber-Steuergerät #‖драйвер освещения #‖el módulo controlador de iluminación #
+Localization and Mapping Module‖le module de localisation et de cartographie‖dem Lokalisierungs- und Kartenmodul‖модуль локализации и картографии‖el módulo de localización y mapeo
+Low Pressure Fuel System Sensor‖le capteur du circuit de carburant basse pression‖dem Sensor des Niederdruck-Kraftstoffsystems‖датчик топливной системы низкого давления‖el sensor del sistema de combustible de baja presión
+Manifold Absolute Pressure Sensor #‖le capteur de pression absolue du collecteur (MAP) #‖dem Saugrohrdrucksensor (MAP) #‖датчик абсолютного давления во впускном коллекторе (MAP) #‖el sensor de presión absoluta del colector (MAP) #
+Manifold Absolute Pressure/Barometric Pressure Sensor‖le capteur de pression collecteur / atmosphérique‖dem Saugrohr- / Luftdrucksensor‖датчик давления во впускном коллекторе / атмосферного давления‖el sensor de presión del colector / barométrica
+Mass or Volume Air Flow Sensor #‖le débitmètre d'air #‖dem Luftmassenmesser #‖датчик массового расхода воздуха #‖el caudalímetro de aire #
+Mirror Control Module #‖le calculateur des rétroviseurs #‖dem Spiegelsteuergerät #‖блок управления зеркалами #‖el módulo de control de los retrovisores #
+Motor Electronics Coolant Pump #‖la pompe # de refroidissement de l'électronique du moteur électrique‖der Kühlmittelpumpe # der Motorelektronik‖насос # охлаждения электроники электродвигателя‖la bomba # de refrigerante de la electrónica del motor
+Moveable Roof Control Module #‖le calculateur # du toit mobile‖dem Steuergerät # des beweglichen Dachs‖блок управления # подвижной крышей‖el módulo de control # del techo móvil
+Multi-axis Acceleration Sensor Module #‖le module de capteur d'accélération multiaxe #‖dem Mehrachsen-Beschleunigungssensormodul #‖модуль многоосевого датчика ускорения #‖el módulo del sensor de aceleración multieje #
+Navigation Control Module‖le calculateur de navigation‖dem Navigationssteuergerät‖блок навигации‖el módulo de control de navegación
+Navigation Display Module‖l'écran de navigation‖dem Navigationsdisplay‖дисплей навигации‖la pantalla de navegación
+NH3 Sensor‖le capteur d'ammoniac (NH3)‖dem Ammoniaksensor (NH3)‖датчик аммиака (NH3)‖el sensor de amoníaco (NH3)
+Night Vision Control Module‖le calculateur de vision nocturne‖dem Nachtsicht-Steuergerät‖блок ночного видения‖el módulo de control de visión nocturna
+NOx Sensor #‖le capteur NOx #‖dem NOx-Sensor #‖датчик NOx #‖el sensor de NOx #
+Object Detection Maintenance Control Module #‖le calculateur # d'entretien de la détection d'obstacles‖dem Steuergerät # der Objekterkennungswartung‖блок обслуживания # системы обнаружения объектов‖el módulo de control # de mantenimiento de detección de objetos
+Off-Board Charger Control Module‖le calculateur de la borne de recharge externe‖dem Steuergerät des externen Ladegeräts‖блок управления внешним зарядным устройством‖el módulo de control del cargador externo
+Park Brake Control Module‖le calculateur du frein de stationnement‖dem Feststellbremsen-Steuergerät‖блок управления стояночным тормозом‖el módulo de control del freno de estacionamiento
+Park Lock/Pawl Control Module‖le calculateur du verrou de stationnement (position P)‖dem Steuergerät der Parksperre‖блок управления блокировкой парковки (P)‖el módulo de control del bloqueo de estacionamiento (P)
+Parking Assist Control Module #‖le calculateur # d'aide au stationnement‖dem Einparkhilfe-Steuergerät #‖блок управления # парковочным ассистентом‖el módulo de control # de ayuda al aparcamiento
+Particulate Filter Pressure Sensor #‖le capteur de pression du filtre à particules #‖dem Partikelfilter-Drucksensor #‖датчик давления сажевого фильтра #‖el sensor de presión del filtro de partículas #
+Particulate Matter Sensor‖le capteur de particules‖dem Partikelsensor‖датчик твёрдых частиц‖el sensor de partículas
+Particulate Matter Sensor #‖le capteur de particules #‖dem Partikelsensor #‖датчик твёрдых частиц #‖el sensor de partículas #
+Pedestrian Alert Control Module‖le calculateur d'alerte sonore piétons‖dem Steuergerät der Fußgängerwarnung‖блок звукового оповещения пешеходов‖el módulo de control de alerta a peatones
+Personal Computer‖l'ordinateur personnel‖dem Personal Computer‖персональный компьютер‖el ordenador personal
+Planetary Gear Set Control Module‖le calculateur du train épicycloïdal‖dem Planetengetriebe-Steuergerät‖блок управления планетарной передачей‖el módulo de control del tren epicicloidal
+Power Steering Control Module‖le calculateur de direction assistée‖dem Servolenkungs-Steuergerät‖блок управления усилителем руля‖el módulo de control de la dirección asistida
+Power Steering Control Module #‖le calculateur # de direction assistée‖dem Servolenkungs-Steuergerät #‖блок управления # усилителем руля‖el módulo de control # de la dirección asistida
+Power Steering Control Module - Rear‖le calculateur de direction arrière‖dem Hinterachslenkungs-Steuergerät‖блок управления задним подруливанием‖el módulo de control de la dirección trasera
+Powertrain Control Monitor Module‖le module de surveillance du groupe motopropulseur‖dem Überwachungsmodul des Antriebsstrangs‖модуль контроля силового агрегата‖el módulo de supervisión del tren motriz
+PTO Control Module‖le calculateur de prise de force‖dem Nebenabtriebs-Steuergerät‖блок управления коробкой отбора мощности‖el módulo de control de la toma de fuerza
+Radiator Anti Tamper Device‖le dispositif anti-manipulation du radiateur‖der Manipulationsschutzvorrichtung des Kühlers‖защитное устройство радиатора от вмешательства‖el dispositivo antimanipulación del radiador
+Radio‖l'autoradio‖dem Radio‖радиоприёмник‖la radio
+Radio Transceiver‖l'émetteur-récepteur radio‖dem Funk-Sendeempfänger‖радиоприёмопередатчик‖el transceptor de radio
+Rain Sensing Module‖le capteur de pluie‖dem Regensensor‖датчик дождя‖el sensor de lluvia
+Ram Air Actuator‖l'actionneur d'air dynamique‖dem Stauluft-Stellglied‖привод забора набегающего воздуха‖el actuador de aire dinámico
+Rear Gate Module‖le module du hayon‖dem Heckklappenmodul‖модуль задней двери‖el módulo del portón trasero
+Rear HVAC Air Cutoff Actuator‖l'actionneur de coupure d'air de la climatisation arrière‖dem Luftabsperr-Stellmotor der hinteren Klimaanlage‖привод перекрытия воздуха заднего климата‖el actuador de corte de aire de la climatización trasera
+Rear Mode Actuator‖l'actionneur de répartition d'air arrière‖dem hinteren Luftverteilungs-Stellmotor‖задний привод распределения воздуха‖el actuador de modo trasero
+Rear Radar Module #‖le module radar arrière #‖dem hinteren Radarmodul #‖задний радарный модуль #‖el módulo de radar trasero #
+Reductant Control Module‖le calculateur d'AdBlue‖dem AdBlue-Steuergerät‖блок управления AdBlue‖el módulo de control de AdBlue
+Reductant Heater Control Module‖le calculateur du réchauffeur d'AdBlue‖dem Steuergerät der AdBlue-Heizung‖блок управления подогревом AdBlue‖el módulo de control del calentador de AdBlue
+Reductant Level Sensor #‖le capteur de niveau d'AdBlue #‖dem AdBlue-Füllstandsensor #‖датчик уровня AdBlue #‖el sensor de nivel de AdBlue #
+Reductant Pressure Sensor‖le capteur de pression d'AdBlue‖dem AdBlue-Drucksensor‖датчик давления AdBlue‖el sensor de presión de AdBlue
+Reductant Quality Module‖le module de qualité de l'AdBlue‖dem AdBlue-Qualitätsmodul‖модуль качества AdBlue‖el módulo de calidad de AdBlue
+Reductant Temperature Sensor #‖le capteur de température d'AdBlue #‖dem AdBlue-Temperatursensor #‖датчик температуры AdBlue #‖el sensor de temperatura de AdBlue #
+Remote Accessory Module‖le module d'accessoires à distance‖dem Fernbedienungs-Zubehörmodul‖модуль дистанционных аксессуаров‖el módulo de accesorios remotos
+Remote Function Actuation Module‖le module des fonctions à distance‖dem Modul der Fernbedienungsfunktionen‖модуль дистанционных функций‖el módulo de funciones remotas
+Remote Start Module‖le module de démarrage à distance‖dem Fernstartmodul‖модуль дистанционного запуска‖el módulo de arranque remoto
+Restraints Control Module‖le calculateur d'airbags‖dem Airbag-Steuergerät‖блок управления подушками безопасности‖el módulo de control de airbags
+Restraints Occupant Classification System Module‖le module de détection des occupants (airbags)‖dem Modul der Insassenerkennung (Airbag)‖модуль классификации пассажиров (подушки безопасности)‖el módulo de clasificación de ocupantes (airbags)
+Restraints System Sensor #‖le capteur d'airbags #‖dem Airbag-Sensor #‖датчик системы безопасности #‖el sensor del sistema de airbags #
+Right Front Mode Actuator‖l'actionneur de répartition d'air avant droit‖dem Luftverteilungs-Stellmotor vorne rechts‖привод распределения воздуха передний правый‖el actuador de modo delantero derecho
+Right Front Temperature Actuator‖l'actionneur de température avant droit‖dem Temperatur-Stellmotor vorne rechts‖привод температуры передний правый‖el actuador de temperatura delantero derecho
+Right Rear Temperature Actuator #‖l'actionneur de température arrière droit #‖dem Temperatur-Stellmotor hinten rechts #‖привод температуры задний правый #‖el actuador de temperatura trasero derecho #
+Rocker Arm Control Module #‖le calculateur # des culbuteurs‖dem Kipphebel-Steuergerät #‖блок управления # коромыслами‖el módulo de control # de los balancines
+Running Board Control Module #‖le calculateur # des marchepieds‖dem Trittbrett-Steuergerät #‖блок управления # подножками‖el módulo de control # de los estribos
+Safety Integration Control Module‖le calculateur d'intégration de sécurité‖dem Sicherheitsintegrations-Steuergerät‖блок интеграции систем безопасности‖el módulo de control de integración de seguridad
+Seat Belt Pretensioner Module #‖le module de prétensionneur de ceinture #‖dem Gurtstraffermodul #‖модуль преднатяжителя ремня #‖el módulo del pretensor del cinturón #
+Seat Control Module #‖le calculateur de siège #‖dem Sitzsteuergerät #‖блок управления сиденьем #‖el módulo de control del asiento #
+Seat Control Switch Module #‖le module des commandes de siège #‖dem Sitzschaltermodul #‖модуль переключателей сиденья #‖el módulo de interruptores del asiento #
+Seat Module #‖le module de siège #‖dem Sitzmodul #‖модуль сиденья #‖el módulo del asiento #
+Serial Data Gateway Module #‖la passerelle de données série #‖dem Gateway #‖шлюз последовательных данных #‖el módulo de pasarela de datos #
+Side Obstacle Detection Control Module #‖le calculateur # de détection d'obstacles latéraux‖dem Steuergerät # der seitlichen Objekterkennung‖блок обнаружения # боковых препятствий‖el módulo de control # de detección de obstáculos laterales
+Side Restraints Control Module - Left‖le calculateur d'airbags latéraux gauche‖dem linken Seitenairbag-Steuergerät‖левый блок боковых подушек безопасности‖el módulo de control de airbags laterales izquierdo
+Side Restraints Control Module - Right‖le calculateur d'airbags latéraux droit‖dem rechten Seitenairbag-Steuergerät‖правый блок боковых подушек безопасности‖el módulo de control de airbags laterales derecho
+Special Purpose Vehicle Control Module #‖le calculateur # de véhicule spécial‖dem Sonderfahrzeug-Steuergerät #‖блок управления # спецтранспорта‖el módulo de control # de vehículo especial
+Speech Recognition Module‖le module de reconnaissance vocale‖dem Spracherkennungsmodul‖модуль распознавания речи‖el módulo de reconocimiento de voz
+Starter / Generator Control Module‖le calculateur de l'alterno-démarreur‖dem Startergenerator-Steuergerät‖блок управления стартер-генератором‖el módulo de control del motor de arranque / generador
+Steering Angle Sensor Module‖le module du capteur d'angle de volant‖dem Lenkwinkelsensor-Modul‖модуль датчика угла поворота руля‖el módulo del sensor de ángulo de dirección
+Steering Column Control Module‖le calculateur de colonne de direction‖dem Lenksäulen-Steuergerät‖блок управления рулевой колонкой‖el módulo de control de la columna de dirección
+Steering Effort Control Module‖le calculateur d'effort de direction‖dem Lenkkraft-Steuergerät‖блок управления усилием на руле‖el módulo de control del esfuerzo de dirección
+Subscription Entertainment Receiver Module‖le récepteur multimédia par abonnement‖dem Abonnement-Unterhaltungsempfänger‖модуль приёма платного мультимедиа‖el receptor de entretenimiento por suscripción
+Sunroof Control Module‖le calculateur du toit ouvrant‖dem Schiebedach-Steuergerät‖блок управления люком‖el módulo de control del techo solar
+Suspension Control Module #‖le calculateur de suspension #‖dem Fahrwerk-Steuergerät #‖блок управления подвеской #‖el módulo de control de la suspensión #
+Switch Input Module #‖le module d'entrées des commandes #‖dem Schaltereingangsmodul #‖модуль входов переключателей #‖el módulo de entradas de interruptores #
+Tachograph Module‖le chronotachygraphe‖dem Fahrtenschreiber‖тахограф‖el tacógrafo
+TCM‖le calculateur de boîte de vitesses (TCM)‖dem Getriebesteuergerät (TCM)‖блок управления коробкой передач (TCM)‖el módulo de control de la transmisión (TCM)
+Telematic Control Module‖le boîtier télématique‖dem Telematik-Steuergerät‖телематический блок‖el módulo de control telemático
+Telephone Control Module‖le calculateur du téléphone‖dem Telefonsteuergerät‖блок управления телефоном‖el módulo de control del teléfono
+Television‖la télévision‖dem Fernseher‖телевизор‖la televisión
+Throttle Actuator # Control Module‖le calculateur de l'actionneur de papillon #‖dem Drosselklappen-Steuergerät #‖блок управления дроссельной заслонкой #‖el módulo de control del actuador de la mariposa #
+Throttle Actuator Control Module‖le calculateur de l'actionneur de papillon‖dem Drosselklappen-Steuergerät‖блок управления дроссельной заслонкой‖el módulo de control del actuador de la mariposa
+Throttle Position Sensor/Switch #‖le capteur / contacteur de position du papillon #‖dem Drosselklappensensor / -schalter #‖датчик / выключатель положения дроссельной заслонки #‖el sensor / interruptor de posición de la mariposa #
+Throttle/Pedal Position Sensor/Switch #‖le capteur / contacteur de position papillon / pédale #‖dem Drosselklappen- / Pedalsensor / -schalter #‖датчик / выключатель положения дросселя / педали #‖el sensor / interruptor de posición de mariposa / pedal #
+Tire Pressure Monitor Module‖le module de surveillance de la pression des pneus‖dem Reifendruckkontrollmodul‖модуль контроля давления в шинах‖el módulo de control de presión de los neumáticos
+Trailer Backup Assist Control Module‖le calculateur d'aide à la marche arrière avec remorque‖dem Steuergerät des Anhänger-Rangierassistenten‖блок помощи при движении задним ходом с прицепом‖el módulo de control de asistencia de marcha atrás con remolque
+Trailer Brake Control Module‖le calculateur de freinage de remorque‖dem Anhängerbrems-Steuergerät‖блок управления тормозами прицепа‖el módulo de control del freno del remolque
+Trailer Brake Control Switch‖la commande de freinage de remorque‖dem Anhängerbremsschalter‖выключатель тормозов прицепа‖el interruptor del freno del remolque
+Transfer Case Control Module‖le calculateur de boîte de transfert‖dem Verteilergetriebe-Steuergerät‖блок управления раздаточной коробкой‖el módulo de control de la caja de transferencia
+Transmission Control Module‖le calculateur de boîte de vitesses‖dem Getriebesteuergerät‖блок управления коробкой передач‖el módulo de control de la transmisión
+Transmission Fluid Pressure Sensor/Switch #‖le capteur / contacteur de pression d'huile de boîte #‖dem Getriebeöldrucksensor / -schalter #‖датчик / выключатель давления масла КПП #‖el sensor / interruptor de presión del aceite de la transmisión #
+Transmission Fluid Pump Module #‖le module de pompe à huile de boîte #‖dem Getriebeölpumpenmodul #‖модуль масляного насоса КПП #‖el módulo de la bomba de aceite de la transmisión #
+Transmission Range Control Module‖le calculateur du sélecteur de rapports‖dem Wählhebel-Steuergerät‖блок управления диапазоном КПП‖el módulo de control del selector de marchas
+Turbocharger Turbine Inlet Valve Position Sensor‖le capteur de position de la vanne d'entrée de turbine du turbo‖dem Positionssensor des Turbineneinlassventils‖датчик положения впускного клапана турбины‖el sensor de posición de la válvula de entrada de la turbina
+Turbocharger/Supercharger # Temperature Sensor‖le capteur de température du turbo / compresseur #‖dem Temperatursensor des Turboladers / Kompressors #‖датчик температуры турбокомпрессора / нагнетателя #‖el sensor de temperatura del turbo / compresor #
+Turbocharger/Supercharger Boost Control #‖la régulation de suralimentation #‖der Ladedruckregelung #‖регулирование наддува #‖el control de sobrealimentación #
+Turbocharger/Supercharger Boost Control # Position Sensor‖le capteur de position de la régulation de suralimentation #‖dem Positionssensor der Ladedruckregelung #‖датчик положения регулятора наддува #‖el sensor de posición del control de sobrealimentación #
+Turbocharger/Supercharger Boost Sensor #‖le capteur de pression de suralimentation #‖dem Ladedrucksensor #‖датчик давления наддува #‖el sensor de presión de sobrealimentación #
+Turbocharger/Supercharger Bypass Valve # Position Sensor‖le capteur de position de la vanne de décharge #‖dem Positionssensor des Schubumluftventils #‖датчик положения перепускного клапана #‖el sensor de posición de la válvula de descarga #
+Turbocharger/Supercharger Control Module #‖le calculateur du turbo / compresseur #‖dem Turbolader- / Kompressor-Steuergerät #‖блок управления турбокомпрессором / нагнетателем #‖el módulo de control del turbo / compresor #
+Turbocharger/Supercharger Inlet Pressure Sensor #‖le capteur de pression d'entrée du turbo / compresseur #‖dem Eingangsdrucksensor des Turboladers / Kompressors #‖датчик давления на входе турбокомпрессора / нагнетателя #‖el sensor de presión de entrada del turbo / compresor #
+Turbocharger/Supercharger Speed Sensor #‖le capteur de régime du turbo / compresseur #‖dem Drehzahlsensor des Turboladers / Kompressors #‖датчик частоты вращения турбокомпрессора / нагнетателя #‖el sensor de velocidad del turbo / compresor #
+V2X Module‖le module V2X‖dem V2X-Modul‖модуль V2X‖el módulo V2X
+Vacuum Sensor #‖le capteur de dépression #‖dem Unterdrucksensor #‖датчик разрежения #‖el sensor de vacío #
+Vehicle Dynamics Control Module‖le calculateur de contrôle de stabilité (ESP)‖dem Fahrdynamik-Steuergerät (ESP)‖блок управления динамикой (ESP)‖el módulo de control de estabilidad (ESP)
+Vehicle Immobilizer Control Module‖le calculateur d'antidémarrage‖dem Wegfahrsperren-Steuergerät‖блок иммобилайзера‖el módulo de control del inmovilizador
+Vehicle Security Control Module‖le calculateur d'alarme / sécurité‖dem Diebstahlwarnanlagen-Steuergerät‖блок охранной системы‖el módulo de control de seguridad del vehículo
+Vehicle Thermal Management Control Module‖le calculateur de gestion thermique‖dem Thermomanagement-Steuergerät‖блок управления терморегулированием‖el módulo de control de gestión térmica
+Wastegate Position Sensor #‖le capteur de position de la wastegate #‖dem Wastegate-Positionssensor #‖датчик положения вестгейта #‖el sensor de posición de la wastegate #
+Windshield Temperature Sensor‖le capteur de température du pare-brise‖dem Windschutzscheiben-Temperatursensor‖датчик температуры лобового стекла‖el sensor de temperatura del parabrisas
+Wireless Accessory Charging Module #‖le module de recharge sans fil #‖dem Modul für kabelloses Laden #‖модуль беспроводной зарядки #‖el módulo de carga inalámbrica #
+With Radiator Anti Tamper Device‖le dispositif anti-manipulation du radiateur‖der Manipulationsschutzvorrichtung des Kühlers‖защитное устройство радиатора от вмешательства‖el dispositivo antimanipulación del radiador
+Yaw Rate Sensor Module‖le module du capteur de lacet‖dem Gierratensensor-Modul‖модуль датчика рыскания‖el módulo del sensor de guiñada
+A/C Refrigerant Sensor #‖le capteur de fluide frigorigène #‖dem Kältemittelsensor #‖датчик хладагента #‖el sensor de refrigerante #
+Active Aerodynamic Feature Control Module #‖le calculateur # des éléments aérodynamiques actifs‖dem Steuergerät # der aktiven Aerodynamik‖блок управления # активной аэродинамикой‖el módulo de control # de la aerodinámica activa
+Battery Management Control Module‖le calculateur de gestion de la batterie‖dem Batteriemanagement-Steuergerät‖блок управления батареей‖el módulo de gestión de la batería
+Coolant Heater #‖le réchauffeur de liquide de refroidissement #‖der Kühlmittelheizung #‖подогреватель охлаждающей жидкости #‖el calentador del refrigerante #
+Drive Motor # Clutch Actuator‖l'actionneur d'embrayage du moteur électrique de traction #‖dem Kupplungsaktor des Antriebsmotors #‖привод муфты тягового электродвигателя #‖el actuador del embrague del motor de tracción #
+EVAP System Purge Pump‖la pompe de purge du canister‖der Spülpumpe des Tankentlüftungssystems‖насос продувки адсорбера‖la bomba de purga del cánister
+Hybrid/EV Battery Coolant Pump‖la pompe de refroidissement de la batterie de traction‖der Kühlmittelpumpe der Traktionsbatterie‖насос охлаждения тяговой батареи‖la bomba de refrigerante de la batería de tracción
+Vehicle Motion Control Module #‖le calculateur # de contrôle des mouvements du véhicule‖dem Fahrzeugbewegungs-Steuergerät #‖блок управления # движением автомобиля‖el módulo de control # del movimiento del vehículo

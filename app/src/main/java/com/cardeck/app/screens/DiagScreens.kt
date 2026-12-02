@@ -62,6 +62,7 @@ import com.cardeck.app.data.DtcInfo
 import com.cardeck.app.data.ReadinessVerdict
 import com.cardeck.app.data.Severity
 import com.cardeck.app.data.agoLabel
+import com.cardeck.app.data.tr
 import com.cardeck.app.ui.BackBar
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.CdChip
@@ -135,8 +136,10 @@ fun DiagScreen(vm: AppViewModel) {
             com.cardeck.app.ui.StateSwap(phase) { ph -> Column {
             if (ph == "search") {
                 // Filtre recalculé seulement quand le texte change (pas à chaque rafraîchissement de la page) : saisie fluide.
-                val res = remember(q) {
-                    DtcCatalog.all.filter { (it.code + " " + it.title + " " + it.sys.label).lowercase().contains(q) }
+                // Titre et système en français et dans la langue affichée ; les codes qui commencent par la saisie d'abord.
+                val res = remember(q, com.cardeck.app.data.I18n.lang) {
+                    DtcCatalog.all.filter { (it.code + " " + it.title + " " + it.sys.label + " " + tr(it.title) + " " + tr(it.sys.label)).lowercase().contains(q) }
+                        .sortedBy { !it.code.lowercase().startsWith(q) }
                         .ifEmpty { if (Regex("[pcbu][0-9a-f]{4}").matches(q)) listOf(DtcCatalog.info(q.uppercase())) else emptyList() }
                 }
                 T(if (res.isEmpty()) "Aucun code ne correspond" else "${res.size} résultat${if (res.size > 1) "s" else ""}", 14, c.onv, 500, Modifier.padding(start = 4.dp, top = 4.dp, bottom = 10.dp))

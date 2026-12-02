@@ -90,7 +90,7 @@ fun ExplorerScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        BackBar("Contribution", scroll.value > 48, { vm.back() })
+        BackBar("Explorateur", scroll.value > 48, { vm.back() })
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             T(
                 "Explorez ${v.nickname} : l'explorateur découvre tous ses calculateurs et tout ce qu'ils acceptent de donner, " +

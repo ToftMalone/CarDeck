@@ -569,7 +569,7 @@ class Elm327Test {
         assertTrue(d.known)
         assertEquals("Code spécifique au constructeur", com.cardeck.app.data.DtcCatalog.info("B1234").title)
         assertEquals("Code spécifique au constructeur", com.cardeck.app.data.DtcCatalog.info("U2100").title)
-        assertEquals("Code non répertorié dans la base", com.cardeck.app.data.DtcCatalog.info("B0001").title)
+        assertEquals("Code non répertorié dans la base", com.cardeck.app.data.DtcCatalog.info("B0999").title)
     }
 
     @Test fun calculateursClioV29Bits() = runBlocking {

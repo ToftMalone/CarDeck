@@ -35,7 +35,7 @@ each at its own pace.
 Only these values are read, and only if your car provides them. Instant fuel consumption, manifold pressure in bar, and a trip's fuel
 consumption and cost are **calculated** from these measurements.
 
-**Explorer** (**Contribution** tile on the home screen): a single button that adapts to the car when you start it, for **every car**
+**Explorer** (tile on the home screen): a single button that adapts to the car when you start it, for **every car**
 and **read-only** (only read services are sent: never clearing, writing, actuator control or unlocking; the airbags, addresses
 7F1 / 7F9, are never queried):
 - 🅿️ **stationary, full scan**: searches every module on 11-bit CAN (from 0x600 to 0x7FF, whatever their response address), on 29-bit
@@ -56,9 +56,10 @@ and **read-only** (only read services are sent: never clearing, writing, actuato
 
 ### 🩺 Diagnosis
 Reads fault codes (stored, pending, permanent) and freeze frame data, with a built-in code database **translated into the app's
-5 languages** (so it works offline): nearly **1,000 generic P0xxx codes** from the SAE J2012 standard (engine, fuel, ignition, emissions,
-electrical, transmission…) with their severity, the most common ones detailed with a description, possible causes and recommendations.
-Code search included.
+5 languages** (so it works offline): **over 9,300 generic codes** from the SAE J2012 standard: engine and transmission (P0, P2, P3),
+body (B0, B3), chassis (C0, C3) and network (U0, U3), hybrid and electric systems included, each with its system and severity. The most
+common ones are detailed with a description, possible causes and recommendations. Code search included (by code or by words, in your
+language). English titles of the codes beyond P0xxx come from [dtc-database](https://github.com/Wal33D/dtc-database) (MIT licence).
 
 **Two levels, for every car**:
 - 🩺 **Basic diagnosis**: the usual OBD codes (engine, warning light, freeze frame), in a few seconds.
@@ -119,10 +120,10 @@ All your data (vehicles, trips, diagnoses, settings) can be backed up to a file 
 - 🔐 **Encrypted by CarDeck**: encrypted (AES-256) with the app's key, no password, restorable on any device with CarDeck.
 - 🔓 **No protection**: plain file, no password. Anyone who gets the file can read all your data, GPS tracks included.
 
-A modified or damaged encrypted file is rejected on restore. Older backups protected by a password or tied to a device can still be
-restored, but new ones can't be created. **Original codings** are no longer backed up: they are only restored from an older
-device-bound backup (a plain file could have been forged by someone else). CarDeck doesn't use Android's automatic backup (Google
-Drive) for your data.
+A modified or damaged encrypted file is rejected on restore. Backups protected by a password or tied to a device (CarDeck 0.2 to 0.7)
+are no longer supported. **Original codings** are never backed up or restored from a file: they are written back to the car as they
+are, so they must only come from the car itself (a file could have been forged by someone else). CarDeck doesn't use Android's
+automatic backup (Google Drive) for your data.
 
 #### 🗄️ SMB server (NAS, PC, router)
 **Settings → Backup → SMB server**: enter the server (name or IP address), the **share**, the **folder** (`CarDeck` by default) and your

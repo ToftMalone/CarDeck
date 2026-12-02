@@ -41,7 +41,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsInputHdmi
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.LocalContentColor
@@ -135,7 +134,7 @@ fun HomeScreen(vm: AppViewModel) {
         Tile("diag", "Diagnostic", "Codes défaut, effacement et contrôle technique", Icons.Rounded.Troubleshoot, Section.Diag, Screen.Diag, { vm.go(Screen.Diag) }, if (codes > 0) codes.toString() else ""),
         Tile("trips", "Trajets", "Tracés, consommation et coût de chaque trajet", Icons.Rounded.Route, Section.Trips, Screen.Trips, { vm.go(Screen.Trips) }),
         Tile("perf", "Performances", "0 à 100 km/h, reprise de 80 à 120 et 400 m chronométrés", Icons.Rounded.Timer, Section.Perf, Screen.Perf, { vm.go(Screen.Perf) }),
-        Tile("contribution", "Contribution", "Explorez votre voiture et aidez à l'intégrer dans CarDeck", Icons.Rounded.VolunteerActivism, Section.Explorer, Screen.Explorer, { vm.go(Screen.Explorer) }),
+        Tile("explorer", "Explorateur", "Tous les calculateurs de votre voiture et ce qu'ils savent donner", Icons.Rounded.TravelExplore, Section.Explorer, Screen.Explorer, { vm.go(Screen.Explorer) }),
     )
     Column(Modifier.fillMaxSize().background(c.sf)) {
         // Défilement gardé par le ViewModel : au retour d'une page, chaque carte est là où la page va rentrer.

@@ -197,7 +197,7 @@ private fun WakeSection(vm: AppViewModel, vehicles: List<VehicleProfile>) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     CheckRow("Bluetooth", "Réveil à la connexion à l'autoradio de la voiture", w.bluetooth) { save(w.copy(bluetooth = it)) }
                     if (w.bluetooth) {
-                        if (devices.isEmpty()) T("Aucun appareil Bluetooth appairé : appaire d'abord le téléphone à l'autoradio.", 12, c.e, lineHeight = 16, modifier = Modifier.padding(start = 36.dp, top = 4.dp))
+                        if (devices.isEmpty()) T("Aucun appareil Bluetooth appairé : appairez d'abord le téléphone à l'autoradio.", 12, c.e, lineHeight = 16, modifier = Modifier.padding(start = 36.dp, top = 4.dp))
                         devices.forEach { (addr, name) ->
                             val sel = w.btAddress.equals(addr, ignoreCase = true)
                             Row(
@@ -446,13 +446,11 @@ private fun sizeText(bytes: Long): String = when {
     else -> fr(maxOf(1L, bytes / 1000).toDouble(), 0) + " kB"
 }
 
-/** Confirmation de la restauration, avec le mot de passe si la sauvegarde en demande un. */
+/** Confirmation de la restauration. */
 @Composable
 private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
     val c = Cd.c
-    var pw by remember(req.uri) { mutableStateOf("") }
     val busy = vm.backupBusy != null
-    val h = req.header
     AlertDialog(
         onDismissRequest = { if (!busy) vm.cancelRestore() },
         containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
@@ -460,28 +458,21 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 T(
-                    when (h.mode) {
+                    when (req.header.mode) {
                         BackupCrypto.MODE_PLAIN -> "🔓 Sauvegarde en clair (sans protection)."
                         BackupCrypto.MODE_APP, BackupCrypto.MODE_APP_TEST -> "🔐 Sauvegarde chiffrée par CarDeck."
-                        BackupCrypto.MODE_PASSWORD -> "🔑 Sauvegarde protégée par mot de passe."
-                        BackupCrypto.MODE_DEVICE -> "📱 Sauvegarde liée à " + h.label.ifBlank { "un appareil" } + " : restaurable seulement sur cet appareil."
                         else -> "🔐 Sauvegarde de CarDeck 0.1."
                     },
                     14, c.on, lineHeight = 20,
                 )
                 T("Toutes les données actuelles (véhicules, trajets, diagnostics, réglages) seront remplacées par celles de la sauvegarde.", 14, c.onv, lineHeight = 20)
-                if (h.mode != BackupCrypto.MODE_DEVICE) {
-                    T("Les codages d'origine ne sont pas repris depuis ce fichier.", 12, c.onv, lineHeight = 16)
-                }
-                if (h.needsPassword) Field("Mot de passe", pw, { pw = it }, password = true)
-                req.error?.let { T(it, 13, c.e, 500) }
+                T("Les codages d'origine ne sont pas repris depuis ce fichier.", 12, c.onv, lineHeight = 16)
                 vm.backupBusy?.let { T(it, 13, c.p) }
             }
         },
         confirmButton = {
-            val enabled = !busy && (!h.needsPassword || pw.isNotEmpty())
-            TextButton({ vm.restoreFrom(if (h.needsPassword) pw.toCharArray() else null) }, enabled = enabled) {
-                T("Restaurer", 14, if (enabled) c.e else c.onv, 600)
+            TextButton({ vm.restoreFrom() }, enabled = !busy) {
+                T("Restaurer", 14, if (!busy) c.e else c.onv, 600)
             }
         },
         dismissButton = { TextButton({ vm.cancelRestore() }, enabled = !busy) { T("Annuler", 14, c.p, 500) } },

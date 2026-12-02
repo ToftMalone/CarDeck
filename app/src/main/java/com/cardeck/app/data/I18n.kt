@@ -42,6 +42,8 @@ object I18n {
     private val INDEX = Regex("\\{(\\d)\\}")
 
     private val exact = HashMap<String, Array<String?>>()
+    /** Traductions fournies par le code (titres des codes défaut génériques) : [load] ne les efface pas. */
+    private val extra = HashMap<String, Array<String?>>()
     private val patterns = ArrayList<Pattern>()
     private val cache = object : LinkedHashMap<String, String>(512, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 4000
@@ -69,6 +71,12 @@ object I18n {
         patterns.sortWith(compareByDescending<Pattern> { it.anchored }.thenByDescending { it.fixed })
     }
 
+    /** Ajoute des traductions : texte français -> en, de, ru, es. Celles de strings.tsv restent prioritaires. */
+    fun register(entries: Map<String, Array<String?>>) {
+        synchronized(extra) { extra.putAll(entries) }
+        synchronized(cache) { cache.clear() }
+    }
+
     private fun column(l: Lang) = l.ordinal - 1
 
     /** Traduction de [s] dans la langue affichée. */
@@ -84,6 +92,7 @@ object I18n {
 
     private fun lookup(s: String, col: Int, depth: Int): String? {
         exact[s]?.let { v -> v[col]?.let { return it } }
+        synchronized(extra) { extra[s] }?.let { v -> v[col]?.let { return it } }
         if (s.none { it.isLetter() }) return s
         // Espaces ou ponctuation autour d'un texte connu (« Moteur : », « (vide) »…).
         val trimmed = s.trim()
