@@ -234,6 +234,7 @@ val CATALOG: List<CatalogBrand> by lazy {
                 gen("E87", "2004–2011") { e("116i", 122, P); e("118i", 143, P); e("120i", 170, P); e("118d", 143, D); e("120d", 177, D) }
                 gen("F20", "2011–2019") { e("116i", 136, P); e("118i", 136, P); e("120i", 184, P); e("M135i", 326, P); e("M140i", 340, P); e("116d", 116, D); e("118d", 150, D); e("120d", 190, D) }
                 gen("F40", "2019–2024") { e("118i", 136, P); e("128ti", 265, P); e("M135i xDrive", 306, P); e("116d", 116, D); e("118d", 150, D); e("120d", 190, D) }
+                gen("F70", "2024–") { e("116", 122, P); e("118", 156, P); e("120", 204, P); e("M135", 300, P); e("M135", 317, P); e("118d", 150, D) }
             }
             model("Série 3") {
                 gen("E90", "2005–2012") { e("318i", 143, P); e("320i", 170, P); e("325i", 218, P); e("330i", 272, P); e("318d", 143, D); e("320d", 184, D); e("330d", 245, D) }
@@ -270,18 +271,22 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("X2") {
                 gen("F39", "2018–2023") { e("sDrive18i", 140, P); e("sDrive20i", 192, P); e("sDrive18d", 150, D); e("xDrive20d", 190, D); e("xDrive25e", 220, R) }
+                gen("U10", "2023–") { e("xDrive28i", 241, P); e("M35i", 300, P); e("M35i", 312, P); e("sDrive18d", 150, D) }
             }
             model("X4") {
                 gen("F26", "2014–2018") { e("xDrive28i", 245, P); e("xDrive20d", 190, D); e("xDrive30d", 258, D) }
+                gen("G02", "2018–") { e("xDrive20i", 184, P); e("xDrive30i", 248, P); e("xDrive30i", 252, P); e("M40i", 354, P); e("M40i", 360, P); e("xDrive20d", 190, D); e("xDrive25d", 231, D); e("xDrive30d", 265, D); e("M40d", 326, D) }
             }
             model("X5") {
                 gen("E70", "2006–2013") { e("xDrive30i", 272, P); e("xDrive48i", 355, P); e("xDrive30d", 235, D); e("xDrive30d", 245, D); e("xDrive40d", 306, D); e("M50d", 381, D) }
                 gen("F15", "2013–2018") { e("xDrive35i", 306, P); e("xDrive25d", 231, D); e("xDrive30d", 258, D); e("xDrive40d", 313, D); e("M50d", 381, D); e("xDrive40e", 313, R) }
                 gen("G05", "2018–") { e("xDrive40i", 340, P); e("xDrive30d", 265, D); e("xDrive30d", 286, D); e("M50d", 400, D); e("xDrive45e", 394, R) }
+                gen("E53", "2000–2006") { e("3.0i", 231, P); e("4.4i", 286, P); e("4.4i", 320, P); e("4.6is", 347, P); e("4.8is", 360, P); e("3.0d", 184, D); e("3.0d", 218, D) }
             }
             model("Z4") {
                 gen("E89", "2009–2016") { e("sDrive20i", 184, P); e("sDrive23i", 204, P); e("sDrive28i", 245, P); e("sDrive35i", 306, P) }
                 gen("G29", "2018–") { e("sDrive20i", 197, P); e("sDrive30i", 258, P); e("M40i", 340, P) }
+                gen("E85 / E86", "2002–2008") { e("2.0i", 150, P); e("2.2i", 170, P); e("2.5i", 177, P); e("2.5i", 192, P); e("2.5si", 218, P); e("3.0i", 231, P); e("3.0si", 265, P); e("M 3.2", 343, P) }
             }
         },
         brand("BYD") {
@@ -413,6 +418,8 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Jumpy") {
                 gen("III", "2016–") { e("1.5 BlueHDi", 120, D); e("2.0 BlueHDi", 145, D); e("2.0 BlueHDi", 180, D) }
+                gen("I", "1996–2006") { e("1.6i", 80, P); e("2.0", 136, P); e("1.9D", 70, D); e("1.9TD", 90, D); e("1.9TD", 92, D); e("2.0 HDi", 94, D); e("2.0 HDi", 109, D) }
+                gen("II", "2007–2016") { e("2.0", 140, P); e("1.6 HDi", 90, D); e("2.0 HDi", 98, D); e("2.0 HDi", 120, D); e("2.0 HDi", 128, D); e("2.0 HDi", 136, D); e("2.0 HDi", 163, D) }
             }
             model("Xsara Picasso") {
                 gen("Xsara Picasso", "1999–2012") { e("1.6", 95, P); e("1.8 16V", 115, P); e("2.0 HDi", 90, D); e("1.6 HDi", 110, D) }
@@ -575,6 +582,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Doblò") {
                 gen("II", "2010–2022") { e("1.4", 95, P); e("1.4 T-Jet", 120, P); e("1.3 Multijet", 90, D); e("1.6 Multijet", 105, D); e("2.0 Multijet", 135, D) }
+                gen("I", "2001–2010") { e("1.2", 65, P); e("1.4", 77, P); e("1.6", 103, P); e("1.9 D", 63, D); e("1.3 JTD Multijet", 85, D); e("1.9 JTD", 101, D); e("1.9 Multijet", 105, D); e("1.9 Multijet", 120, D) }
             }
             model("Ducato") {
                 gen("III", "2006–") { e("2.3 Multijet", 130, D); e("2.3 Multijet", 150, D); e("2.2 Multijet", 140, D); e("2.2 Multijet", 180, D) }
@@ -632,6 +640,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Transit Connect") {
                 gen("II", "2013–2022") { e("1.0 EcoBoost", 100, P); e("1.5 TDCi", 75, D); e("1.5 TDCi", 100, D); e("1.5 TDCi", 120, D) }
+                gen("I", "2002–2013") { e("2.0", 136, P); e("1.8 TDCi", 75, D); e("1.8 TDCi", 90, D); e("1.8 TDCi", 110, D) }
             }
             model("Fiesta") {
                 gen("V", "2002–2008") { e("1.25", 75, P); e("1.4", 80, P); e("2.0 ST", 150, P); e("1.4 TDCi", 68, D); e("1.6 TDCi", 90, D) }
@@ -678,6 +687,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("Ranger") {
                 gen("T6", "2011–2022") { e("2.2 TDCi", 160, D); e("3.2 TDCi", 200, D); e("2.0 EcoBlue", 213, D) }
                 gen("P703", "2022–") { e("2.0 EcoBlue", 170, D); e("2.0 EcoBlue", 205, D); e("3.0 V6", 240, D); e("3.0 EcoBoost Raptor", 292, P) }
+                gen("I / II", "1998–2011") { e("2.5 TDCi", 109, D); e("2.5 TDCi", 143, D); e("3.0 TDCi", 156, D) }
             }
             model("Transit Custom") {
                 gen("I", "2012–2023") { e("2.2 TDCi", 100, D); e("2.2 TDCi", 125, D); e("2.2 TDCi", 155, D); e("2.0 EcoBlue", 105, D); e("2.0 EcoBlue", 130, D); e("2.0 EcoBlue", 170, D) }
@@ -699,6 +709,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("Accord") {
                 gen("VIII", "2008–2015") { e("2.0 i-VTEC", 156, P); e("2.4 i-VTEC", 201, P); e("2.2 i-DTEC", 150, D); e("2.2 i-DTEC", 180, D) }
                 gen("VII", "2003–2008") { e("2.0", 155, P); e("2.4", 190, P); e("2.2 i-CTDi", 140, D) }
+                gen("VI", "1998–2002") { e("1.6", 115, P); e("1.6", 116, P); e("1.8", 136, P); e("2.0", 147, P); e("2.3", 154, P); e("2.2 Type-R", 212, P); e("2.0 TD", 105, D); e("2.0 Turbo Di", 105, D) }
             }
             model("CR-Z") {
                 gen("I", "2010–2016") { e("1.5 Hybrid", 124, H) }
@@ -835,6 +846,8 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("XJ") {
                 gen("X351", "2010–2019") { e("3.0 V6", 340, P); e("5.0 V8", 510, P); e("3.0 V6 D", 275, D); e("3.0 V6 D", 300, D) }
+                gen("X308", "1997–2003") { e("3.2 V8", 237, P); e("4.0 V8", 284, P); e("R 4.0 V8", 363, P) }
+                gen("X350 / X358", "2003–2009") { e("3.0 V6", 238, P); e("3.5 V8", 258, P); e("4.2 V8", 298, P); e("4.2 V8", 300, P); e("R 4.2 V8", 395, P); e("4.2 V8", 400, P); e("2.7D V6", 207, D) }
             }
             model("X-Type") {
                 gen("X400", "2001–2009") { e("2.0 V6", 157, P); e("2.5 V6", 196, P); e("3.0 V6", 231, P); e("2.0 D", 130, D); e("2.2 D", 155, D) }
@@ -847,6 +860,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("Cherokee") {
                 gen("KL", "2014–2021") { e("3.2 V6", 272, P); e("2.0 MultiJet", 140, D); e("2.0 MultiJet", 170, D); e("2.2 MultiJet", 200, D) }
                 gen("KJ", "2001–2008") { e("2.4", 150, P); e("3.7 V6", 204, P); e("2.5 CRD", 143, D); e("2.8 CRD", 150, D); e("2.8 CRD", 163, D) }
+                gen("KK", "2008–2012") { e("3.7 V6", 205, P); e("2.8 CRD", 177, D) }
             }
             model("Renegade") {
                 gen("BU", "2014–") { e("1.4 MultiAir", 140, P); e("1.0 T3", 120, P); e("1.3 T4", 150, P); e("1.6 MultiJet", 120, D); e("2.0 MultiJet", 140, D); e("1.3 4xe", 240, R) }
@@ -858,11 +872,13 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("Wrangler") {
                 gen("JL", "2018–") { e("2.0 Turbo", 272, P); e("2.2 MultiJet", 200, D); e("2.0 4xe", 380, R) }
                 gen("JK", "2007–2018") { e("3.8 V6", 199, P); e("3.6 V6", 284, P); e("2.8 CRD", 177, D); e("2.8 CRD", 200, D) }
+                gen("TJ", "1997–2006") { e("2.5", 118, P); e("2.5", 121, P); e("2.4", 147, P); e("4.0", 178, P); e("4.0", 183, P); e("4.0", 192, P); e("Rubicon 4.0", 193, P) }
             }
             model("Grand Cherokee") {
                 gen("WK", "2005–2010") { e("4.7 V8", 231, P); e("5.7 V8", 326, P); e("3.0 CRD", 218, D) }
                 gen("WK2", "2011–2021") { e("3.6 V6", 286, P); e("5.7 V8", 352, P); e("6.4 V8 SRT", 468, P); e("3.0 V6 CRD", 241, D); e("3.0 V6 CRD", 250, D) }
                 gen("WL", "2022–") { e("2.0 4xe", 380, R) }
+                gen("WJ", "1998–2004") { e("4.0", 190, P); e("4.0", 195, P); e("4.7 V8", 220, P); e("4.7 V8", 223, P); e("4.7 V8", 227, P); e("4.7 V8", 235, P); e("4.7 HO V8", 258, P); e("4.7 HO V8", 265, P); e("3.1 TD", 140, D); e("2.7 CRD", 163, D) }
             }
             model("Patriot") {
                 gen("I", "2007–2016") { e("2.4", 170, P); e("2.0 CRD", 140, D); e("2.2 CRD", 163, D) }
@@ -878,6 +894,7 @@ val CATALOG: List<CatalogBrand> by lazy {
                 gen("IV", "2017–2023") { e("1.25", 84, P); e("1.0 T-GDi", 100, P); e("1.0 T-GDi", 120, P); e("1.4 CRDi", 90, D) }
                 gen("II", "2005–2011") { e("1.4", 97, P); e("1.5 CRDi", 110, D) }
                 gen("III", "2011–2017") { e("1.2", 85, P); e("1.4", 109, P); e("1.1 CRDi", 75, D); e("1.4 CRDi", 90, D) }
+                gen("I", "1999–2005") { e("1.3i", 75, P); e("1.3i", 82, P); e("1.5i", 98, P); e("1.5i", 108, P) }
             }
             model("Ceed") {
                 gen("II", "2012–2018") { e("1.4", 100, P); e("1.6 GDi", 135, P); e("1.0 T-GDi", 120, P); e("1.6 T-GDi GT", 204, P); e("1.4 CRDi", 90, D); e("1.6 CRDi", 110, D); e("1.6 CRDi", 128, D) }
@@ -902,6 +919,8 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Carens") {
                 gen("IV", "2013–2019") { e("1.6 GDi", 135, P); e("1.7 CRDi", 115, D); e("1.7 CRDi", 141, D) }
+                gen("I", "1999–2006") { e("1.6", 105, P); e("1.8i", 109, P); e("1.8i", 126, P); e("2.0 CRDi", 113, D) }
+                gen("II / III", "2006–2013") { e("1.6 CVVT", 132, P); e("2.0i", 144, P); e("1.6 CRDi", 128, D); e("2.0 CRDi", 140, D) }
             }
             model("Optima") {
                 gen("IV", "2015–2020") { e("2.0 GDi PHEV", 205, R); e("1.7 CRDi", 141, D) }
@@ -910,9 +929,11 @@ val CATALOG: List<CatalogBrand> by lazy {
                 gen("II", "2009–2014") { e("2.4", 174, P); e("2.2 CRDi", 197, D) }
                 gen("III", "2014–2020") { e("2.2 CRDi", 200, D) }
                 gen("IV", "2020–") { e("1.6 T-GDi HEV", 230, H); e("1.6 T-GDi PHEV", 265, R); e("2.2 CRDi", 202, D) }
+                gen("I", "2002–2009") { e("2.4", 139, P); e("3.5 V6", 195, P); e("2.5 DCR", 140, D); e("2.5 CRDi", 170, D) }
             }
             model("Soul") {
                 gen("I", "2008–2013") { e("1.6", 126, P); e("1.6 CRDi", 128, D) }
+                gen("II", "2014–2019") { e("1.6 GDI", 132, P); e("2.0 GDI", 161, P); e("1.6 T-GDI", 204, P); e("1.6 CRDi", 128, D); e("1.6 CRDI", 136, D) }
             }
             model("Stinger") {
                 gen("I", "2017–2023") { e("2.0 T-GDi", 255, P); e("3.3 V6 T-GDi", 366, P); e("2.2 CRDi", 200, D) }
@@ -989,6 +1010,7 @@ val CATALOG: List<CatalogBrand> by lazy {
                 gen("3", "2004–2009") { e("4.4 V8", 299, P); e("2.7 TDV6", 190, D) }
                 gen("4", "2009–2016") { e("3.0 TDV6", 211, D); e("3.0 TDV6", 245, D); e("3.0 SDV6", 256, D) }
                 gen("5", "2017–") { e("2.0 Sd4", 240, D); e("3.0 Td6", 258, D); e("3.0 D300", 300, D) }
+                gen("II", "1998–2004") { e("4.0i V8", 185, P); e("2.5 TDi", 136, D) }
             }
             model("Freelander") {
                 gen("I", "1997–2006") { e("1.8", 120, P); e("2.5 V6", 177, P); e("2.0 Td4", 112, D) }
@@ -1005,6 +1027,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("IS") {
                 gen("III", "2013–") { e("IS 300h", 223, H) }
                 gen("II", "2005–2013") { e("250", 208, P); e("200d", 150, D); e("220d", 177, D) }
+                gen("I", "1999–2005") { e("IS 200", 155, P); e("IS 200 Kompressor", 186, P); e("IS 300", 210, P); e("IS 300", 214, P); e("IS 300", 218, P) }
             }
             model("NX") {
                 gen("I", "2014–2021") { e("NX 300h", 197, H) }
@@ -1014,6 +1037,8 @@ val CATALOG: List<CatalogBrand> by lazy {
                 gen("IV", "2015–2022") { e("RX 450h", 313, H) }
                 gen("III", "2009–2015") { e("450h", 299, H) }
                 gen("V", "2022–") { e("350h", 250, H); e("450h+", 309, R); e("500h", 371, H) }
+                gen("I", "1997–2003") { e("RX 300", 201, P); e("RX 300", 223, P) }
+                gen("II", "2003–2009") { e("RX 300", 204, P); e("RX 330", 230, P); e("RX 350", 276, P) }
             }
             model("UX") {
                 gen("I", "2018–") { e("UX 250h", 184, H) }
@@ -1023,6 +1048,8 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("GS") {
                 gen("IV", "2012–2020") { e("300h", 223, H); e("450h", 345, H) }
+                gen("II", "1997–2005") { e("GS 300", 220, P); e("GS 300", 222, P); e("GS 300", 225, P); e("GS 430 V8", 283, P); e("GS 430 V8", 300, P) }
+                gen("III", "2005–2011") { e("GS 300 V6", 245, P); e("GS 300 V6", 249, P); e("GS 430 V8", 279, P); e("GS 350 V6", 307, P); e("GS 460 V8", 347, P) }
             }
             model("LBX") {
                 gen("I", "2023–") { e("1.5 Hybrid", 136, H) }
@@ -1043,6 +1070,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Exige") {
                 gen("S3", "2012–2021") { e("3.5 V6", 350, P); e("3.5 V6", 416, P); e("3.5 V6", 436, P) }
+                gen("S2", "2004–2011") { e("1.8", 192, P); e("1.8 240R", 246, P) }
             }
         },
         brand("Maserati") {
@@ -1057,9 +1085,11 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Quattroporte") {
                 gen("VI", "2013–") { e("3.0 V6 S", 410, P); e("3.8 V8 GTS", 530, P); e("3.0 V6 Diesel", 275, D) }
+                gen("V", "2003–2012") { e("4.2 V8", 400, P); e("4.7", 430, P); e("4.7", 440, P) }
             }
             model("GranTurismo") {
                 gen("I", "2007–2019") { e("4.2 V8", 405, P); e("4.7 V8", 440, P); e("4.7 V8", 460, P) }
+                gen("II", "2023–") { e("Modena 3.0 V6", 496, P); e("Trofeo 3.0 V6", 558, P) }
             }
             model("MC20") {
                 gen("I", "2021–") { e("3.0 V6", 630, P) }
@@ -1142,6 +1172,7 @@ val CATALOG: List<CatalogBrand> by lazy {
                 gen("W204", "2007–2014") { e("C 180", 156, P); e("C 200", 184, P); e("C 250", 204, P); e("C 200 CDI", 136, D); e("C 220 CDI", 170, D); e("C 250 CDI", 204, D) }
                 gen("W205", "2014–2021") { e("C 180", 156, P); e("C 200", 184, P); e("C 300", 258, P); e("C 200 d", 160, D); e("C 220 d", 194, D); e("C 300 e", 320, R) }
                 gen("W206", "2021–") { e("C 200", 204, H); e("C 220 d", 200, D); e("C 300 e", 313, R) }
+                gen("W202", "1993–2000") { e("C 180", 122, P); e("C 200", 136, P); e("C 230", 150, P); e("C 240 V6", 170, P); e("C 200 Kompressor", 192, P); e("C 230 Kompressor", 193, P); e("C 280 V6", 197, P); e("AMG C 43 V8", 306, P); e("AMG C 55 V8", 347, P); e("C 200 D", 88, D); e("C 220 D", 95, D); e("C 200 CDI", 102, D); e("C 220 CDI", 125, D); e("C 250 Turbodiesel", 150, D) }
             }
             model("Classe E") {
                 gen("W212", "2009–2016") { e("E 200", 184, P); e("E 220 CDI", 170, D); e("E 250 CDI", 204, D); e("E 350 CDI", 265, D) }
@@ -1164,13 +1195,17 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Vito") {
                 gen("W447", "2014–") { e("111 CDI", 114, D); e("114 CDI", 136, D); e("116 CDI", 163, D); e("119 CDI", 190, D) }
+                gen("W638", "1996–2003") { e("V 230", 143, P); e("V 280", 174, P); e("V 230 TD", 98, D); e("V 200 CDI", 102, D); e("V 220 CDI", 122, D) }
             }
             model("Citan") {
                 gen("W415", "2012–2021") { e("108 CDI", 75, D); e("109 CDI", 90, D); e("111 CDI", 110, D) }
+                gen("W420", "2021–") { e("110", 102, P); e("113", 131, P); e("108 CDI", 75, D); e("110 CDI", 95, D); e("112 CDI", 116, D) }
             }
             model("Classe S") {
                 gen("W221", "2005–2013") { e("S 350", 272, P); e("S 500", 388, P); e("S 320 CDI", 235, D); e("S 350 CDI", 235, D); e("S 350 CDI", 258, D) }
                 gen("W222", "2013–2020") { e("S 500", 455, P); e("S 560", 469, P); e("S 350 d", 258, D); e("S 350 d", 286, D); e("S 500 e", 442, R) }
+                gen("W220", "1998–2005") { e("S 280 V6", 204, P); e("S 320 V6", 224, P); e("S 350 V6", 245, P); e("S 430 V8", 279, P); e("S 500 V8", 306, P); e("AMG S 55", 360, P); e("S 600 V12", 367, P); e("AMG S 55 V8", 500, P); e("S 600 V12", 500, P); e("AMG S 65 V12", 612, P); e("S 320 CDI", 197, D); e("S 320 CDI", 204, D); e("S 400 CDI V8", 250, D) }
+                gen("W223", "2020–") { e("S 450", 367, H); e("S 450", 381, H); e("S 500", 435, H); e("S 500", 449, H); e("S 580 V8", 503, H); e("S 350d", 286, D); e("S 350d", 313, D); e("S 400d", 330, D); e("S 450d", 367, D) }
             }
             model("Classe V") {
                 gen("W447", "2014–") { e("V 220 d", 163, D); e("V 250 d", 190, D); e("V 300 d", 239, D) }
@@ -1181,10 +1216,13 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Classe M") {
                 gen("W164", "2005–2011") { e("ML 350", 272, P); e("ML 500", 306, P); e("ML 280 CDI", 190, D); e("ML 320 CDI", 224, D) }
+                gen("W163", "1997–2005") { e("ML 230", 150, P); e("ML 320 V6", 218, P); e("ML 350 V6", 235, P); e("ML 350 V6", 245, P); e("ML 430 V8", 272, P); e("ML 500 V8", 292, P); e("AMG ML 55 V8", 347, P); e("ML 270 CDI", 163, D); e("ML 400 CDI V8", 250, D) }
+                gen("W166", "2011–2015") { e("ML 350 V6", 306, P); e("ML 400 V6", 333, P); e("ML 500 V8", 408, P); e("AMG ML 63 V8", 523, P); e("ML 250 BlueTEC", 204, D); e("ML 350 BlueTEC V6", 258, D) }
             }
             model("SLK / SLC") {
                 gen("R171", "2004–2011") { e("SLK 200 Kompressor", 163, P); e("SLK 200 Kompressor", 184, P); e("SLK 280", 231, P); e("SLK 350", 272, P); e("SLK 350", 305, P) }
                 gen("R172", "2011–2020") { e("200", 184, P); e("250", 204, P); e("300", 245, P); e("43 AMG", 367, P); e("250 d", 204, D) }
+                gen("R170", "1996–2004") { e("SLK 200", 136, P); e("SLK 200 Kompressor", 163, P); e("SLK 200 Kompressor", 192, P); e("SLK 230 Kompressor", 193, P); e("SLK 230 Kompressor", 197, P); e("SLK 320 V6", 218, P); e("AMG SLK 32 V6", 354, P) }
             }
             model("Sprinter") {
                 gen("W906", "2006–2018") { e("313 CDI", 129, D); e("316 CDI", 163, D) }
@@ -1222,6 +1260,7 @@ val CATALOG: List<CatalogBrand> by lazy {
         brand("Mitsubishi") {
             model("Space Star") {
                 gen("I", "2013–") { e("1.0 MIVEC", 71, P); e("1.2 MIVEC", 80, P) }
+                gen("DG0", "1998–2004") { e("1.3", 82, P); e("1.3", 86, P); e("1.6", 98, P); e("1.8", 112, P); e("1.8 GDI", 122, P); e("1.9 DI-D", 102, D); e("1.9 DI-D", 115, D) }
             }
             model("ASX") {
                 gen("I", "2010–2023") { e("1.6 MIVEC", 117, P); e("1.6 DI-D", 114, D); e("1.8 DI-D", 150, D); e("2.2 DI-D", 150, D) }
@@ -1229,23 +1268,29 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Colt") {
                 gen("VI", "2004–2012") { e("1.1", 75, P); e("1.3", 95, P); e("1.5 Turbo CZT", 150, P); e("1.5 DI-D", 95, D) }
+                gen("V", "1996–2003") { e("1.3", 75, P); e("1.3", 82, P); e("1.6", 90, P); e("1.6", 103, P) }
             }
             model("Eclipse Cross") {
                 gen("I", "2017–") { e("1.5 T-MIVEC", 163, P); e("2.4 PHEV", 188, R) }
             }
             model("L200") {
                 gen("V", "2015–") { e("2.4 DI-D", 154, D); e("2.4 DI-D", 181, D) }
+                gen("III", "1996–2006") { e("2.4", 132, P); e("2.5 TD", 87, D); e("2.5 TD", 100, D) }
+                gen("IV", "2006–2015") { e("2.5 DI-D", 136, D); e("2.5 TD", 136, D); e("2.5 HP DI-D", 178, D) }
             }
             model("Outlander") {
                 gen("III", "2012–2021") { e("2.0 MIVEC", 150, P); e("2.2 DI-D", 150, D); e("2.0 PHEV", 203, R); e("2.4 PHEV", 224, R) }
                 gen("II", "2007–2012") { e("2.4", 170, P); e("2.0 DI-D", 140, D); e("2.2 DI-D", 156, D); e("2.2 DI-D", 177, D) }
                 gen("IV", "2024–") { e("2.4 PHEV", 306, R) }
+                gen("I", "2001–2006") { e("2.0", 136, P); e("2.4", 140, P); e("2.4", 142, P); e("2.4", 158, P); e("2.0 Turbo", 202, P) }
             }
             model("Lancer") {
                 gen("VIII", "2008–2017") { e("1.5", 109, P); e("1.8", 143, P); e("2.0 Evolution X", 295, P); e("2.0 DI-D", 140, D) }
             }
             model("Pajero") {
                 gen("IV", "2007–2021") { e("3.8 V6", 250, P); e("3.2 DI-D", 200, D) }
+                gen("III", "2000–2006") { e("3.5 V6 GDI", 202, P); e("2.5 TD", 115, D); e("3.2 DI-D", 165, D) }
+                gen("Pinin", "1999–2006") { e("1.8", 114, P); e("1.8 GDI", 120, P); e("2.0 GDI", 129, P) }
             }
         },
         brand("Nissan") {
@@ -1267,6 +1312,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("Navara") {
                 gen("D23", "2015–") { e("2.3 dCi", 160, D); e("2.3 dCi", 190, D) }
                 gen("D40", "2005–2015") { e("2.5 dCi", 174, D); e("2.5 dCi", 190, D); e("3.0 V6 dCi", 231, D) }
+                gen("D22", "1998–2004") { e("2.4", 148, P); e("2.5 dCi", 133, D); e("3.0 Td", 148, D) }
             }
             model("Note") {
                 gen("E12", "2013–2017") { e("1.2", 80, P); e("1.2 DIG-S", 98, P); e("1.5 dCi", 90, D) }
@@ -1295,6 +1341,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Primera") {
                 gen("P12", "2002–2007") { e("1.6", 109, P); e("1.8", 116, P); e("2.0", 140, P); e("1.9 dCi", 120, D); e("2.2 dCi", 126, D); e("2.2 dCi", 139, D) }
+                gen("P11", "1996–2002") { e("1.6", 90, P); e("1.6", 99, P); e("1.8", 114, P); e("2.0", 115, P); e("2.0", 130, P); e("2.0", 131, P); e("2.0", 140, P); e("2.0", 150, P); e("2.0 TD", 90, D) }
             }
             model("Pulsar") {
                 gen("C13", "2014–2018") { e("1.2 DIG-T", 115, P); e("1.6 DIG-T", 190, P); e("1.5 dCi", 110, D) }
@@ -1303,6 +1350,7 @@ val CATALOG: List<CatalogBrand> by lazy {
         brand("Opel") {
             model("Agila") {
                 gen("B", "2008–2014") { e("1.0", 68, P); e("1.2", 94, P) }
+                gen("A", "2000–2007") { e("1.0", 58, P); e("1.2", 75, P); e("1.2", 80, P); e("1.3 CDTI", 70, D) }
             }
             model("Antara") {
                 gen("I", "2006–2015") { e("2.4", 140, P); e("2.0 CDTI", 150, D); e("2.2 CDTI", 163, D) }
@@ -1740,12 +1788,14 @@ val CATALOG: List<CatalogBrand> by lazy {
         brand("SsangYong") {
             model("Korando") {
                 gen("C300", "2019–") { e("1.5 T-GDI", 163, P); e("1.6 e-XDi", 136, D) }
+                gen("C", "2010–2019") { e("2.0 e-XGi", 150, P); e("2.0 CDI", 175, D); e("2.2 e-XDi", 178, D) }
             }
             model("Musso") {
                 gen("Q200", "2018–") { e("2.2 e-XDi", 181, D) }
             }
             model("Rexton") {
                 gen("G4", "2017–") { e("2.2 e-XDi", 181, D); e("2.2 e-XDi", 202, D) }
+                gen("Y200 / Y250 / Y290", "2001–2017") { e("RX 230", 143, P); e("RX 270 XVT", 186, P); e("RX 280", 201, P); e("RX 320", 220, P); e("RX 290 TD", 120, D); e("RX 200 e-XDi", 155, D); e("RX 270 XDi", 161, D); e("RX 270 Xdi", 163, D); e("RX 270 XDi", 165, D); e("RX 220 e-XDi", 178, D) }
             }
             model("Tivoli") {
                 gen("X100", "2015–") { e("1.6", 128, P); e("1.5 T-GDI", 163, P); e("1.6 e-XDi", 115, D); e("1.6 e-XDi", 136, D) }
@@ -1754,19 +1804,26 @@ val CATALOG: List<CatalogBrand> by lazy {
         brand("Subaru") {
             model("BRZ") {
                 gen("I", "2012–2020") { e("2.0", 200, P) }
+                gen("II", "2021–") { e("2.4 D-4S", 228, P) }
             }
             model("Forester") {
                 gen("IV", "2012–2018") { e("2.0", 150, P); e("2.0 XT", 240, P); e("2.0D", 147, D) }
                 gen("V", "2019–") { e("2.0 e-Boxer", 150, H) }
                 gen("III", "2008–2012") { e("2.0", 150, P); e("2.5 XT", 230, P); e("2.0 D", 147, D) }
+                gen("I", "1997–2002") { e("2.0", 122, P); e("2.0", 125, P); e("2.5", 165, P); e("2.0 S-Turbo", 170, P) }
+                gen("II", "2002–2008") { e("2.0 X", 125, P); e("2.5", 158, P); e("2.5", 165, P); e("2.5", 173, P); e("2.0 XT", 177, P); e("2.5 Turbo", 211, P) }
             }
             model("Impreza") {
                 gen("III", "2007–2011") { e("1.5", 107, P); e("2.0", 150, P); e("2.5 WRX STI", 300, P); e("2.0D Boxer", 150, D) }
                 gen("II", "2000–2007") { e("1.6", 95, P); e("2.0", 125, P); e("2.0 WRX", 218, P); e("2.5 WRX", 230, P); e("2.0 WRX STI", 265, P); e("2.5 WRX STI", 280, P) }
+                gen("IV", "2011–2016") { e("1.6i", 114, P); e("2.0i", 150, P) }
+                gen("V", "2016–2023") { e("1.6i", 114, P); e("2.0ie e-Boxer", 150, P); e("2.0", 152, P); e("2.0i", 156, P) }
             }
             model("Outback") {
                 gen("V", "2015–2021") { e("2.5", 175, P); e("2.0D", 150, D) }
                 gen("IV", "2009–2014") { e("2.5", 167, P); e("3.6", 260, P); e("2.0 D", 150, D) }
+                gen("II", "1999–2003") { e("2.5", 156, P); e("3.0", 209, P) }
+                gen("III", "2003–2009") { e("2.5i", 165, P); e("2.5i", 173, P); e("3.0R", 245, P); e("2.5 T", 250, P) }
             }
             model("XV") {
                 gen("I", "2012–2017") { e("1.6", 114, P); e("2.0", 150, P); e("2.0D", 147, D) }
@@ -1777,6 +1834,8 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Legacy") {
                 gen("IV", "2003–2009") { e("2.0", 150, P); e("2.0", 165, P); e("2.5", 165, P); e("2.5", 173, P); e("3.0 H6", 245, P); e("2.0 D", 150, D) }
+                gen("III", "1998–2003") { e("2.0", 125, P); e("2.5", 156, P); e("3.0", 220, P) }
+                gen("V", "2009–2014") { e("2.0i", 150, P); e("2.5i", 170, P); e("2.5i", 173, P); e("3.6R", 256, P); e("2.5 GT", 265, P); e("2.0d", 150, D) }
             }
             model("Levorg") {
                 gen("I", "2015–2020") { e("1.6 DIT", 170, P) }
@@ -1806,6 +1865,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Ignis") {
                 gen("III", "2016–") { e("1.2 Dualjet", 90, P); e("1.2 Dualjet SHVS", 83, H) }
+                gen("I", "2000–2008") { e("1.0", 53, P); e("1.0", 55, P); e("1.3", 68, P); e("1.3", 85, P); e("1.3", 86, P); e("1.3", 93, P); e("1.5", 99, P); e("1.3 DDiS", 70, D) }
             }
             model("Vitara") {
                 gen("IV", "2015–") { e("1.6 VVT", 120, P); e("1.0 BoosterJet", 111, P); e("1.4 BoosterJet", 140, P); e("1.4 BoosterJet mild hybrid", 129, H); e("1.5 Hybrid", 116, H); e("1.6 DDiS", 120, D) }
@@ -1829,6 +1889,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Grand Vitara") {
                 gen("II", "2005–2015") { e("1.6", 106, P); e("2.0", 140, P); e("2.4", 169, P); e("1.9 DDiS", 129, D) }
+                gen("I", "1997–2005") { e("1.6", 94, P); e("1.6", 107, P); e("2.0", 128, P); e("2.0", 140, P); e("2.5 V6", 144, P); e("2.5 V6", 158, P); e("2.7 V6", 172, P); e("2.7 V6", 173, P); e("2.0 TD", 87, D); e("2.0 TD", 92, D); e("2.0 HDI", 109, D) }
             }
             model("Kizashi") {
                 gen("I", "2010–2014") { e("2.4", 178, P) }
@@ -1850,12 +1911,14 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("Land Cruiser") {
                 gen("J150", "2009–2023") { e("4.0 V6", 282, P); e("3.0 D-4D", 190, D); e("2.8 D-4D", 177, D) }
                 gen("J250", "2024–") { e("2.8 D-4D", 204, D) }
+                gen("J100", "1998–2007") { e("4.7 V8", 238, P); e("4.2 TD", 204, D) }
             }
             model("Prius+") {
                 gen("I", "2012–2021") { e("1.8 Hybride", 136, H) }
             }
             model("Proace") {
                 gen("II", "2016–") { e("1.5 D-4D", 120, D); e("2.0 D-4D", 150, D); e("2.0 D-4D", 180, D) }
+                gen("I", "2013–2016") { e("1.6 D4-D", 90, D); e("2.0 D4-D", 128, D); e("2.0 D4-D", 163, D) }
             }
             model("Supra") {
                 gen("A90", "2019–") { e("2.0", 258, P); e("3.0", 340, P) }
@@ -1891,6 +1954,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("Avensis") {
                 gen("II", "2003–2009") { e("1.8 VVT-i", 129, P); e("2.0 VVT-i", 147, P); e("2.0 D-4D", 116, D); e("2.2 D-4D", 150, D) }
                 gen("III", "2009–2018") { e("1.6 Valvematic", 132, P); e("1.8 Valvematic", 147, P); e("2.0 D-4D", 126, D); e("2.2 D-4D", 150, D) }
+                gen("I", "1997–2003") { e("1.6", 101, P); e("1.6", 110, P); e("1.8", 110, P); e("2.0", 128, P); e("2.0", 150, P); e("2.0 TD", 90, D); e("2.0 D-4D", 110, D) }
             }
             model("Prius") {
                 gen("III", "2009–2015") { e("1.8 Hybride", 136, H); e("1.8 Hybride rechargeable", 136, R) }
@@ -1899,6 +1963,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Hilux") {
                 gen("VIII", "2015–") { e("2.4 D-4D", 150, D); e("2.8 D-4D", 204, D) }
+                gen("VII", "2005–2015") { e("2.5 D-4D", 120, D); e("2.5 D-4D", 144, D); e("3.0 D-4D", 171, D) }
             }
             model("RAV4") {
                 gen("IV", "2013–2018") { e("2.0 Valvematic", 151, P); e("2.5 Hybride", 197, H); e("2.0 D-4D", 124, D); e("2.2 D-4D", 150, D) }
@@ -1917,6 +1982,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Corolla Verso") {
                 gen("II", "2004–2009") { e("1.6", 110, P); e("1.8", 129, P); e("2.0 D-4D", 116, D); e("2.2 D-4D", 136, D); e("2.2 D-4D", 177, D) }
+                gen("I", "2001–2004") { e("1.5", 110, P); e("1.6", 110, P); e("1.8 VVT-i", 129, P); e("2.0 D-4D", 90, D) }
             }
             model("GR86") {
                 gen("I", "2022–") { e("2.4", 234, P) }
@@ -1950,6 +2016,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Sharan") {
                 gen("II", "2010–2022") { e("1.4 TSI", 150, P); e("2.0 TDI", 140, D); e("2.0 TDI", 150, D); e("2.0 TDI", 184, D) }
+                gen("I", "1995–2010") { e("2.0", 115, P); e("1.8 T", 150, P); e("2.8 V6", 204, P); e("1.9 TDI", 115, D); e("1.9 TDI", 130, D); e("2.0 TDI", 140, D); e("1.9 TDI", 150, D) }
             }
             model("Touareg") {
                 gen("II", "2010–2018") { e("3.6 V6", 280, P); e("3.0 V6 Hybrid", 380, H); e("3.0 V6 TDI", 204, D); e("3.0 V6 TDI", 262, D) }
@@ -2009,6 +2076,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("Transporter") {
                 gen("T6", "2015–") { e("2.0 TSI", 150, P); e("2.0 TDI", 102, D); e("2.0 TDI", 150, D); e("2.0 TDI", 204, D) }
                 gen("T5", "2003–2015") { e("3.2 V6", 235, P); e("1.9 TDI", 86, D); e("1.9 TDI", 105, D); e("2.0 TDI", 84, D); e("2.0 TDI", 102, D); e("2.0 TDI", 114, D); e("2.0 TDI", 140, D); e("2.0 BiTDI", 180, D); e("2.5 TDI", 130, D); e("2.5 TDI", 174, D) }
+                gen("T4", "1990–2003") { e("2.0", 84, P); e("2.5", 110, P); e("2.5", 115, P); e("1.9 TD", 68, D); e("2.4 D", 78, D); e("2.5 TDI", 88, D); e("2.5 TDI", 102, D) }
             }
             model("Bora") {
                 gen("I", "1998–2005") { e("1.4", 75, P); e("1.6", 100, P); e("1.6", 105, P); e("1.8 T", 150, P); e("2.0", 115, P); e("2.3 V5", 150, P); e("2.3 V5", 170, P); e("2.8 V6", 204, P); e("1.9 TDI", 90, D); e("1.9 TDI", 100, D); e("1.9 TDI", 115, D); e("1.9 TDI", 130, D); e("1.9 TDI", 150, D) }
@@ -2038,6 +2106,8 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("Multivan") {
                 gen("T7", "2021–") { e("1.5 TSI", 136, P); e("2.0 TSI", 204, P); e("2.0 TDI", 150, D); e("1.4 eHybrid", 218, R) }
+                gen("T5", "2003–2015") { e("2.0", 115, P); e("2.0 TSI", 150, P); e("2.0 TSI", 204, P); e("3.2 V6", 235, P); e("2.0 TDI", 84, D); e("2.0 TDI", 102, D); e("1.9 TDI", 105, D); e("2.0 TDI", 114, D); e("2.5 TDI", 130, D); e("2.0 TDI", 140, D); e("2.5 TDI", 174, D); e("2.0 TDI", 180, D) }
+                gen("T6 / T6.1", "2015–2021") { e("2.0 TSI", 150, P); e("2.0 TSI", 204, P); e("2.0 TDI", 84, D); e("2.0 TDI", 102, D); e("2.0 TDI", 110, D); e("2.0 TDI", 114, D); e("2.0 TDI", 150, D); e("2.0 TDI", 199, D); e("2.0 TDI", 204, D) }
             }
             model("New Beetle") {
                 gen("I", "1997–2010") { e("1.4", 75, P); e("1.6", 102, P); e("1.8 T", 150, P); e("2.0", 115, P); e("2.3 V5", 150, P); e("2.3 V5", 170, P); e("1.9 TDI", 90, D); e("1.9 TDI", 100, D); e("1.9 TDI", 105, D) }
@@ -2062,6 +2132,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             model("V70") {
                 gen("III", "2007–2016") { e("2.0", 145, P); e("T5", 240, P); e("D3", 163, D); e("D5", 215, D) }
                 gen("II", "2000–2007") { e("2.4", 140, P); e("2.4", 170, P); e("2.5 T", 210, P); e("T5", 250, P); e("T5", 260, P); e("D5", 163, D); e("D5", 185, D) }
+                gen("I", "1996–2000") { e("2.0", 126, P); e("2.0", 143, P); e("2.5", 144, P); e("2.5", 165, P); e("2.4i", 170, P); e("2.0", 180, P); e("2.4 Turbo", 193, P); e("2.0 Turbo", 211, P); e("2.0 Turbo", 225, P); e("2.0 Turbo", 226, P); e("2.3 T-5", 240, P); e("2.3 T", 250, P); e("2.5", 265, P); e("2.4", 140, G); e("2.5 TDI", 140, D) }
             }
             model("XC40") {
                 gen("I", "2017–") { e("T3", 163, P); e("T4", 190, P); e("B3", 163, H); e("B4", 197, H); e("D3", 150, D); e("D4", 190, D); e("T5 Recharge", 262, R) }
@@ -2082,6 +2153,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("S80") {
                 gen("II", "2006–2016") { e("2.0", 145, P); e("2.5 T", 200, P); e("2.5 T", 231, P); e("3.2", 238, P); e("3.2", 243, P); e("T6", 285, P); e("T6", 304, P); e("V8", 315, P); e("D3", 163, D); e("D4", 163, D); e("D4", 181, D); e("D5", 185, D); e("D5", 205, D); e("D5", 215, D) }
+                gen("I", "1998–2006") { e("2.4", 140, P); e("2.0T", 163, P); e("2.4", 170, P); e("2.0T", 180, P); e("2.9", 196, P); e("2.4T", 200, P); e("2.9", 200, P); e("2.9", 204, P); e("2.5T", 210, P); e("2.0 T5", 226, P); e("2.8 T6", 272, P); e("2.9 T6", 272, P); e("2.4D", 130, D); e("2.5 TDI", 140, D); e("2.4 D5", 163, D) }
             }
             model("S90") {
                 gen("II", "2016–") { e("D4", 190, D); e("D5", 235, D); e("T8 Twin Engine", 390, R); e("T8 Recharge", 455, R); e("T8 Twin Engine", 407, R) }
@@ -2094,6 +2166,7 @@ val CATALOG: List<CatalogBrand> by lazy {
             }
             model("XC70") {
                 gen("III", "2007–2016") { e("3.2", 238, P); e("3.2", 243, P); e("T6", 285, P); e("T6", 304, P); e("D3", 163, D); e("D4", 163, D); e("D4", 181, D); e("D5", 185, D); e("D5", 205, D); e("D5", 215, D) }
+                gen("I", "2000–2007") { e("2.4 T", 200, P); e("2.5 T", 210, P); e("2.4 D", 163, D); e("2.4 D5", 185, D) }
             }
         },
         brand(OTHER) {

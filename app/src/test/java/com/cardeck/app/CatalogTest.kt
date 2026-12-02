@@ -224,8 +224,8 @@ class CatalogTest {
         val c30 = w203.variants.single { it.engine == "C 30 CDI AMG" }
         assertEquals("231 ch", c30.power)
         assertEquals("Diesel", c30.fuel)
-        // Générations dans l'ordre chronologique : W203 avant W204.
-        assertEquals("W203", CATALOG.first { it.name == "Mercedes-Benz" }.models.first { it.name == "Classe C" }.generations.first().name)
+        // Générations dans l'ordre chronologique : W202, W203, W204…
+        assertEquals(listOf("W202", "W203", "W204"), CATALOG.first { it.name == "Mercedes-Benz" }.models.first { it.name == "Classe C" }.generations.take(3).map { it.name })
     }
 
     @Test
