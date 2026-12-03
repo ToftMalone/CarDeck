@@ -68,8 +68,8 @@ object Backup {
      * Remplace toutes les données par celles de la sauvegarde ; rien n'est modifié si elle est invalide ou endommagée.
      * Les codages d'origine enregistrés sont effacés avec les véhicules, et jamais repris d'un fichier (voir [Backup]).
      */
-    fun read(ctx: Context, repo: Repo, input: InputStream): Summary {
-        val plain = BackupCrypto.decrypt(input, legacyKeys())
+    fun read(ctx: Context, repo: Repo, input: InputStream, personal: ByteArray? = null): Summary {
+        val plain = BackupCrypto.decrypt(input, legacyKeys(), personal)
         // Un fichier en clair n'a pas d'authentification : un fichier qui n'est pas du gzip est signalé simplement.
         val gz = try { GZIPInputStream(plain, 64 * 1024) } catch (_: java.util.zip.ZipException) { throw BackupCrypto.BadBackup("Sauvegarde illisible") }
         val d = DataInputStream(Limited(gz, MAX_CONTENT).buffered(64 * 1024))

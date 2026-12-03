@@ -31,6 +31,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.RadioButtonChecked
@@ -263,7 +265,10 @@ private fun BackupSection(vm: AppViewModel) {
         if (uri != null && lock != null) vm.backupTo(uri, lock)
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.prepareRestore(it) } }
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSmb() }
+    val saveKey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportBackupKey(it) } }
+    val openKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackupKey(it) } }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSmb(); vm.loadBackupKey() }
+    val keyPrint = vm.backupKeyPrint
     val busy = vm.backupBusy
     val smb = vm.smb
     SectionLabel("Sauvegarde")
@@ -273,6 +278,18 @@ private fun BackupSection(vm: AppViewModel) {
         }
         BackupRow(Icons.Rounded.Restore, "Restaurer une sauvegarde", "Remplace toutes les données actuelles", busy == null) {
             open.launch(arrayOf("*/*"))
+        }
+        // Clé personnelle : créée une seule fois, puis son fichier-clé peut être enregistré à nouveau à tout moment.
+        BackupRow(
+            Icons.Rounded.Key, "Ma clé de sauvegarde",
+            if (keyPrint != null) "Clé $keyPrint · enregistrer à nouveau son fichier-clé"
+            else "Créer ma clé (une seule fois) et enregistrer son fichier-clé",
+            busy == null,
+        ) { vm.ensureBackupKey { name -> saveKey.launch(name) } }
+        if (keyPrint == null) {
+            BackupRow(Icons.Rounded.UploadFile, "J'ai déjà un fichier-clé", "Reprendre la clé créée sur un autre téléphone", busy == null) {
+                openKey.launch(arrayOf("*/*"))
+            }
         }
         BackupRow(
             Icons.Rounded.Dns, "Serveur SMB",
@@ -286,12 +303,12 @@ private fun BackupSection(vm: AppViewModel) {
         }
     }
     T(
-        busy ?: "Au moment de sauvegarder, vous choisissez la protection : aucune ou chiffrée par CarDeck.",
+        busy ?: "Au moment de sauvegarder, vous choisissez la protection : chiffrée avec votre clé, chiffrée par CarDeck ou aucune.",
         12, if (busy != null) c.p else c.onv, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), lineHeight = 16,
     )
 
     choosing?.let { toServer ->
-        BackupProtectionDialog(toServer, onDismiss = { choosing = null }) { lock ->
+        BackupProtectionDialog(toServer, vm.personalLock(), onDismiss = { choosing = null }) { lock ->
             choosing = null
             if (toServer) vm.backupToSmb(lock) else { pendingLock = lock; save.launch(vm.backupName()) }
         }
@@ -302,17 +319,24 @@ private fun BackupSection(vm: AppViewModel) {
     vm.restoreRequest?.let { req -> RestoreDialog(vm, req) }
 }
 
-/** Choix de la protection d'une nouvelle sauvegarde : aucune, ou chiffrée par CarDeck. */
+/** Choix de la protection d'une nouvelle sauvegarde : clé personnelle ([personal], null si elle n'existe pas encore), CarDeck ou aucune. */
 @Composable
-private fun BackupProtectionDialog(toServer: Boolean, onDismiss: () -> Unit, onConfirm: (BackupLock) -> Unit) {
+private fun BackupProtectionDialog(toServer: Boolean, personal: BackupLock.Personal?, onDismiss: () -> Unit, onConfirm: (BackupLock) -> Unit) {
     val c = Cd.c
-    var mode by remember { mutableStateOf(BackupCrypto.MODE_APP) }
+    var mode by remember { mutableStateOf(if (personal != null) BackupCrypto.MODE_KEY else BackupCrypto.MODE_APP) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
         title = { T("Protéger la sauvegarde", 22, lineHeight = 28) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ProtectionOption(
+                    Icons.Rounded.Key, "Chiffrée avec ma clé",
+                    if (personal != null) "Chiffrée (AES-256) avec votre clé personnelle, sans mot de passe. Illisible sans votre fichier-clé : " +
+                        "sur un autre appareil, CarDeck le demandera pour restaurer."
+                    else "Créez d'abord votre clé : Paramètres › Sauvegarde › Ma clé de sauvegarde.",
+                    mode == BackupCrypto.MODE_KEY, personal != null,
+                ) { mode = BackupCrypto.MODE_KEY }
                 ProtectionOption(
                     Icons.Rounded.Lock, "Chiffrée par CarDeck", "Chiffrée (AES-256) avec la clé commune à toutes les installations de CarDeck, sans mot de passe. " +
                         "Restaurable sur n'importe quel appareil avec CarDeck. Elle empêche de lire le fichier directement, " +
@@ -328,7 +352,15 @@ private fun BackupProtectionDialog(toServer: Boolean, onDismiss: () -> Unit, onC
             }
         },
         confirmButton = {
-            TextButton({ onConfirm(if (mode == BackupCrypto.MODE_PLAIN) BackupLock.None else com.cardeck.app.data.Backup.appLock()) }) {
+            TextButton({
+                onConfirm(
+                    when {
+                        mode == BackupCrypto.MODE_PLAIN -> BackupLock.None
+                        mode == BackupCrypto.MODE_KEY && personal != null -> personal
+                        else -> com.cardeck.app.data.Backup.appLock()
+                    },
+                )
+            }) {
                 T(if (toServer) "Envoyer sur le serveur" else "Choisir l'emplacement", 14, c.p, 600)
             }
         },
@@ -452,6 +484,7 @@ private fun sizeText(bytes: Long): String = when {
 private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
     val c = Cd.c
     val busy = vm.backupBusy != null
+    val openKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.provideRestoreKey(it) } }
     AlertDialog(
         onDismissRequest = { if (!busy) vm.cancelRestore() },
         containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
@@ -462,18 +495,24 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
                     when (req.header.mode) {
                         BackupCrypto.MODE_PLAIN -> "🔓 Sauvegarde en clair (sans protection)."
                         BackupCrypto.MODE_APP, BackupCrypto.MODE_APP_TEST -> "🔐 Sauvegarde chiffrée par CarDeck."
+                        BackupCrypto.MODE_KEY -> "🔑 Sauvegarde chiffrée avec une clé personnelle."
                         else -> "🔐 Sauvegarde de CarDeck 0.1."
                     },
                     14, c.on, lineHeight = 20,
                 )
+                if (req.needsKey) T("Ce téléphone n'a pas la clé de cette sauvegarde : choisissez son fichier-clé pour continuer.", 14, c.on, lineHeight = 20)
                 T("Toutes les données actuelles (véhicules, trajets, diagnostics, réglages) seront remplacées par celles de la sauvegarde.", 14, c.onv, lineHeight = 20)
                 T("Les codages d'origine ne sont pas repris depuis ce fichier.", 12, c.onv, lineHeight = 16)
                 vm.backupBusy?.let { T(it, 13, c.p) }
             }
         },
         confirmButton = {
-            TextButton({ vm.restoreFrom() }, enabled = !busy) {
-                T("Restaurer", 14, if (!busy) c.e else c.onv, 600)
+            if (req.needsKey) {
+                TextButton({ openKey.launch(arrayOf("*/*")) }, enabled = !busy) { T("Choisir le fichier-clé", 14, c.p, 600) }
+            } else {
+                TextButton({ vm.restoreFrom() }, enabled = !busy) {
+                    T("Restaurer", 14, if (!busy) c.e else c.onv, 600)
+                }
             }
         },
         dismissButton = { TextButton({ vm.cancelRestore() }, enabled = !busy) { T("Annuler", 14, c.p, 500) } },

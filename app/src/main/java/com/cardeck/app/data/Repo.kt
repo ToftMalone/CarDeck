@@ -453,7 +453,7 @@ class Repo(ctx: Context) {
             buildList {
                 while (k.moveToNext()) {
                     // Statut inconnu (sauvegarde abîmée, fabriquée ou d'une autre version) : code ignoré, jamais de plantage.
-                    val status = DtcStatus.entries.find { it.name == k.str("status") } ?: continue
+                    val status = DtcStatus.of(k.str("status")) ?: continue
                     add(FoundCode(k.str("code") ?: continue, status, k.str("ecu").orEmpty()))
                 }
             }

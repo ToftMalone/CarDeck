@@ -65,7 +65,14 @@ data class WakeConfig(val bluetooth: Boolean = false, val btAddress: String? = n
     val any: Boolean get() = btReady
 }
 
-enum class DtcStatus(val label: String) { Stored("Mémorisé"), Pending("En attente"), Permanent("Permanent") }
+enum class DtcStatus(val label: String) {
+    Stored("Mémorisé"), Pending("En attente"), Permanent("Permanent");
+
+    companion object {
+        /** Statut enregistré sous [name], ou null s'il est inconnu (base ou sauvegarde abîmée, fabriquée, d'une autre version). */
+        fun of(name: String?): DtcStatus? = entries.find { it.name == name }
+    }
+}
 
 data class FoundCode(val code: String, val status: DtcStatus, val ecu: String)
 

@@ -38,7 +38,7 @@ class BackupCryptoTest {
     }
 
     @Test fun enTete() {
-        assertEquals(BackupHeader(BackupCrypto.MODE_APP_TEST), BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1)))))
+        assertEquals(BackupCrypto.MODE_APP_TEST, BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1)))).mode)
         assertEquals(BackupCrypto.MODE_PLAIN, BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1), BackupLock.None))).mode)
         assertEquals(header, seal(ByteArray(0), BackupLock.None).size)
     }
@@ -120,5 +120,73 @@ class BackupCryptoTest {
 
     @Test fun fichierEtranger() {
         assertEquals("Ce fichier n'est pas une sauvegarde CarDeck", fails { open("PK\u0003\u0004 zip quelconque".toByteArray() + ByteArray(64)) }?.message)
+    }
+
+    // ------------------------------------------------------------------ clé personnelle (fichier-clé)
+
+    private val mine = ByteArray(32) { (it * 7 + 1).toByte() }
+    private val other = ByteArray(32) { (it * 3 + 5).toByte() }
+
+    private fun openWith(file: ByteArray, key: ByteArray?) =
+        BackupCrypto.decrypt(ByteArrayInputStream(file), mapOf(BackupCrypto.KEY_TEST to testKey), key).use { it.readBytes() }
+
+    @Test fun clePersonnelleAllerRetour() {
+        for (size in listOf(0, 1, 65_536, 300_000)) {
+            val data = Random(size).nextBytes(size)
+            assertArrayEquals(data, openWith(seal(data, BackupLock.Personal(mine)), mine))
+        }
+    }
+
+    /** Sans la clé, ou avec une autre (même celle de l'application), la sauvegarde reste fermée, avec un message clair. */
+    @Test fun clePersonnelleExigee() {
+        val file = seal("secret".toByteArray(), BackupLock.Personal(mine))
+        assertEquals("Sauvegarde chiffrée avec une clé personnelle : son fichier-clé est nécessaire", fails { openWith(file, null) }?.message)
+        assertEquals("Ce fichier-clé n'est pas celui de cette sauvegarde", fails { openWith(file, other) }?.message)
+        assertEquals("Ce fichier-clé n'est pas celui de cette sauvegarde", fails { openWith(file, testKey) }?.message)
+        assertFalse(String(file, Charsets.ISO_8859_1).contains("secret"))
+    }
+
+    /** L'en-tête dit, sans rien déchiffrer, si une clé est la bonne ; jamais pour une sauvegarde d'un autre mode. */
+    @Test fun enTeteReconnaitLaCle() {
+        val h = BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1), BackupLock.Personal(mine))))
+        assertEquals(BackupCrypto.MODE_KEY, h.mode)
+        assertTrue(h.opensWith(mine))
+        assertFalse(h.opensWith(other))
+        assertFalse(BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1)))).opensWith(testKey))
+        assertFalse(BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1), BackupLock.None))).opensWith(mine))
+    }
+
+    @Test fun clePersonnelleModifiee() {
+        val file = seal(ByteArray(1000) { 9 }, BackupLock.Personal(mine))
+        file[file.size - 20] = (file[file.size - 20] + 1).toByte()
+        assertEquals("Sauvegarde endommagée ou modifiée", fails { openWith(file, mine) }?.message)
+    }
+
+    @Test fun fichierCle() {
+        val text = BackupKey.toFile(mine)
+        assertArrayEquals(mine, BackupKey.parse(text))
+        assertArrayEquals(mine, BackupKey.parse("\uFEFF" + text.replace("\n", "\r\n")))
+        assertTrue(Regex("[0-9A-F]{4}-[0-9A-F]{4}").matches(BackupKey.fingerprint(mine)))
+        assertFalse(BackupKey.fingerprint(mine) == BackupKey.fingerprint(other))
+        assertEquals("CarDeck-cle-" + BackupKey.fingerprint(mine) + ".cdkey", BackupKey.fileName(mine))
+        assertTrue(text.toByteArray().size < BackupKey.MAX_FILE)
+        // Fichier abîmé, tronqué ou étranger : refusé.
+        val lines = text.lines()
+        assertEquals(null, BackupKey.parse(""))
+        assertEquals(null, BackupKey.parse("pas une clé"))
+        assertEquals(null, BackupKey.parse(lines[0] + "\n" + lines[1]))
+        assertEquals(null, BackupKey.parse(lines[0] + "\n" + lines[1].replaceFirst(lines[1][3], if (lines[1][3] == 'A') 'B' else 'A') + "\n" + lines[2]))
+        assertEquals(null, BackupKey.parse(lines[0] + "\nAAAA\n" + lines[2]))
+        // Deux clés créées ne sont jamais les mêmes.
+        assertFalse(BackupKey.generate().contentEquals(BackupKey.generate()))
+        assertEquals(32, BackupKey.generate().size)
+    }
+
+    /** Statut de code défaut inconnu (sauvegarde fabriquée) : ignoré, jamais d'exception. */
+    @Test fun statutDeCodeInconnu() {
+        assertEquals(DtcStatus.Stored, DtcStatus.of("Stored"))
+        assertEquals(null, DtcStatus.of("N'existe pas"))
+        assertEquals(null, DtcStatus.of(null))
+        assertEquals(null, DtcStatus.of("stored"))
     }
 }

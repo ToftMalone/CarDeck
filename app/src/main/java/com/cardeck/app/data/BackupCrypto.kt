@@ -23,10 +23,16 @@ sealed class BackupLock {
 
     /** Chiffrée par CarDeck, sans mot de passe : [key] intégrée à l'application, [test] pour celle des versions de développement. */
     class App(val key: ByteArray, val test: Boolean) : BackupLock()
+
+    /** Chiffrée avec la clé personnelle de l'utilisateur ([BackupKey]) : illisible sans son fichier-clé. */
+    class Personal(val key: ByteArray) : BackupLock()
 }
 
 /** En-tête d'une sauvegarde, lisible sans clé : son mode de protection, affiché avant la restauration. */
-data class BackupHeader(val mode: Int)
+class BackupHeader(val mode: Int, private val salt: ByteArray = ByteArray(0), private val check: ByteArray = ByteArray(0)) {
+    /** Vrai si la clé personnelle [key] est celle de cette sauvegarde (mode [BackupCrypto.MODE_KEY]) ; rien n'est déchiffré. */
+    fun opensWith(key: ByteArray): Boolean = mode == BackupCrypto.MODE_KEY && BackupCrypto.matches(key, salt, check)
+}
 
 /**
  * Format des sauvegardes. Version 2 (actuelle) : « CDBK », 2, mode, sel de 32 octets, 0 sur 4 octets et libellé vide (ex-champs
@@ -47,6 +53,9 @@ object BackupCrypto {
     const val MODE_PLAIN = 0
     const val MODE_APP = 1
     const val MODE_APP_TEST = 4
+
+    /** Clé personnelle de l'utilisateur, gardée dans son fichier-clé (CarDeck 0.18 et plus). */
+    const val MODE_KEY = 5
 
     /** Modes « mot de passe » (2) et « liée à l'appareil » (3) de CarDeck 0.2 à 0.7 : refusés avec un message clair. */
     private val MODES_RETIRED = setOf(2, 3)
@@ -73,6 +82,7 @@ object BackupCrypto {
         val (mode, master) = when (lock) {
             BackupLock.None -> MODE_PLAIN to null
             is BackupLock.App -> (if (lock.test) MODE_APP_TEST else MODE_APP) to lock.key
+            is BackupLock.Personal -> MODE_KEY to lock.key.also { require(it.size == BackupKey.SIZE) { "Clé personnelle invalide" } }
         }
         val key = master?.let { fileKey(it, salt) }
         val header = headerV2(mode, salt, key?.let { check(it) } ?: ByteArray(CHECK))
@@ -83,6 +93,10 @@ object BackupCrypto {
     private const val CHECK = 16
 
     /** Empreinte de vérification de la clé, dans l'en-tête : distingue une autre clé d'un fichier abîmé. */
+    /** Vrai si la clé [master] donne, avec le [salt] du fichier, l'empreinte [check] de son en-tête. */
+    internal fun matches(master: ByteArray, salt: ByteArray, check: ByteArray): Boolean =
+        salt.size == 32 && check.size == CHECK && MessageDigest.isEqual(check(fileKey(master, salt)), check)
+
     private fun check(key: SecretKeySpec): ByteArray =
         Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key.encoded, "HmacSHA256")) }
             .doFinal("CarDeck vérification".toByteArray(Charsets.UTF_8)).copyOf(CHECK)
@@ -164,7 +178,7 @@ object BackupCrypto {
                     if (mode in MODES_RETIRED) throw BadBackup(
                         "Sauvegarde protégée par un mot de passe ou liée à un appareil (CarDeck 0.2 à 0.7) : ces protections ne sont plus prises en charge",
                     )
-                    if (mode !in listOf(MODE_PLAIN, MODE_APP, MODE_APP_TEST)) throw BadBackup("Sauvegarde d'une version plus récente de CarDeck")
+                    if (mode !in listOf(MODE_PLAIN, MODE_APP, MODE_APP_TEST, MODE_KEY)) throw BadBackup("Sauvegarde d'une version plus récente de CarDeck")
                     // En-tête tel qu'il est dans le fichier (authentifié avec chaque bloc).
                     val header = ByteArrayOutputStream().also { b ->
                         DataOutputStream(b).apply { write(start); writeByte(mode); write(salt); writeInt(iterations); write(check); writeShort(labelBytes.size); write(labelBytes) }
@@ -181,14 +195,15 @@ object BackupCrypto {
     /** Lit seulement l'en-tête de la sauvegarde (mode de protection) ; lève [BadBackup] si ce n'en est pas une. */
     fun header(input: InputStream): BackupHeader {
         val p = parse(DataInputStream(input))
-        return BackupHeader(if (p.v1) MODE_LEGACY else p.mode)
+        return if (p.v1) BackupHeader(MODE_LEGACY) else BackupHeader(p.mode, p.salt, p.check)
     }
 
     /**
      * Flux de lecture du contenu. [legacyKeys] : clés de l'application par identifiant ([KEY_OFFICIAL], [KEY_TEST]),
-     * pour les sauvegardes de la version 1 et le mode [MODE_APP]. Lève [BadBackup].
+     * pour les sauvegardes de la version 1 et le mode [MODE_APP]. [personal] : clé personnelle de l'utilisateur, pour le
+     * mode [MODE_KEY]. Lève [BadBackup].
      */
-    fun decrypt(input: InputStream, legacyKeys: Map<Int, ByteArray>): InputStream {
+    fun decrypt(input: InputStream, legacyKeys: Map<Int, ByteArray>, personal: ByteArray? = null): InputStream {
         val inp = DataInputStream(input)
         val p = parse(inp)
         if (p.v1) {
@@ -210,6 +225,10 @@ object BackupCrypto {
                     else "Sauvegarde d'une version de développement : refusée par une version publiée de CarDeck",
                 )
                 verified(inp, p, fileKey(master, p.salt)) { BadBackup("Sauvegarde chiffrée par une autre édition de CarDeck") }
+            }
+            MODE_KEY -> {
+                val master = personal ?: throw BadBackup("Sauvegarde chiffrée avec une clé personnelle : son fichier-clé est nécessaire")
+                verified(inp, p, fileKey(master, p.salt)) { BadBackup("Ce fichier-clé n'est pas celui de cette sauvegarde") }
             }
             else -> throw BadBackup("Sauvegarde d'une version plus récente de CarDeck")
         }

@@ -833,6 +833,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val kind = when (lock) {
                 com.cardeck.app.data.BackupLock.None -> "en clair"
                 is com.cardeck.app.data.BackupLock.App -> "chiffrée par CarDeck"
+                is com.cardeck.app.data.BackupLock.Personal -> "chiffrée avec votre clé"
             }
             r.onSuccess { showSnack("Sauvegarde $kind enregistrée · ${it.vehicles} véhicule${if (it.vehicles > 1) "s" else ""}, ${it.trips} trajet${if (it.trips > 1) "s" else ""}") }
                 .onFailure {
@@ -842,8 +843,102 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Restauration en préparation : fichier choisi et en-tête lu, en attente de confirmation. */
-    class RestoreRequest(val uri: android.net.Uri, val header: com.cardeck.app.data.BackupHeader)
+    // ---- Clé personnelle des sauvegardes (fichier-clé) ----
+    private val keyStore by lazy { com.cardeck.app.data.BackupKeyStore(ctx) }
+    private var backupKey: ByteArray? = null
+
+    /** Empreinte de la clé personnelle du téléphone (« A1B2-C3D4 »), null s'il n'en a pas. */
+    var backupKeyPrint by mutableStateOf<String?>(null)
+        private set
+
+    private fun setKey(key: ByteArray?) {
+        backupKey = key
+        backupKeyPrint = key?.let { com.cardeck.app.data.BackupKey.fingerprint(it) }
+    }
+
+    fun loadBackupKey() {
+        viewModelScope.launch { setKey(withContext(Dispatchers.IO) { runCatching { keyStore.load() }.getOrNull() }) }
+    }
+
+    /** Protection « chiffrée avec ma clé », null si le téléphone n'a pas de clé personnelle. */
+    fun personalLock(): com.cardeck.app.data.BackupLock.Personal? = backupKey?.let { com.cardeck.app.data.BackupLock.Personal(it) }
+
+    /**
+     * Crée la clé personnelle si le téléphone n'en a pas (une seule fois : ensuite c'est toujours la même), puis appelle
+     * [then] avec le nom proposé pour son fichier-clé, à enregistrer aussitôt.
+     */
+    fun ensureBackupKey(then: (String) -> Unit) {
+        viewModelScope.launch {
+            val key = withContext(Dispatchers.IO) {
+                runCatching { keyStore.load() ?: com.cardeck.app.data.BackupKey.generate().also { keyStore.save(it) } }.getOrNull()
+            }
+            if (key == null) { showSnack("Création de la clé impossible sur ce téléphone"); return@launch }
+            setKey(key)
+            then(com.cardeck.app.data.BackupKey.fileName(key))
+        }
+    }
+
+    /** Écrit le fichier-clé à l'emplacement choisi. */
+    fun exportBackupKey(uri: android.net.Uri) {
+        val key = backupKey ?: return
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    (ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Fichier inaccessible")).use {
+                        it.write(com.cardeck.app.data.BackupKey.toFile(key).toByteArray(Charsets.UTF_8))
+                    }
+                }
+            }
+            r.onSuccess { showSnack("Fichier-clé enregistré. Gardez-le en lieu sûr, à part de vos sauvegardes.") }
+                .onFailure {
+                    runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+                    showSnack("Enregistrement du fichier-clé impossible : ${it.message}")
+                }
+        }
+    }
+
+    /** Lit un fichier-clé (4 Ko au plus) ; null si ce n'en est pas un. */
+    private fun readKeyFile(uri: android.net.Uri): ByteArray? = runCatching {
+        (ctx.contentResolver.openInputStream(uri) ?: error("Fichier inaccessible")).use { inp ->
+            val buf = ByteArray(com.cardeck.app.data.BackupKey.MAX_FILE + 1)
+            var n = 0
+            while (n < buf.size) { val k = inp.read(buf, n, buf.size - n); if (k < 0) break; n += k }
+            if (n > com.cardeck.app.data.BackupKey.MAX_FILE) null else com.cardeck.app.data.BackupKey.parse(String(buf, 0, n, Charsets.UTF_8))
+        }
+    }.getOrNull()
+
+    /** Reprend la clé d'un fichier-clé existant (nouveau téléphone) ; refusé si le téléphone a déjà une clé. */
+    fun importBackupKey(uri: android.net.Uri) {
+        if (backupKey != null) return
+        viewModelScope.launch {
+            val key = withContext(Dispatchers.IO) { readKeyFile(uri)?.also { k -> runCatching { keyStore.save(k) } } }
+            if (key == null) { showSnack("Ce fichier n'est pas un fichier-clé CarDeck"); return@launch }
+            setKey(key)
+            showSnack("Clé reprise : ${backupKeyPrint}")
+        }
+    }
+
+    /** Fichier-clé choisi pour la sauvegarde à restaurer : accepté seulement si c'est bien sa clé. */
+    fun provideRestoreKey(uri: android.net.Uri) {
+        val req = restoreRequest ?: return
+        viewModelScope.launch {
+            val key = withContext(Dispatchers.IO) { readKeyFile(uri) }
+            when {
+                key == null -> showSnack("Ce fichier n'est pas un fichier-clé CarDeck")
+                !req.header.opensWith(key) -> showSnack("Ce fichier-clé n'est pas celui de cette sauvegarde")
+                restoreRequest === req -> restoreRequest = RestoreRequest(req.uri, req.header, key)
+            }
+        }
+    }
+
+    /**
+     * Restauration en préparation : fichier choisi et en-tête lu, en attente de confirmation. [key] : clé personnelle
+     * vérifiée pour cette sauvegarde (celle du téléphone ou celle d'un fichier-clé), null tant qu'elle manque.
+     */
+    class RestoreRequest(val uri: android.net.Uri, val header: com.cardeck.app.data.BackupHeader, val key: ByteArray? = null) {
+        /** Sauvegarde chiffrée avec une clé personnelle que CarDeck n'a pas encore : le fichier-clé est à choisir. */
+        val needsKey get() = header.mode == com.cardeck.app.data.BackupCrypto.MODE_KEY && key == null
+    }
 
     var restoreRequest by mutableStateOf<RestoreRequest?>(null)
         private set
@@ -857,7 +952,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     com.cardeck.app.data.Backup.header(ctx.contentResolver.openInputStream(uri) ?: error("Fichier inaccessible"))
                 }
             }
-            r.onSuccess { restoreRequest = RestoreRequest(uri, it) }
+            // Clé personnelle : celle du téléphone est essayée d'abord ; sinon le fichier-clé sera demandé.
+            r.onSuccess { h ->
+                val own = withContext(Dispatchers.IO) { runCatching { keyStore.load() }.getOrNull() }?.takeIf { h.opensWith(it) }
+                restoreRequest = RestoreRequest(uri, h, own)
+            }
                 .onFailure { showSnack(if (it is com.cardeck.app.data.BackupCrypto.BadBackup) it.message ?: "Sauvegarde illisible" else "Fichier illisible : ${it.message}") }
         }
     }
@@ -872,20 +971,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Restaure la sauvegarde de [restoreRequest]. */
     fun restoreFrom() {
         val req = restoreRequest ?: return
-        if (backupBusy != null) return
+        if (backupBusy != null || req.needsKey) return
         if (com.cardeck.app.service.TripService.recording) { restoreRequest = null; showSnack("Trajet en cours : restaurez une fois le moteur arrêté"); return }
         backupBusy = "Restauration en cours…"
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     val inp = ctx.contentResolver.openInputStream(req.uri) ?: error("Fichier inaccessible")
-                    com.cardeck.app.data.Backup.read(ctx, repo, inp)
+                    com.cardeck.app.data.Backup.read(ctx, repo, inp, req.key).also {
+                        // Nouveau téléphone : la clé du fichier-clé devient celle du téléphone (jamais une deuxième clé).
+                        if (req.key != null && keyStore.load() == null) runCatching { keyStore.save(req.key) }
+                    }
                 }
             }
             backupBusy = null
             restoreRequest = null
             dropDownloaded(req.uri)
             r.onSuccess { s ->
+                loadBackupKey()
                 themeMode = prefs.themeMode
                 palette = prefs.palette
                 dashSport = prefs.dashMode == "sport"
