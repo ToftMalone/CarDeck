@@ -303,12 +303,16 @@ private fun BackupSection(vm: AppViewModel) {
         }
     }
     T(
-        busy ?: "Au moment de sauvegarder, vous choisissez la protection : chiffrée avec votre clé, chiffrée par CarDeck ou aucune.",
+        busy ?: "Au moment de sauvegarder, vous choisissez la protection : chiffrée avec votre clé, ou aucune.",
         12, if (busy != null) c.p else c.onv, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), lineHeight = 16,
     )
 
     choosing?.let { toServer ->
-        BackupProtectionDialog(toServer, vm.personalLock(), onDismiss = { choosing = null }) { lock ->
+        BackupProtectionDialog(
+            toServer, vm.personalLock(), busy == null,
+            onCreateKey = { vm.ensureBackupKey { name -> saveKey.launch(name) } },
+            onDismiss = { choosing = null },
+        ) { lock ->
             choosing = null
             if (toServer) vm.backupToSmb(lock) else { pendingLock = lock; save.launch(vm.backupName()) }
         }
@@ -319,11 +323,19 @@ private fun BackupSection(vm: AppViewModel) {
     vm.restoreRequest?.let { req -> RestoreDialog(vm, req) }
 }
 
-/** Choix de la protection d'une nouvelle sauvegarde : clé personnelle ([personal], null si elle n'existe pas encore), CarDeck ou aucune. */
+/**
+ * Choix de la protection d'une nouvelle sauvegarde : clé personnelle ([personal], null si elle n'existe pas encore) ou aucune.
+ * Sans clé, le bouton la crée d'abord ([onCreateKey], une seule fois, avec l'enregistrement de son fichier-clé) ; la boîte reste
+ * ouverte et la sauvegarde se lance ensuite.
+ */
 @Composable
-private fun BackupProtectionDialog(toServer: Boolean, personal: BackupLock.Personal?, onDismiss: () -> Unit, onConfirm: (BackupLock) -> Unit) {
+private fun BackupProtectionDialog(
+    toServer: Boolean, personal: BackupLock.Personal?, enabled: Boolean,
+    onCreateKey: () -> Unit, onDismiss: () -> Unit, onConfirm: (BackupLock) -> Unit,
+) {
     val c = Cd.c
-    var mode by remember { mutableStateOf(if (personal != null) BackupCrypto.MODE_KEY else BackupCrypto.MODE_APP) }
+    var mode by remember { mutableStateOf(BackupCrypto.MODE_KEY) }
+    val createFirst = mode == BackupCrypto.MODE_KEY && personal == null
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
@@ -334,16 +346,10 @@ private fun BackupProtectionDialog(toServer: Boolean, personal: BackupLock.Perso
                     Icons.Rounded.Key, "Chiffrée avec ma clé",
                     if (personal != null) "Chiffrée (AES-256) avec votre clé personnelle, sans mot de passe. Illisible sans votre fichier-clé : " +
                         "sur un autre appareil, CarDeck le demandera pour restaurer."
-                    else "Créez d'abord votre clé : Paramètres › Sauvegarde › Ma clé de sauvegarde.",
-                    mode == BackupCrypto.MODE_KEY, personal != null,
+                    else "Chiffrée (AES-256) avec votre clé personnelle, sans mot de passe. Votre clé n'existe pas encore : " +
+                        "elle sera créée maintenant, une seule fois, et vous enregistrerez son fichier-clé. Gardez-le à part de vos sauvegardes.",
+                    mode == BackupCrypto.MODE_KEY, true,
                 ) { mode = BackupCrypto.MODE_KEY }
-                ProtectionOption(
-                    Icons.Rounded.Lock, "Chiffrée par CarDeck", "Chiffrée (AES-256) avec la clé commune à toutes les installations de CarDeck, sans mot de passe. " +
-                        "Restaurable sur n'importe quel appareil avec CarDeck. Elle empêche de lire le fichier directement, " +
-                        "mais pas une personne décidée à extraire cette clé de l'application : fichier à garder en lieu sûr." +
-                        if (BuildConfig.BACKUP_KEY.isEmpty()) " Version de développement : clé de test, réservée aux essais." else "",
-                    mode == BackupCrypto.MODE_APP, true,
-                ) { mode = BackupCrypto.MODE_APP }
                 ProtectionOption(
                     Icons.Rounded.LockOpen, "Sans protection", "Fichier en clair, aucun mot de passe. ⚠️ Toute personne qui récupère ce fichier " +
                         "peut lire toutes vos données : véhicules, trajets avec positions GPS, diagnostics, réglages.",
@@ -353,15 +359,13 @@ private fun BackupProtectionDialog(toServer: Boolean, personal: BackupLock.Perso
         },
         confirmButton = {
             TextButton({
-                onConfirm(
-                    when {
-                        mode == BackupCrypto.MODE_PLAIN -> BackupLock.None
-                        mode == BackupCrypto.MODE_KEY && personal != null -> personal
-                        else -> com.cardeck.app.data.Backup.appLock()
-                    },
-                )
-            }) {
-                T(if (toServer) "Envoyer sur le serveur" else "Choisir l'emplacement", 14, c.p, 600)
+                when {
+                    createFirst -> onCreateKey()
+                    mode == BackupCrypto.MODE_PLAIN -> onConfirm(BackupLock.None)
+                    personal != null -> onConfirm(personal)
+                }
+            }, enabled = enabled) {
+                T(if (createFirst) "Créer ma clé" else if (toServer) "Envoyer sur le serveur" else "Choisir l'emplacement", 14, c.p, 600)
             }
         },
         dismissButton = { TextButton(onDismiss) { T("Annuler", 14, c.p, 500) } },

@@ -31,11 +31,6 @@ object Backup {
         if (BuildConfig.BACKUP_KEY.isNotEmpty()) mapOf(BackupCrypto.KEY_OFFICIAL to BuildConfig.BACKUP_KEY.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
         else mapOf(BackupCrypto.KEY_TEST to BackupCrypto.keyFromSecret("CarDeck test"))
 
-    /** Protection « chiffrée par CarDeck » : clé officielle d'une version publiée, clé de test d'une version de développement. */
-    fun appLock(): BackupLock.App = legacyKeys().let { k ->
-        k[BackupCrypto.KEY_OFFICIAL]?.let { BackupLock.App(it, test = false) } ?: BackupLock.App(k.getValue(BackupCrypto.KEY_TEST), test = true)
-    }
-
     /** En-tête de la sauvegarde (mode de protection), sans rien déchiffrer. */
     fun header(input: InputStream): BackupHeader = input.use { BackupCrypto.header(it) }
 

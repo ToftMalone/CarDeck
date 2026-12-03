@@ -161,7 +161,7 @@ class I18nTest {
         val fr = listOf(
             "Sélectionnez un 2e trajet pour fusionner", "Choisissez une autre période pour retrouver vos trajets.",
             "Connectez le boîtier OBD2 pour vérifier.", "Celles de votre fond d'écran (Material You), ou une palette fixe",
-            "Au moment de sauvegarder, vous choisissez la protection : chiffrée avec votre clé, chiffrée par CarDeck ou aucune.",
+            "Au moment de sauvegarder, vous choisissez la protection : chiffrée avec votre clé, ou aucune.",
             "Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.",
             "Content de vous revoir. On démarre ?", "Patinages", "Autre véhicule", "Pistes de décodage en roulant", "Performances", "400 m départ arrêté", "Freinage de 100 à 0 km/h", "Prêt : freinez à fond, le chrono part sous 100 km/h",
             "Passez sous 50 km/h pour lancer un essai", "Dépassez 100 km/h pour lancer un essai", "12 °C dehors · admission 25 °C · 101 kPa · SP98", "Prêt : accélérez à fond, le chrono part tout seul",

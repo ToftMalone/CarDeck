@@ -121,13 +121,12 @@ All your data (vehicles, trips, diagnoses, settings) can be backed up to a file 
 **Settings → Backup**. Each time you back up, you choose the protection:
 
 - 🔑 **Encrypted with my key**: encrypted (AES-256) with your personal key, no password. The key is created **once** (**My backup
-  key**) and saved in a small **key file** that you keep apart from your backups. Your phone remembers it; on another device, CarDeck
-  asks for the key file to restore. Without it, the backup is unreadable.
-- 🔐 **Encrypted by CarDeck**: encrypted (AES-256) with the key shared by every CarDeck installation, no password, restorable on any
-  device with CarDeck. It prevents reading the file directly, but not someone determined to extract that key from the app.
+  key**, or at your first encrypted backup) and saved in a small **key file** that you keep apart from your backups. Your phone
+  remembers it; on another device, CarDeck asks for the key file to restore. Without it, the backup is unreadable.
 - 🔓 **No protection**: plain file, no password. Anyone who gets the file can read all your data, GPS tracks included.
 
-A modified or damaged encrypted file is rejected on restore. Backups protected by a password or tied to a device (CarDeck 0.2 to 0.7)
+A modified or damaged encrypted file is rejected on restore. Backups **encrypted by CarDeck** (CarDeck 0.1 to 0.18, with a key
+shared by every installation) can still be restored, but this protection is no longer offered for new backups. Backups protected by a password or tied to a device (CarDeck 0.2 to 0.7)
 are no longer supported. **Original codings** are never backed up or restored from a file: they are written back to the car as they
 are, so they must only come from the car itself (a file could have been forged by someone else). CarDeck doesn't use Android's
 automatic backup (Google Drive) for your data.
@@ -189,7 +188,7 @@ CarDeck works with an **ELM327** adapter over **classic Bluetooth**, **Bluetooth
   apart from clearing fault codes when you ask (no coding, no writing, no unlocking).
 - 📍 Trips and diagnoses stay **on your phone**. The only things that leave it: the fuel price request (with the trip's arrival
   position, rounded to the kilometre), OpenStreetMap tiles and the update check.
-- 🔐 Your backups are **encrypted with your own key** or **by CarDeck**, or plain if you want, in a file or on your own SMB server.
+- 🔐 Your backups are **encrypted with your own key**, or plain if you want, in a file or on your own SMB server.
 - 🛡️ On cars that support coding, the **original coding** is saved with the car's serial number (VIN): CarDeck refuses to write it
   back to another car, and reads each setting again right before writing it.
 - 🔄 Updates are offered at launch and can be installed from **Settings → App**, where you'll also find the changelog.
