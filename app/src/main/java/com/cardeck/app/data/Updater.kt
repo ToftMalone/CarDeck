@@ -68,20 +68,20 @@ object Updater {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val out = File(dir, "CarDeck-${r.version}.apk")
-        var c = URL(url).openConnection() as HttpURLConnection
-        c.instanceFollowRedirects = true
-        c.setRequestProperty("User-Agent", "CarDeck")
-        // GitHub redirige vers un autre domaine : redirection suivie à la main.
+        var c = open(URL(url))
+        // GitHub redirige vers un autre domaine : redirection suivie à la main, en HTTPS seulement.
         var hops = 0
         while (c.responseCode in 300..399 && hops++ < 5) {
             val next = c.getHeaderField("Location")
+            val from = c.url
             c.disconnect()
-            c = URL(next).openConnection() as HttpURLConnection
-            c.setRequestProperty("User-Agent", "CarDeck")
+            if (next.isNullOrBlank()) throw java.io.IOException("Téléchargement impossible (redirection sans adresse)")
+            c = open(URL(from, next))
         }
         try {
             if (c.responseCode != 200) throw java.io.IOException("Téléchargement impossible (${c.responseCode})")
             val total = c.contentLengthLong.takeIf { it > 0 } ?: r.apkSize
+            if (total > MAX_APK) throw java.io.IOException("Fichier anormalement volumineux : téléchargement refusé")
             c.inputStream.use { input ->
                 out.outputStream().use { o ->
                     val buf = ByteArray(64 * 1024)
@@ -89,16 +89,37 @@ object Updater {
                     while (true) {
                         val n = input.read(buf)
                         if (n < 0) break
-                        o.write(buf, 0, n)
                         done += n
+                        if (done > MAX_APK) throw java.io.IOException("Fichier anormalement volumineux : téléchargement refusé")
+                        o.write(buf, 0, n)
                         if (total > 0) progress((done.toFloat() / total).coerceAtMost(1f))
                     }
                 }
             }
+        } catch (e: Exception) {
+            out.delete() // jamais d'APK incomplet proposé à l'installation
+            throw e
         } finally {
             c.disconnect()
         }
         return out
+    }
+
+    /** Taille maximale d'un APK téléchargé (celui de CarDeck fait quelques dizaines de Mo) : au-delà, le stockage serait rempli. */
+    internal const val MAX_APK = 300L * 1024 * 1024
+
+    /** Vrai si [url] est une adresse HTTPS : seule forme acceptée pour un téléchargement ou une redirection. */
+    internal fun https(url: URL): Boolean = url.protocol.equals("https", ignoreCase = true) && url.host.isNotEmpty()
+
+    /** Connexion de téléchargement, refusée hors HTTPS ; les redirections ne sont jamais suivies automatiquement. */
+    private fun open(url: URL): HttpURLConnection {
+        if (!https(url)) throw java.io.IOException("Téléchargement refusé : adresse non sécurisée")
+        return (url.openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            connectTimeout = 10_000
+            readTimeout = 30_000
+            setRequestProperty("User-Agent", "CarDeck")
+        }
     }
 
     /** Ouvre l'installeur d'Android sur l'APK téléchargé. */

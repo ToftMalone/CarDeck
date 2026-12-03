@@ -287,4 +287,23 @@ class CatalogTest {
         // Après un redémarrage de l'appli (calculateurs OBD inconnus) : devinés d'après leur nom.
         assertEquals(listOf("P0420", "C106E", "B1F34"), clear(codes, emptySet(), true, emptySet()).map { it.code })
     }
+
+    /** Identifiant de modèle inconnu : modèle générique en lecture seule, jamais les données d'une autre voiture. */
+    @Test
+    fun modeleInconnu() {
+        val t = templateById("n-existe-pas")
+        assertEquals(com.cardeck.app.data.UNKNOWN_TEMPLATE, t)
+        assertTrue(t.readOnly && t.pids.isEmpty() && t.ecus.isEmpty() && t.elmInit.isEmpty() && t.codings.isEmpty() && !t.knockSearch)
+        assertTrue(TEMPLATES.none { it.id == t.id })
+    }
+
+    /** Téléchargement des mises à jour : HTTPS seulement, y compris après une redirection. */
+    @Test
+    fun miseAJourHttpsSeulement() {
+        val https = com.cardeck.app.data.Updater::https
+        assertTrue(https(java.net.URL("https://github.com/ToftMalone/CarDeck/releases/download/v0.17/CarDeck-0.17.apk")))
+        assertTrue(!https(java.net.URL("http://github.com/x.apk")))
+        assertTrue(!https(java.net.URL("file:///data/x.apk")))
+        assertTrue(!https(java.net.URL("ftp://exemple.fr/x.apk")))
+    }
 }

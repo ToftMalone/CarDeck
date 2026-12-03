@@ -39,7 +39,24 @@ object TripExport {
         return if (safe.any { it == ';' || it == '"' || it == '\n' || it == '\r' }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
     }
 
-    private fun xml(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+    /** Texte XML : caractères réservés échappés, caractères interdits en XML 1.0 (contrôle, demi-paires isolées) retirés. */
+    internal fun xml(s: String) = buildString {
+        var i = 0
+        while (i < s.length) {
+            val cp = s.codePointAt(i)
+            i += Character.charCount(cp)
+            when {
+                cp == '&'.code -> append("&amp;")
+                cp == '<'.code -> append("&lt;")
+                cp == '>'.code -> append("&gt;")
+                cp == '"'.code -> append("&quot;")
+                cp == 0x9 || cp == 0xA || cp == 0xD || cp in 0x20..0xD7FF || cp in 0xE000..0xFFFD || cp in 0x10000..0x10FFFF -> appendCodePoint(cp)
+            }
+        }
+    }
+
+    /** Nombre JSON : « null » pour une valeur non finie (NaN, infini), que JSON ne sait pas écrire. */
+    internal fun jsonNum(v: Double): String = if (v.isFinite()) v.toString() else "null"
 
     /** Chaîne JSON : guillemets, barre oblique inverse et tous les caractères de contrôle échappés (RFC 8259). */
     internal fun json(s: String) = buildString {
@@ -65,9 +82,9 @@ object TripExport {
         append("""<gpx version="1.1" creator="CarDeck" xmlns="http://www.topografix.com/GPX/1/1">""").append('\n')
         append("  <metadata><name>").append(xml(name)).append("</name><time>").append(t.format(Date(trip.start))).append("</time></metadata>\n")
         append("  <trk><name>").append(xml("${trip.from} → ${trip.to}")).append("</name><trkseg>\n")
-        points.forEach { p ->
+        points.filter { it.lat.isFinite() && it.lon.isFinite() }.forEach { p ->
             append("    <trkpt lat=\"").append(p.lat).append("\" lon=\"").append(p.lon).append("\"><time>").append(t.format(Date(p.t)))
-                .append("</time><extensions><speed>").append(BigDecimal(p.speedKmh / 3.6).setScale(2, RoundingMode.HALF_UP).toPlainString()).append("</speed></extensions></trkpt>\n")
+                .append("</time><extensions><speed>").append(BigDecimal((p.speedKmh.takeIf { it.isFinite() } ?: 0.0) / 3.6).setScale(2, RoundingMode.HALF_UP).toPlainString()).append("</speed></extensions></trkpt>\n")
         }
         append("  </trkseg></trk>\n</gpx>\n")
     }
@@ -104,7 +121,7 @@ object TripExport {
   }"""
         val data = samples.entries.joinToString(",\n    ") { (id, list) ->
             val p = pidById(id)
-            """{"id": ${json(id)}, "libelle": ${json(p?.label ?: id)}, "unite": ${json(p?.unit ?: "")}, "categorie": ${json(p?.category ?: "")}, "mesures": ${list.size}, "min": ${list.minOf { it.v }}, "max": ${list.maxOf { it.v }}, "moyenne": ${list.sumOf { it.v } / list.size}}"""
+            """{"id": ${json(id)}, "libelle": ${json(p?.label ?: id)}, "unite": ${json(p?.unit ?: "")}, "categorie": ${json(p?.category ?: "")}, "mesures": ${list.size}, "min": ${jsonNum(list.minOfOrNull { it.v } ?: Double.NaN)}, "max": ${jsonNum(list.maxOfOrNull { it.v } ?: Double.NaN)}, "moyenne": ${jsonNum(list.sumOf { it.v } / list.size)}}"""
         }
         return """{
   "application": "CarDeck",
@@ -115,9 +132,9 @@ object TripExport {
     "debut": ${json(fmt.format(Date(trip.start)))},
     "fin": ${json(fmt.format(Date(trip.end)))},
     "duree_s": ${(trip.end - trip.start) / 1000},
-    "distance_km": ${trip.distanceKm},
-    "vitesse_moyenne_kmh": ${trip.avgKmh},
-    "vitesse_max_kmh": ${trip.maxKmh},
+    "distance_km": ${jsonNum(trip.distanceKm)},
+    "vitesse_moyenne_kmh": ${jsonNum(trip.avgKmh)},
+    "vitesse_max_kmh": ${jsonNum(trip.maxKmh)},
     "points_gps": $points
   },
   "donnees": [

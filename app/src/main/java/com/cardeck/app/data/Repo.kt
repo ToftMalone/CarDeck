@@ -450,7 +450,13 @@ class Repo(ctx: Context) {
         if (!c.moveToFirst()) return null
         val id = c.long("id")
         val codes = db.rawQuery("SELECT * FROM scan_codes WHERE scan_id=?", arrayOf(id.toString())).use { k ->
-            buildList { while (k.moveToNext()) add(FoundCode(k.str("code")!!, DtcStatus.valueOf(k.str("status")!!), k.str("ecu")!!)) }
+            buildList {
+                while (k.moveToNext()) {
+                    // Statut inconnu (sauvegarde abîmée, fabriquée ou d'une autre version) : code ignoré, jamais de plantage.
+                    val status = DtcStatus.entries.find { it.name == k.str("status") } ?: continue
+                    add(FoundCode(k.str("code") ?: continue, status, k.str("ecu").orEmpty()))
+                }
+            }
         }
         DtcScan(id, vehicleId, c.long("t"), c.getInt(c.getColumnIndexOrThrow("ecus")), codes, c.str("ff_code"), c.str("ff_values")?.split("|"))
     }

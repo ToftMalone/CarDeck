@@ -314,8 +314,9 @@ private fun BackupProtectionDialog(toServer: Boolean, onDismiss: () -> Unit, onC
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ProtectionOption(
-                    Icons.Rounded.Lock, "Chiffrée par CarDeck", "Chiffrée (AES-256) avec la clé de l'application, sans mot de passe. " +
-                        "Restaurable sur n'importe quel appareil avec CarDeck." +
+                    Icons.Rounded.Lock, "Chiffrée par CarDeck", "Chiffrée (AES-256) avec la clé commune à toutes les installations de CarDeck, sans mot de passe. " +
+                        "Restaurable sur n'importe quel appareil avec CarDeck. Elle empêche de lire le fichier directement, " +
+                        "mais pas une personne décidée à extraire cette clé de l'application : fichier à garder en lieu sûr." +
                         if (BuildConfig.BACKUP_KEY.isEmpty()) " Version de développement : clé de test, réservée aux essais." else "",
                     mode == BackupCrypto.MODE_APP, true,
                 ) { mode = BackupCrypto.MODE_APP }

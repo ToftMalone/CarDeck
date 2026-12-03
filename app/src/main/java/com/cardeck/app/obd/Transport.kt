@@ -33,6 +33,12 @@ interface ObdTransport {
     fun close()
 }
 
+/**
+ * Morceaux reçus gardés en attente de lecture (1 Ko au plus chacun, soit quelques Mo). Au-delà, ce qui arrive est ignoré :
+ * un faux boîtier qui émet sans fin pendant que rien ne lit ne peut pas saturer la mémoire.
+ */
+internal const val INCOMING_CAPACITY = 4096
+
 private fun pump(input: InputStream, out: Channel<ByteArray>) = thread(isDaemon = true, name = "obd-reader") {
     val buf = ByteArray(1024)
     try {
@@ -51,7 +57,7 @@ private val SPP_UUID: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34
 /** Bluetooth classique (profil série SPP). */
 @SuppressLint("MissingPermission")
 class ClassicTransport(private val ctx: Context, private val address: String) : ObdTransport {
-    override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
+    override val incoming = Channel<ByteArray>(INCOMING_CAPACITY)
     private var socket: BluetoothSocket? = null
 
     override suspend fun open() = withContext(Dispatchers.IO) {
@@ -89,7 +95,7 @@ class ClassicTransport(private val ctx: Context, private val address: String) : 
 
 /** Wi-Fi : socket TCP liée au réseau Wi-Fi du boîtier (qui n'a pas d'accès Internet). */
 class WifiTransport(private val ctx: Context, private val host: String, private val port: Int) : ObdTransport {
-    override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
+    override val incoming = Channel<ByteArray>(INCOMING_CAPACITY)
     private var socket: Socket? = null
 
     override suspend fun open() = withContext(Dispatchers.IO) {
@@ -130,7 +136,7 @@ private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
  */
 @SuppressLint("MissingPermission")
 class BleTransport(private val ctx: Context, private val address: String) : ObdTransport {
-    override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
+    override val incoming = Channel<ByteArray>(INCOMING_CAPACITY)
     private var gatt: BluetoothGatt? = null
     private var writeChar: BluetoothGattCharacteristic? = null
     private var mtu = 23

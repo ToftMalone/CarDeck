@@ -198,4 +198,13 @@ private val byId by lazy { TEMPLATES.associateBy { it.id } }
 /** Retrouve une donnée moteur (standard ou propre à un modèle) par son identifiant. */
 fun pidById(id: String): PidDef? = DEDICATED.flatMap { it.pids }.find { it.id == id } ?: StdPids.byId(id)
 
-fun templateById(id: String): VehicleTemplate = byId[id] ?: SWIFT_SPORT_ZC33S
+/**
+ * Modèle d'un profil dont l'identifiant n'existe pas dans ce catalogue (sauvegarde d'une autre version, fichier fabriqué) :
+ * données OBD2 standard seulement, en lecture seule. Aucune requête propre à une autre voiture ne part vers celle-ci.
+ */
+val UNKNOWN_TEMPLATE = VehicleTemplate(
+    id = "modele-inconnu", brand = "Modèle inconnu", model = "", code = "", engine = "", power = "", fuel = "",
+    protocol = "OBD2 · protocole détecté automatiquement", pids = emptyList(), readOnly = true,
+)
+
+fun templateById(id: String): VehicleTemplate = byId[id] ?: UNKNOWN_TEMPLATE
