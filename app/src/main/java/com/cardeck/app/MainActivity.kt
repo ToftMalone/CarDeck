@@ -25,7 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -158,7 +159,9 @@ private fun CarDeckRoot(vm: AppViewModel) {
     val c = Cd.c
     val origins = remember { HashMap<Screen, Rect>() }
     CompositionLocalProvider(LocalOrigins provides origins) {
-        Box(Modifier.fillMaxSize().background(c.sf).windowInsetsPadding(WindowInsets.systemBars)) {
+        // Zone sûre : barres du système, encoche de la caméra (paysage) et clavier. Depuis le plein écran (Android 15), la fenêtre
+        // ne rétrécit plus quand le clavier s'ouvre : sans ce retrait, il cacherait les champs et les boutons du bas.
+        Box(Modifier.fillMaxSize().background(c.sf).windowInsetsPadding(WindowInsets.safeDrawing)) {
             ScreenHost(vm, origins)
             Snack(vm.snack, Modifier.align(Alignment.BottomCenter))
             UpdateDialog(vm)
@@ -187,6 +190,10 @@ private fun ScreenHost(vm: AppViewModel, origins: HashMap<Screen, Rect>) {
     val back = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var hostBounds by remember { mutableStateOf(Rect.Zero) }
+    // État gardé de chaque page de la pile (défilement, saisies…) : une page quittée pour une autre la retrouve au retour.
+    // Il est oublié quand elle sort de la pile : une nouvelle visite repart du haut.
+    val states = rememberSaveableStateHolder()
+    val stateKeys = remember { HashSet<String>() }
 
     // Une transition à la fois : un nouvel écran demandé pendant une animation la termine d'abord (collectLatest attend
     // la fin de la précédente), sans jamais laisser d'écran fantôme ni d'état à moitié.
@@ -234,6 +241,8 @@ private fun ScreenHost(vm: AppViewModel, origins: HashMap<Screen, Rect>) {
                     depth = vm.stack.size
                     p.snapTo(1f)
                     back.snapTo(0f)
+                    val inStack = vm.stack.mapTo(HashSet()) { stateKey(it) }
+                    stateKeys.filter { it !in inStack }.forEach { states.removeState(it); stateKeys.remove(it) }
                 }
             }
         }
@@ -302,7 +311,9 @@ private fun ScreenHost(vm: AppViewModel, origins: HashMap<Screen, Rect>) {
                 // Une page qui réapparaît dessous (retour, geste de retour) ne rejoue pas ses animations d'entrée.
                 CompositionLocalProvider(LocalEntrance provides isMoving) {
                     Box(Modifier.fillMaxSize().then(modifier).background(bg)) {
-                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) { ScreenContent(vm, s) }
+                        val k = stateKey(s)
+                        SideEffect { stateKeys += k }
+                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) { states.SaveableStateProvider(k) { ScreenContent(vm, s) } }
                     }
                 }
             }
@@ -333,6 +344,9 @@ private fun ScreenContent(vm: AppViewModel, screen: Screen) {
         Screen.Perf -> com.cardeck.app.screens.PerfScreen(vm)
     }
 }
+
+/** Clé de l'état gardé d'une page : son nom et ses paramètres (« Trip(id=12) »). */
+private fun stateKey(s: Screen) = s.toString()
 
 private fun lerpRect(a: Rect, b: Rect, t: Float) = Rect(lerp(a.left, b.left, t), lerp(a.top, b.top, t), lerp(a.right, b.right, t), lerp(a.bottom, b.bottom, t))
 

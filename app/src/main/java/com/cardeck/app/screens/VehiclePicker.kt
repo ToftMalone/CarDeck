@@ -100,9 +100,6 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
         if (vin.templateId != null) tplId = vin.templateId
         else vin.brand?.let { brandName = it; modelName = vin.model }
     }
-    val vinYear = vin?.takeIf { it.brand != null && it.brand == brand?.name }?.year
-    // Génération reconnue par le code du modèle (ex. Clio V) : mise en avant dans la liste des motorisations.
-    val vinGen = vin?.takeIf { it.brand == brand?.name && it.model == model?.name }?.generation
 
     // Retour : on remonte d'un niveau avant de quitter l'écran.
     BackHandler(enabled = tpl != null || brand != null || query.isNotEmpty()) {
@@ -153,8 +150,11 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
         // Profondeur : 0 marques, 1 modèles, 2 motorisations ; la recherche est à part (fondu sans glissement).
         val depth = if (query.isNotBlank()) -1 else level.ordinal
         val hits = remember(query) { if (query.isBlank()) emptyList() else searchCatalog(query) }
+        // Résultats affichés par la page de recherche : gardés quand la recherche est effacée, le temps que la page s'efface.
+        val shownHits = remember { arrayOf(hits) }
+        if (query.isNotBlank()) shownHits[0] = hits
         AnimatedContent(
-            targetState = PickerPage(depth, if (query.isNotBlank()) "search" else "${brand?.name}:${model?.name}"),
+            targetState = if (query.isNotBlank()) PickerPage(-1, null, null) else PickerPage(depth, brand?.name, model?.name),
             transitionSpec = {
                 val dir = when {
                     initialState.depth < 0 || targetState.depth < 0 -> 0
@@ -168,6 +168,13 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
             modifier = Modifier.weight(1f),
             label = "picker",
         ) { page ->
+            // Chaque page affiche son propre niveau (celle qui s'en va garde le sien pendant la transition, au lieu de montrer
+            // déjà la liste suivante).
+            val pBrand = CATALOG.find { it.name == page.brand }
+            val pModel = pBrand?.models?.find { it.name == page.model }
+            val pVinYear = vin?.takeIf { it.brand != null && it.brand == pBrand?.name }?.year
+            // Génération reconnue par le code du modèle (ex. Clio V) : mise en avant dans la liste des motorisations.
+            val pVinGen = vin?.takeIf { it.brand == pBrand?.name && it.model == pModel?.name }?.generation
             // Liste paresseuse : seules les lignes visibles sont créées (jusqu'à plusieurs dizaines de modèles par marque).
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -175,22 +182,22 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when {
-                    page.depth < 0 -> searchResults(hits) { tplId = it.id }
-                    level == Level.Brands -> items(CATALOG) { b ->
+                    page.depth < 0 -> searchResults(shownHits[0]) { tplId = it.id }
+                    pBrand == null -> items(CATALOG) { b ->
                         PickRow(b.name, "${b.models.size} modèle${if (b.models.size > 1) "s" else ""}", initial = b.name.take(1)) {
                             brandName = b.name; modelName = null
                         }
                     }
-                    level == Level.Models && brand != null -> {
-                        val matching = if (vinYear != null) Vin.candidates(brand, vinYear).map { it.first.name }.toSet() else emptySet()
-                        items(brand.models.sortedByDescending { it.name in matching }) { m ->
+                    pModel == null -> {
+                        val matching = if (pVinYear != null) Vin.candidates(pBrand, pVinYear).map { it.first.name }.toSet() else emptySet()
+                        items(pBrand.models.sortedByDescending { it.name in matching }) { m ->
                             val years = m.generations.mapNotNull { it.years.takeIf(String::isNotBlank) }
-                            PickRow(m.name, generationsLabel(m), initial = null, sub2 = yearsRange(years), tag = if (m.name in matching) "Correspond à $vinYear" else null) { modelName = m.name }
+                            PickRow(m.name, generationsLabel(m), initial = null, sub2 = yearsRange(years), tag = if (m.name in matching) "Correspond à $pVinYear" else null) { modelName = m.name }
                         }
                     }
-                    model != null && brand != null -> {
-                        fun hit(g: com.cardeck.app.data.CatalogGeneration) = if (vinGen != null) g.name == vinGen else vinYear != null && Vin.matches(g, vinYear)
-                        model.generations.sortedByDescending { hit(it) }.forEach { g -> generationBlock(brand, model, g, highlight = hit(g)) { tplId = it.id } }
+                    else -> {
+                        fun hit(g: com.cardeck.app.data.CatalogGeneration) = if (pVinGen != null) g.name == pVinGen else pVinYear != null && Vin.matches(g, pVinYear)
+                        pModel.generations.sortedByDescending { hit(it) }.forEach { g -> generationBlock(pBrand, pModel, g, highlight = hit(g)) { tplId = it.id } }
                     }
                 }
             }
@@ -275,8 +282,8 @@ private fun PickRow(title: String, sub: String, initial: String?, sub2: String? 
     }
 }
 
-/** Page affichée par le sélecteur ([depth] = -1 pour la recherche). */
-private data class PickerPage(val depth: Int, val key: String)
+/** Page affichée par le sélecteur : profondeur (-1 recherche, 0 marques, 1 modèles, 2 motorisations), marque et modèle affichés. */
+private data class PickerPage(val depth: Int, val brand: String?, val model: String?)
 
 /** Une génération et ses motorisations. */
 @OptIn(ExperimentalLayoutApi::class)

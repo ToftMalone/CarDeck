@@ -139,8 +139,9 @@ fun TripsScreen(vm: AppViewModel) {
     val c = Cd.c
     val v = rememberActiveVehicle(vm) ?: return
     val changes by vm.repo.changes.collectAsState()
-    var all by remember(v.id) { mutableStateOf<List<Trip>?>(null) }
-    LaunchedEffect(v.id, changes) { all = withContext(Dispatchers.IO) { vm.repo.trips(v.id) } }
+    // Trajets déjà lus pour ce véhicule : affichés dès le retour sur la page (qui garde ainsi sa position), puis relus.
+    var all by remember(v.id) { mutableStateOf(vm.tripsCache?.takeIf { it.first == v.id }?.second) }
+    LaunchedEffect(v.id, changes) { all = withContext(Dispatchers.IO) { vm.repo.trips(v.id) }.also { vm.tripsCache = v.id to it } }
     val tf = vm.tripFilter
     val now = System.currentTimeMillis()
     val list = all.orEmpty().filter { tripInPeriod(it, tf, now) }

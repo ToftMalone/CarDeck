@@ -42,8 +42,13 @@ fun rememberActiveVehicle(vm: AppViewModel): VehicleProfile? {
 @Composable
 fun rememberLastScan(vm: AppViewModel, vehicleId: Long?): DtcScan? {
     val changes by vm.repo.changes.collectAsState()
-    var scan by remember { mutableStateOf<DtcScan?>(null) }
-    LaunchedEffect(vehicleId, changes) { scan = withContext(Dispatchers.IO) { vehicleId?.let { vm.repo.lastScan(it) } } }
+    // Dernier scan déjà lu pour ce véhicule : affiché dès le retour sur la page (qui garde ainsi sa position), puis relu.
+    var scan by remember(vehicleId) { mutableStateOf(vm.scanCache?.takeIf { it.first == vehicleId }?.second) }
+    LaunchedEffect(vehicleId, changes) {
+        val s = withContext(Dispatchers.IO) { vehicleId?.let { vm.repo.lastScan(it) } }
+        scan = s
+        vm.scanCache = vehicleId to s
+    }
     return scan
 }
 

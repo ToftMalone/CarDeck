@@ -138,11 +138,17 @@ fun DiagScreen(vm: AppViewModel) {
                 // Filtre recalculé seulement quand le texte change (pas à chaque rafraîchissement de la page) : saisie fluide.
                 // Titre et système en français et dans la langue affichée ; les codes qui commencent par la saisie d'abord.
                 val brand = v.template.brand
-                val res = remember(q, com.cardeck.app.data.I18n.lang, brand) {
-                    DtcCatalog.all(brand).filter { (it.code + " " + it.title + " " + it.sys.label + " " + tr(it.title) + " " + tr(it.sys.label)).lowercase().contains(q) }
+                val found = remember(q, com.cardeck.app.data.I18n.lang, brand) {
+                    if (q.isEmpty()) null
+                    else DtcCatalog.all(brand).filter { (it.code + " " + it.title + " " + it.sys.label + " " + tr(it.title) + " " + tr(it.sys.label)).lowercase().contains(q) }
                         .sortedBy { !it.code.lowercase().startsWith(q) }
                         .ifEmpty { if (Regex("[pcbu][0-9a-f]{4}").matches(q)) listOf(DtcCatalog.info(q.uppercase(), brand)) else emptyList() }
                 }
+                // Recherche effacée : la page qui s'efface garde ses derniers résultats, au lieu de filtrer tout le catalogue
+                // (plus de 9 000 codes) pour les afficher un instant.
+                val last = remember { arrayOf<List<com.cardeck.app.data.DtcInfo>>(emptyList()) }
+                if (found != null) last[0] = found
+                val res = last[0]
                 T(if (res.isEmpty()) "Aucun code ne correspond" else "${res.size} résultat${if (res.size > 1) "s" else ""}", 14, c.onv, 500, Modifier.padding(start = 4.dp, top = 4.dp, bottom = 10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val shown = res.take(60)

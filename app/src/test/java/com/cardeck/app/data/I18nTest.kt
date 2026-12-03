@@ -170,6 +170,8 @@ class I18nTest {
             "Explorez Ma Swift : l'explorateur découvre tous ses calculateurs et tout ce qu'ils acceptent de donner, puis vous pouvez exporter les résultats. Voiture à l'arrêt, c'est le balayage complet ; voiture qui roule, c'est l'enregistrement en roulant.",
             "🔎 route/2026-11-26_10-27 : 12 piste(s) de décodage (PISTES.md)", "ℹ️ Ligne K 0x03 : réveil à 0x03, messages à 0x28, réponses de 0x28",
             "Recherche de l'adresse des messages de 0x03 · 0x28 (1/20)",
+            "Sauvegarde interrompue : relancez-la", "Création de la clé interrompue : relancez-la",
+            "Enregistrement de la clé impossible sur ce téléphone", "Enregistrement du fichier-clé impossible : Enregistrement de la clé impossible",
         )
         for (l in Lang.entries.drop(1)) {
             I18n.lang = l

@@ -60,6 +60,7 @@ class BackupKeyStore(ctx: Context, private val box: SecretBox = KeystoreBox("car
 
     fun save(key: ByteArray) {
         require(key.size == BackupKey.SIZE) { "Clé invalide" }
-        sp.edit().putString("cle", box.seal(Base64.getEncoder().encodeToString(key))).commit()
+        // commit() signale un échec d'écriture par false (sans exception) : il ne doit pas passer inaperçu.
+        check(sp.edit().putString("cle", box.seal(Base64.getEncoder().encodeToString(key))).commit()) { "Enregistrement de la clé impossible" }
     }
 }

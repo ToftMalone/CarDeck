@@ -119,15 +119,16 @@ fun DashboardScreen(vm: AppViewModel) {
                     "Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.",
                 )
                 else -> {
-                    val gauges = DashGauges.gauges(
-                        sport, values, sup, v.template.pids.map { it.id }.toSet(),
-                        if (sport) v.template.pids.filter { it.id in v.template.dashSport } else emptyList(),
-                    )
-                    // Changement Standard / Sport : les cartes se renouvellent en fondu enchaîné.
+                    // Changement Standard / Sport : les cartes se renouvellent en fondu enchaîné. Chaque tableau calcule ses
+                    // jauges selon son propre mode : celui qui s'efface garde les siennes jusqu'au bout.
                     AnimatedContent(
                         sport, label = "dash",
                         transitionSpec = { (fadeIn(tween(400, 90, Motion.Emphasized)) + androidx.compose.animation.slideInVertically(tween(400, 90, Motion.Emphasized)) { it / 30 }) togetherWith fadeOut(tween(90)) },
-                    ) { _ ->
+                    ) { isSport ->
+                        val gauges = DashGauges.gauges(
+                            isSport, values, sup, v.template.pids.map { it.id }.toSet(),
+                            if (isSport) v.template.pids.filter { it.id in v.template.dashSport } else emptyList(),
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             gauges.chunked(2).forEachIndexed { i, row ->
                                 Row(Modifier.height(IntrinsicSize.Min).rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

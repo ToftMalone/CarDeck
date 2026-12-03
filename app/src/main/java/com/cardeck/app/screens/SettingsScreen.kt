@@ -45,6 +45,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -255,14 +256,16 @@ private fun bondedDevices(ctx: android.content.Context): List<Pair<String, Strin
 private fun BackupSection(vm: AppViewModel) {
     val c = Cd.c
     // Où va la sauvegarde choisie : un fichier (choix de l'emplacement) ou le serveur SMB.
-    var choosing by remember { mutableStateOf<Boolean?>(null) }
-    var pendingLock by remember { mutableStateOf<BackupLock?>(null) }
+    // Gardés si l'écran est recréé (rotation, thème…), notamment pendant le choix de l'emplacement : la protection choisie
+    // (MODE_KEY ou MODE_PLAIN) doit encore être connue au retour du sélecteur, sinon la sauvegarde ne se ferait pas.
+    var choosing by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    var pendingMode by rememberSaveable { mutableStateOf<Int?>(null) }
     var showSmb by remember { mutableStateOf(false) }
     var showSmbFiles by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val lock = pendingLock
-        pendingLock = null
-        if (uri != null && lock != null) vm.backupTo(uri, lock)
+        val mode = pendingMode
+        pendingMode = null
+        if (uri != null) vm.backupToFile(uri, mode)
     }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.prepareRestore(it) } }
     val saveKey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportBackupKey(it) } }
@@ -314,7 +317,11 @@ private fun BackupSection(vm: AppViewModel) {
             onDismiss = { choosing = null },
         ) { lock ->
             choosing = null
-            if (toServer) vm.backupToSmb(lock) else { pendingLock = lock; save.launch(vm.backupName()) }
+            if (toServer) vm.backupToSmb(lock)
+            else {
+                pendingMode = if (lock is BackupLock.Personal) BackupCrypto.MODE_KEY else BackupCrypto.MODE_PLAIN
+                save.launch(vm.backupName())
+            }
         }
     }
     if (showSmb) SmbDialog(vm, onDismiss = { showSmb = false })
@@ -334,7 +341,7 @@ private fun BackupProtectionDialog(
     onCreateKey: () -> Unit, onDismiss: () -> Unit, onConfirm: (BackupLock) -> Unit,
 ) {
     val c = Cd.c
-    var mode by remember { mutableStateOf(BackupCrypto.MODE_KEY) }
+    var mode by rememberSaveable { mutableStateOf(BackupCrypto.MODE_KEY) }
     val createFirst = mode == BackupCrypto.MODE_KEY && personal == null
     AlertDialog(
         onDismissRequest = onDismiss,

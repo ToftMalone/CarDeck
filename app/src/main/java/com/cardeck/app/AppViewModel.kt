@@ -68,7 +68,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { com.cardeck.app.data.DtcCatalog.all }
     }
 
-    fun go(s: Screen) { stack.add(s) }
+    /** Ouvre une page. Déjà affichée (deux touches rapides) : pas une deuxième fois, il faudrait sinon deux retours pour la quitter. */
+    fun go(s: Screen) { if (stack.lastOrNull() != s) stack.add(s) }
 
     /** Défilement de l'accueil, gardé d'une visite à l'autre (les pages rentrent dans leur carte au retour). */
     val homeScroll = androidx.compose.foundation.ScrollState(0)
@@ -811,6 +812,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Trajets ----
     var tripFilter by mutableStateOf("all")
 
+    /**
+     * Dernières données lues par l'historique des trajets et par le diagnostic (véhicule, données) : la page les affiche dès
+     * qu'on y revient, avant de les relire. Sans elles, elle serait vide un instant et perdrait sa position de défilement.
+     */
+    var tripsCache: Pair<Long, List<com.cardeck.app.data.Trip>>? = null
+    var scanCache: Pair<Long?, com.cardeck.app.data.DtcScan?>? = null
+
     // ---- Sauvegarde ----
     /** Opération en cours (« Sauvegarde… », « Restauration… »), null sinon. */
     var backupBusy by mutableStateOf<String?>(null)
@@ -818,6 +826,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Nom proposé pour le fichier de sauvegarde. */
     fun backupName(): String = "CarDeck-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.FRANCE).format(java.util.Date()) + ".cdbak"
+
+    /**
+     * Sauvegarde dans le fichier créé par le sélecteur d'emplacement. [mode] : protection choisie (MODE_KEY ou MODE_PLAIN), gardée
+     * par l'écran pendant le choix (elle survit à sa recréation) ; null si elle a été perdue. Sans protection utilisable, le fichier
+     * vide est supprimé et la sauvegarde est à relancer (jamais d'abandon silencieux).
+     */
+    fun backupToFile(uri: android.net.Uri, mode: Int?) {
+        viewModelScope.launch {
+            val lock = when (mode) {
+                com.cardeck.app.data.BackupCrypto.MODE_PLAIN -> com.cardeck.app.data.BackupLock.None
+                com.cardeck.app.data.BackupCrypto.MODE_KEY -> (backupKey ?: withContext(Dispatchers.IO) { runCatching { keyStore.load() }.getOrNull() })
+                    ?.let { com.cardeck.app.data.BackupLock.Personal(it) }
+                else -> null
+            }
+            if (lock == null) {
+                withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
+                showSnack("Sauvegarde interrompue : relancez-la")
+            } else backupTo(uri, lock)
+        }
+    }
 
     fun backupTo(uri: android.net.Uri, lock: com.cardeck.app.data.BackupLock) {
         if (backupBusy != null) return
@@ -847,12 +875,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val keyStore by lazy { com.cardeck.app.data.BackupKeyStore(ctx) }
     private var backupKey: ByteArray? = null
 
+    /**
+     * Clé créée, en attente de son fichier-clé : le téléphone ne la garde qu'une fois ce fichier écrit. Choix de l'emplacement
+     * annulé ou écriture ratée : aucune clé n'existe, donc aucune sauvegarde ne peut en dépendre sans copie de la clé.
+     */
+    private var pendingKey: ByteArray? = null
+    private var keyJob: kotlinx.coroutines.Job? = null
+
     /** Empreinte de la clé personnelle du téléphone (« A1B2-C3D4 »), null s'il n'en a pas. */
     var backupKeyPrint by mutableStateOf<String?>(null)
         private set
 
     private fun setKey(key: ByteArray?) {
         backupKey = key
+        if (key != null) pendingKey = null
         backupKeyPrint = key?.let { com.cardeck.app.data.BackupKey.fingerprint(it) }
     }
 
@@ -864,32 +900,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun personalLock(): com.cardeck.app.data.BackupLock.Personal? = backupKey?.let { com.cardeck.app.data.BackupLock.Personal(it) }
 
     /**
-     * Crée la clé personnelle si le téléphone n'en a pas (une seule fois : ensuite c'est toujours la même), puis appelle
-     * [then] avec le nom proposé pour son fichier-clé, à enregistrer aussitôt.
+     * Clé personnelle du téléphone, ou une nouvelle s'il n'en a pas (une seule fois : ensuite c'est toujours la même), puis
+     * [then] avec le nom proposé pour son fichier-clé, à enregistrer aussitôt. Une nouvelle clé n'est gardée qu'une fois ce
+     * fichier écrit ([exportBackupKey]). Deux touches rapides ne lancent qu'une demande.
      */
     fun ensureBackupKey(then: (String) -> Unit) {
-        viewModelScope.launch {
-            val key = withContext(Dispatchers.IO) {
-                runCatching { keyStore.load() ?: com.cardeck.app.data.BackupKey.generate().also { keyStore.save(it) } }.getOrNull()
-            }
-            if (key == null) { showSnack("Création de la clé impossible sur ce téléphone"); return@launch }
-            setKey(key)
+        if (keyJob?.isActive == true) return
+        keyJob = viewModelScope.launch {
+            val stored = withContext(Dispatchers.IO) { runCatching { keyStore.load() } }
+            if (stored.isFailure) { showSnack("Création de la clé impossible sur ce téléphone"); return@launch }
+            val key = stored.getOrNull()?.also { setKey(it) }
+                ?: pendingKey ?: com.cardeck.app.data.BackupKey.generate().also { pendingKey = it }
             then(com.cardeck.app.data.BackupKey.fileName(key))
         }
     }
 
-    /** Écrit le fichier-clé à l'emplacement choisi. */
+    /** Écrit le fichier-clé à l'emplacement choisi ; une nouvelle clé n'est gardée par le téléphone qu'après cette écriture. */
     fun exportBackupKey(uri: android.net.Uri) {
-        val key = backupKey ?: return
+        val key = backupKey ?: pendingKey
+        val isNew = backupKey == null
         viewModelScope.launch {
+            if (key == null) {
+                // Clé en attente perdue pendant le choix de l'emplacement (appli fermée par Android) : rien n'a été créé.
+                withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
+                showSnack("Création de la clé interrompue : relancez-la")
+                return@launch
+            }
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     (ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Fichier inaccessible")).use {
                         it.write(com.cardeck.app.data.BackupKey.toFile(key).toByteArray(Charsets.UTF_8))
                     }
+                    if (isNew) keyStore.save(key)
                 }
             }
-            r.onSuccess { showSnack("Fichier-clé enregistré. Gardez-le en lieu sûr, à part de vos sauvegardes.") }
+            r.onSuccess {
+                if (isNew) setKey(key)
+                showSnack("Fichier-clé enregistré. Gardez-le en lieu sûr, à part de vos sauvegardes.")
+            }
                 .onFailure {
                     runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
                     showSnack("Enregistrement du fichier-clé impossible : ${it.message}")
@@ -911,8 +959,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun importBackupKey(uri: android.net.Uri) {
         if (backupKey != null) return
         viewModelScope.launch {
-            val key = withContext(Dispatchers.IO) { readKeyFile(uri)?.also { k -> runCatching { keyStore.save(k) } } }
+            val key = withContext(Dispatchers.IO) { readKeyFile(uri) }
             if (key == null) { showSnack("Ce fichier n'est pas un fichier-clé CarDeck"); return@launch }
+            // Gardée en mémoire seulement si le téléphone l'a bien enregistrée : sinon elle disparaîtrait au prochain lancement.
+            if (withContext(Dispatchers.IO) { runCatching { keyStore.save(key) } }.isFailure) {
+                showSnack("Enregistrement de la clé impossible sur ce téléphone")
+                return@launch
+            }
             setKey(key)
             showSnack("Clé reprise : ${backupKeyPrint}")
         }
