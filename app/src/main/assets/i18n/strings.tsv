@@ -162,6 +162,14 @@ Mode {} · PID {}	Mode {} · PID {}	Modus {} · PID {}	Режим {} · PID {}	M
 Aucun calculateur KWP2000	No KWP2000 ECU	Kein KWP2000-Steuergerät	Нет блоков KWP2000	Ninguna centralita KWP2000
 Aucun calculateur UDS à balayer	No UDS ECU to scan	Kein UDS-Steuergerät zu scannen	Нет блоков UDS для сканирования	Ninguna centralita UDS que escanear
 ── {} : {}/{} déjà testés	── {}: {}/{} already tested	── {}: {}/{} bereits getestet	── {}: уже проверено {}/{}	── {}: {}/{} ya probados
+Calculateurs BMW (adressage étendu)	BMW ECUs (extended addressing)	BMW-Steuergeräte (erweiterte Adressierung)	Блоки BMW (расширенная адресация)	Centralitas BMW (direccionamiento extendido)
+Mesures du moteur BMW	BMW engine measurements	BMW-Motormesswerte	Измерения двигателя BMW	Mediciones del motor BMW
+ℹ️ Ce boîtier ne gère pas l'adressage étendu BMW (AT CEA) : étape sautée	ℹ️ This adapter does not support BMW extended addressing (AT CEA): step skipped	ℹ️ Dieser Adapter unterstützt die erweiterte BMW-Adressierung (AT CEA) nicht: Schritt übersprungen	ℹ️ Адаптер не поддерживает расширенную адресацию BMW (AT CEA): шаг пропущен	ℹ️ Este adaptador no admite el direccionamiento extendido de BMW (AT CEA): paso omitido
+Pas de réponse du moteur à l'adresse BMW {} : voiture sans adressage BMW	No answer from the engine at BMW address {}: car without BMW addressing	Keine Antwort vom Motor an BMW-Adresse {}: Auto ohne BMW-Adressierung	Двигатель не отвечает по адресу BMW {}: автомобиль без адресации BMW	Sin respuesta del motor en la dirección BMW {}: coche sin direccionamiento BMW
+Adresse BMW 0x{} · {} trouvée(s)	BMW address 0x{} · {} found	BMW-Adresse 0x{} · {} gefunden	Адрес BMW 0x{} · найдено {}	Dirección BMW 0x{} · {} encontrada(s)
+✔ Aucun calculateur BMW	✔ No BMW ECU	✔ Kein BMW-Steuergerät	✔ Блоков BMW нет	✔ Ninguna centralita BMW
+✔ {} calculateur(s) BMW	✔ {} BMW ECU(s)	✔ {} BMW-Steuergerät(e)	✔ Блоков BMW: {}	✔ {} centralita(s) BMW
+Aucun moteur BMW trouvé : étape sans objet	No BMW engine found: step not applicable	Kein BMW-Motor gefunden: Schritt entfällt	Двигатель BMW не найден: шаг пропущен	Ningún motor BMW encontrado: paso no aplicable
 kwp 3 octets	kwp 3 bytes	kwp 3 Bytes	kwp 3 байта	kwp 3 bytes
 aucun format accepté	no format accepted	kein Format akzeptiert	ни один формат не принят	ningún formato aceptado
 🟢 OUVERT en {} → {}	🟢 OPEN in {} → {}	🟢 OFFEN in {} → {}	🟢 ОТКРЫТО в {} → {}	🟢 ABIERTO en {} → {}

@@ -213,6 +213,25 @@ class Elm327Test {
         assertTrue("ATFCSD021003" !in fake.sent)
     }
 
+    @Test fun lectureSeuleControleDeFluxAdressageEtendu() = runBlocking {
+        val fake = FakeElm(base)
+        val e = Elm327(fake).apply { readOnly = true }
+        // Sans AT CEA, « 12 30 … » n'est pas un contrôle de flux : bloqué.
+        assertEquals(Elm327.BLOCKED, e.raw("ATFCSD12300005"))
+        e.raw("ATCEA12")
+        assertEquals("OK", e.raw("ATFCSD12300005"))
+        // Seulement pour l'adresse réglée, et plus une fois l'adressage étendu coupé ou le boîtier remis à zéro.
+        assertEquals(Elm327.BLOCKED, e.raw("ATFCSD29300005"))
+        e.raw("ATCEA")
+        assertEquals(Elm327.BLOCKED, e.raw("ATFCSD12300005"))
+        e.raw("ATCEA12"); e.raw("ATZ")
+        assertEquals(Elm327.BLOCKED, e.raw("ATFCSD12300005"))
+        // Les demandes restent jugées sur leur service : le boîtier ajoute l'adresse devant, rien d'autre.
+        e.raw("ATCEA12")
+        assertEquals(Elm327.BLOCKED, e.raw("2E440200"))
+        assertTrue("ATFCSD29300005" !in fake.sent && "2E440200" !in fake.sent)
+    }
+
     @Test fun fauxBoitierReponseSansFin() = runBlocking {
         // Faux boîtier qui répond par un flot sans « > » : la liaison est coupée au lieu de saturer la mémoire.
         val flood = object : ObdTransport {

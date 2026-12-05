@@ -119,6 +119,16 @@ class ExplorerTest {
         assertEquals("7E0000", Explore.hex(m3.getValue(0x18DAF110)[0]))
     }
 
+    @Test fun reassemblageAdressageBmw() {
+        // Adressage étendu BMW : F1 (le testeur) en premier octet, retiré avant le recollage ; une trame sans lui est ignorée.
+        val (m, missed) = Explore.reassemble(listOf("612 F1 05 62 44 02 00 98", "612 05 62 44 02 00 98 00 00"), ext = true)
+        assertEquals(listOf("6244020098"), m.getValue(0x612).map { Explore.hex(it) })
+        assertTrue(missed.isEmpty())
+        val (m2, _) = Explore.reassemble(listOf("612 F1 10 08 62 40 2B 01 02", "612 F1 21 03 04 05 00 00"), ext = true)
+        assertEquals("62402B0102030405", Explore.hex(m2.getValue(0x612)[0]))
+        assertEquals("BMW 12", Ecu("BMW12", Bus.Bmw, 0x12, 0x612, "uds").label)
+    }
+
     @Test fun reponseTardiveEcartee() {
         val req = Explore.bytes("22F187")
         assertTrue(Explore.correspond(Explore.bytes("62F18731"), req))

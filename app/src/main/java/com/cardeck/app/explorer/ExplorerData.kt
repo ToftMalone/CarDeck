@@ -99,8 +99,8 @@ class ExplorerData {
             a("| Adresse | Répond en | Liaison | Protocole | Ce qu'on en sait |")
             a("|---|---|---|---|---|")
             for ((k, e) in ecus) {
-                val rx = when (e.bus) { Bus.Can11 -> "%03X".format(e.rx); Bus.Can29 -> "%08X".format(e.rx); Bus.K -> "%02X".format(e.rx) }
-                val link = when (e.bus) { Bus.Can11 -> "CAN 11 bits"; Bus.Can29 -> "CAN 29 bits"; Bus.K -> "ligne K" }
+                val rx = when (e.bus) { Bus.Can11, Bus.Bmw -> "%03X".format(e.rx); Bus.Can29 -> "%08X".format(e.rx); Bus.K -> "%02X".format(e.rx) }
+                val link = when (e.bus) { Bus.Can11 -> "CAN 11 bits"; Bus.Can29 -> "CAN 29 bits"; Bus.K -> "ligne K"; Bus.Bmw -> "CAN 11 bits, adressage BMW (6F1)" }
                 a("| `$k` | `$rx` | $link | ${e.proto.uppercase()} | ${names[k]?.let { "**$it**" } ?: "*à identifier*"} |")
             }
         }

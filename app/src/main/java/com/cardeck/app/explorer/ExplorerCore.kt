@@ -19,21 +19,36 @@ class Answer(val state: AnswerState, val payload: IntArray = IntArray(0)) {
     val nrc: Int? get() = if (state == AnswerState.Refus && payload.size >= 3) payload[2] else null
 }
 
-/** Calculateur découvert. [key] = « 7E0 », « 18DA10F1 » (29 bits) ou « K10 » (ligne K). */
+/**
+ * Calculateur découvert. [key] = « 7E0 », « 18DA10F1 » (29 bits), « K10 » (ligne K) ou « BMW12 » (adressage BMW :
+ * [tx] est alors l'adresse du calculateur, placée en premier octet des trames, et [rx] l'identifiant de ses réponses).
+ */
 data class Ecu(val key: String, val bus: Bus, val tx: Int, val rx: Int, var proto: String) {
     val label get() = when (bus) {
         Bus.Can11 -> "%03X".format(tx)
         Bus.Can29 -> "%08X".format(tx)
         // Ligne K : adresse de réveil (la clé), suivie de l'adresse des messages quand elle est différente.
         Bus.K -> key.removePrefix("K").let { wake -> if (wake.toIntOrNull(16) == tx) "K %02X".format(tx) else "K $wake → %02X".format(tx) }
+        Bus.Bmw -> "BMW %02X".format(tx)
     }
 }
 
-enum class Bus { Can11, Can29, K }
+/**
+ * [Bmw] : CAN 11 bits à adressage étendu (BMW, MINI) : toutes les demandes partent sur 6F1 avec l'adresse du calculateur
+ * en premier octet (12 = moteur) ; il répond sur 600 + adresse, avec F1 (le testeur) en premier octet.
+ */
+enum class Bus { Can11, Can29, K, Bmw }
 
 object Explore {
     private val FRAME11 = Regex("^([0-9A-F]{3}) ((?:[0-9A-F]{2} ?)+)$")
     private val FRAME29 = Regex("^([0-9A-F]{2} ?[0-9A-F]{2} ?[0-9A-F]{2} ?[0-9A-F]{2}) ((?:[0-9A-F]{2} ?)+)$")
+
+    /** Adressage BMW : identifiant des demandes du testeur, et son adresse (premier octet des réponses). */
+    const val BMW_TX = 0x6F1
+    const val BMW_TESTER = 0xF1
+
+    /** Adresse BMW du moteur (DME / DDE). */
+    const val BMW_ENGINE = 0x12
 
     val ELM_ERRORS = listOf("CAN ERROR", "BUS ERROR", "BUS BUSY", "BUFFER FULL", "FB ERROR", "DATA ERROR", "RX ERROR", "LV RESET", "STOPPED", "UNABLE TO CONNECT")
 
@@ -48,8 +63,9 @@ object Explore {
      * Recolle les messages ISO-TP (en-têtes affichés). Vérifie le numéro de séquence de chaque trame de suite :
      * un message troué est écarté plutôt que recollé, car il ressemblerait à une donnée valide.
      * Renvoie les messages par identifiant et les messages incomplets (identifiant → raison).
+     * [ext] : adressage étendu BMW, chaque trame commence par l'adresse du testeur (F1), retirée avant le recollage.
      */
-    fun reassemble(lines: List<String>, wide: Boolean = false): Pair<Map<Int, List<IntArray>>, Map<Int, String>> {
+    fun reassemble(lines: List<String>, wide: Boolean = false, ext: Boolean = false): Pair<Map<Int, List<IntArray>>, Map<Int, String>> {
         val re = if (wide) FRAME29 else FRAME11
         val messages = LinkedHashMap<Int, MutableList<IntArray>>()
         val running = HashMap<Int, Triple<Int, MutableList<Int>, Int>>()
@@ -57,7 +73,11 @@ object Explore {
         for (line in lines) {
             val m = re.matchEntire(line.trim().uppercase()) ?: continue
             val id = m.groupValues[1].replace(" ", "").toLong(16).toInt()
-            val o = bytes(m.groupValues[2])
+            var o = bytes(m.groupValues[2])
+            if (ext) {
+                if (o.size < 2 || o[0] != BMW_TESTER) continue
+                o = o.copyOfRange(1, o.size)
+            }
             if (o.isEmpty()) continue
             when (o[0] shr 4) {
                 0 -> {

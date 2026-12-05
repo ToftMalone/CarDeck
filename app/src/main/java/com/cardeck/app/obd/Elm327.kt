@@ -789,6 +789,9 @@ class Elm327(private val t: ObdTransport) {
     /** Formatage CAN automatique coupé (ATCAF0) : les demandes sont envoyées comme trames brutes. */
     private var rawFrames = false
 
+    /** Adresse étendue CAN réglée (AT CEA hh, adressage BMW), placée par le boîtier devant chaque trame ; null si coupée. */
+    private var extAddress: Int? = null
+
     /** Liste blanche : commandes du boîtier sans effet durable ; en lecture seule, services de lecture uniquement. */
     private fun allowed(cmd: String): Boolean {
         val c = cmd.uppercase().replace(" ", "")
@@ -799,10 +802,17 @@ class Elm327(private val t: ObdTransport) {
             if (Regex("^(SH|FCSH)0*7F1$").matches(a) || Regex("^CRA0*7F9$").matches(a)) return false
             // Données de contrôle de flux envoyées seules par le boîtier : en lecture seule, uniquement un vrai contrôle de flux
             // (30 …), sinon le boîtier enverrait de lui-même n'importe quelle trame (ex. 02 10 03) à chaque réponse longue.
-            if (readOnly && a.startsWith("FCSD") && !a.removePrefix("FCSD").startsWith("30")) return false
+            // En adressage étendu (AT CEA, BMW), le contrôle de flux commence par l'adresse du calculateur : « 12 30 … ».
+            if (readOnly && a.startsWith("FCSD")) {
+                val d = a.removePrefix("FCSD")
+                if (!d.startsWith("30") && !(extAddress != null && d.startsWith("%02X30".format(extAddress)))) return false
+            }
             when {
                 a == "CAF0" -> rawFrames = true
-                a == "CAF1" || a == "Z" || a == "D" || a == "WS" -> rawFrames = false
+                a == "CAF1" -> rawFrames = false
+                a == "Z" || a == "D" || a == "WS" -> { rawFrames = false; extAddress = null }
+                a == "CEA" -> extAddress = null
+                a.startsWith("CEA") -> extAddress = a.removePrefix("CEA").toIntOrNull(16)
             }
             return true
         }

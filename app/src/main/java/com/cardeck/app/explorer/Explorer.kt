@@ -40,6 +40,9 @@ class Explorer(
     private val slow = HashSet<String>()
     private var lastSave = 0L
 
+    /** Adresse étendue BMW réglée dans le boîtier (AT CEA), null si coupée, -1 si inconnue. */
+    private var cea: Int? = null
+
     /** Protocole du véhicule (après la remise à zéro) et protocoles CAN de même débit. */
     private var vehicleProto = "6"
     private val base11 get() = if (vehicleProto == "8" || vehicleProto == "9") "8" else "6"
@@ -61,6 +64,7 @@ class Explorer(
         proto = vehicleProto
         headers = false
         aim = null
+        cea = null
         // Contrôle de flux : « envoie tout, 5 ms entre trames » (les longs blocs saturent sinon le Bluetooth).
         at("ATFCSD300005"); at("ATFCSM1"); at("ATAL")
         return ok
@@ -79,9 +83,22 @@ class Explorer(
         if (proto != p) { at("ATSP$p"); proto = p; aim = null }
     }
 
+    /**
+     * Adressage étendu BMW du boîtier : [target] en premier octet de chaque trame envoyée, contrôle de flux compris
+     * (« adresse 30 00 05 »). null : coupé, contrôle de flux normal. Le boîtier ne garde alors que les réponses
+     * commençant par F1 : à couper avant toute autre demande et avant l'écoute du bus.
+     */
+    private suspend fun ext(target: Int?) {
+        if (cea == target) return
+        if (target == null) { at("ATCEA"); at("ATFCSD300005") }
+        else { at("ATCEA%02X".format(target)); at("ATFCSD%02X300005".format(target)) }
+        cea = target
+    }
+
     private suspend fun aimEcu(t: Ecu) {
         val key = "${t.bus}:${t.tx}:${t.rx}"
         if (aim == key) return
+        if (t.bus != Bus.Bmw) ext(null)
         when (t.bus) {
             Bus.Can11 -> {
                 setProto(base11)
@@ -95,6 +112,11 @@ class Explorer(
                 at("ATCRA%08X".format(t.rx)); at("ATFCSH%08X".format(t.tx))
             }
             Bus.K -> at("ATSH81%02XF1".format(t.tx))
+            Bus.Bmw -> {
+                setProto(base11)
+                at("ATSH%03X".format(Explore.BMW_TX)); at("ATCRA%03X".format(t.rx)); at("ATFCSH%03X".format(Explore.BMW_TX))
+                ext(t.tx)
+            }
         }
         aim = key
     }
@@ -123,7 +145,7 @@ class Explorer(
             return ask(t, hexReq)
         }
         if (l.any { x -> Explore.ELM_ERRORS.any { x.contains(it) } }) return Answer(AnswerState.Erreur)
-        val (msgs, missed) = Explore.reassemble(l, t.bus == Bus.Can29)
+        val (msgs, missed) = Explore.reassemble(l, t.bus == Bus.Can29, t.bus == Bus.Bmw)
         val a = Explore.classify(msgs, t.rx, req)
         if (quick && (t.rx in missed || (a.state in setOf(AnswerState.Attente, AnswerState.Rien) && msgs[t.rx].orEmpty().isNotEmpty()))) {
             // En réponse rapide, certains boîtiers rendent la main après la 1re trame d'un long message : on relit en mode normal.
@@ -137,6 +159,7 @@ class Explorer(
 
     /** Découverte CAN 11 bits : envoie à [tx] et accepte toute réponse entre 0x600 et 0x7FF (sans supposer l'écart). */
     private suspend fun probe11(tx: Int, hexReq: String): Set<Int> {
+        ext(null)
         hdr(true)
         setProto(base11)
         val key = "range11:$tx"
@@ -151,6 +174,7 @@ class Explorer(
 
     /** Découverte CAN 29 bits : requête 18 DA <cible> F1, réponses 18 DA F1 xx. */
     private suspend fun probe29(target: Int, hexReq: String): Set<Int> {
+        ext(null)
         hdr(true)
         setProto(base29)
         val tx = 0x18DA00F1 or (target shl 8)
@@ -167,6 +191,7 @@ class Explorer(
     /** Requête OBD diffusée (7DF / 18DB33F1, ou en-tête par défaut hors CAN) : réponses positives par calculateur. */
     suspend fun obd(hexReq: String): Map<Int, IntArray> {
         val req = Explore.bytes(hexReq)
+        ext(null)
         if (!e.isCan) {
             hdr(false)
             setProto(vehicleProto)
@@ -264,6 +289,8 @@ class Explorer(
     suspend fun stationary(version: String, vehicle: String) {
         val steps: List<Pair<String, suspend () -> Unit>> = listOf(
             "Codes défaut avant le balayage" to { faults("avant") },
+            "Calculateurs BMW (adressage étendu)" to { findBmw() },
+            "Mesures du moteur BMW" to { bmwEngineSweep() },
             "Calculateurs CAN 11 bits" to { findCan11() },
             "Calculateurs CAN 29 bits" to { findCan29() },
             "Calculateurs sur la ligne K" to { findK() },
@@ -350,7 +377,10 @@ class Explorer(
         val seen = LinkedHashMap<Int, List<Int>>()
         // On n'émet jamais sur une adresse de réponse connue (ce serait parler avec la voix d'un calculateur),
         // ni sur 7DF (diffusion) ni sur 7F1 / 7F9 (ISO 26021, fin de vie des airbags).
-        val knownRx = (data.ecus.values.filter { it.bus == Bus.Can11 }.map { it.rx } + (0x7E8..0x7EF)).toMutableSet()
+        // Adressage BMW trouvé : ni ses adresses de réponse, ni 6F1 (le premier octet y serait lu comme l'adresse d'un calculateur).
+        val bmw = data.ecus.values.filter { it.bus == Bus.Bmw }
+        val knownRx = (data.ecus.values.filter { it.bus == Bus.Can11 || it.bus == Bus.Bmw }.map { it.rx } + (0x7E8..0x7EF)).toMutableSet()
+        if (bmw.isNotEmpty()) knownRx += Explore.BMW_TX
         try {
             for (tx in 0x600..0x7FF) {
                 if (tx == 0x7DF || tx == 0x7F1 || tx == 0x7F9 || tx in knownRx) continue
@@ -384,6 +414,78 @@ class Explorer(
         data.flags["can11"] = seen.size.toString()
         data.flags["artefacts"] = artefacts.sorted().joinToString { "%03X".format(it) }
         ui.line("✔ ${seen.size - artefacts.size} calculateur(s) en CAN 11 bits")
+    }
+
+    /** Découverte BMW : demande sur 6F1 à l'adresse [target] (premier octet), réponses acceptées de 600 à 6FF commençant par F1. */
+    private suspend fun probeBmw(target: Int, hexReq: String): Set<Int> {
+        hdr(true)
+        setProto(base11)
+        if (aim != "bmw-range") {
+            at("ATSH%03X".format(Explore.BMW_TX)); at("ATCRA"); at("ATCM700"); at("ATCF600"); at("ATFCSH%03X".format(Explore.BMW_TX))
+            aim = "bmw-range"
+        }
+        ext(target)
+        val req = Explore.bytes(hexReq)
+        val (msgs, _) = Explore.reassemble(lines(hexReq, 3000), ext = true)
+        return msgs.filter { (_, ms) -> ms.any { Explore.correspond(it, req) } }.keys
+    }
+
+    /**
+     * Calculateurs BMW (adressage étendu, voir [Bus.Bmw]). Le moteur (adresse 12) d'abord : s'il ne répond pas, la voiture
+     * n'utilise pas cet adressage et l'étape s'arrête là (une seule demande envoyée sur 6F1).
+     */
+    private suspend fun findBmw() {
+        if (!e.isCan) { ui.line("Voiture hors CAN : étape sans objet"); return }
+        if (!e.is11bit) { ui.line("Bus CAN 11 bits non accessible sur cette voiture : étape sans objet"); return }
+        if (data.flags["bmw"] != null) { ui.line("✔ Déjà fait : ${data.ecus.values.count { it.bus == Bus.Bmw }} calculateur(s)"); return }
+        hdr(true)
+        setProto(base11)
+        if (e.raw("ATCEA%02X".format(Explore.BMW_ENGINE), 4000).contains("?")) {
+            ui.line("ℹ️ Ce boîtier ne gère pas l'adressage étendu BMW (AT CEA) : étape sautée")
+            return
+        }
+        cea = -1 // réglé ci-dessus sans son contrôle de flux : [ext] refera les deux
+        at("ATST32")
+        val found = LinkedHashMap<Int, Int>()
+        // Ni DF (adresse fonctionnelle : tous les calculateurs répondraient), ni EF à FF (adresses des testeurs).
+        val order = listOf(Explore.BMW_ENGINE) + (0x00..0xEE).filter { it != Explore.BMW_ENGINE && it != 0xDF }
+        try {
+            for ((i, target) in order.withIndex()) {
+                val rep = probeBmw(target, "3E00").ifEmpty { probeBmw(target, "1A80") }
+                if (rep.isNotEmpty()) {
+                    found[target] = rep.min()
+                    ui.line("🟢 BMW %02X → 0x%03X".format(target, rep.min()))
+                } else if (i == 0) {
+                    ui.line("Pas de réponse du moteur à l'adresse BMW 12 : voiture sans adressage BMW")
+                    break
+                }
+                if (i % 16 == 15) ui.detail("Adresse BMW 0x%02X · %d trouvée(s)".format(target, found.size), (i + 1f) / order.size)
+            }
+        } finally {
+            at("ATST32")
+            ext(null)
+            at("ATCRA")
+            aim = null
+        }
+        for ((target, rx) in found) {
+            val t = Ecu("BMW%02X".format(target), Bus.Bmw, target, rx, "kwp")
+            t.proto = detectProto(t)
+            data.ecus[t.key] = t
+            ui.line("   BMW %02X → 0x%03X · %s".format(target, rx, t.proto.uppercase()))
+        }
+        data.flags["bmw"] = found.size.toString()
+        ui.line(if (found.isEmpty()) "✔ Aucun calculateur BMW" else "✔ ${found.size} calculateur(s) BMW")
+    }
+
+    /**
+     * Mesures du moteur BMW : identifiants 22 4000 à 5FFF, la plage où les fiches de diagnostic du N54 (MSD80/MSD81)
+     * et du N55 (MEVD17.2) rangent leurs mesures. Repris là où il s'est arrêté.
+     */
+    private suspend fun bmwEngineSweep() {
+        val t = data.ecus["BMW%02X".format(Explore.BMW_ENGINE)]
+        if (t == null) { ui.line("Aucun moteur BMW trouvé : étape sans objet"); return }
+        ui.line("── ${t.label} : ${data.progress["22bmw:${t.key}"] ?: 0}/8192 déjà testés")
+        sweep(t, 0x22, 0x2000, 2, "22bmw:${t.key}") { 0x4000 + it }
     }
 
     private suspend fun findCan29() {
@@ -598,6 +700,7 @@ class Explorer(
     private suspend fun busMap() {
         if (!e.isCan || !e.is11bit) { ui.line("Bus CAN 11 bits non accessible sur cette voiture : étape sans objet"); return }
         if (data.flags["bus"] != null) { ui.line("✔ Déjà fait : ${data.bus.size} identifiants actifs"); return }
+        ext(null) // l'adressage étendu filtrerait l'écoute (seules les trames commençant par F1 passeraient)
         setProto(base11)
         val all = mutableListOf<Pair<Int, IntArray>>()
         val ms = 1200L
@@ -746,6 +849,7 @@ class Explorer(
                         val base = slices[iBus++ % slices.size]
                         val ms = if (discoveringBus) 400L else 800L
                         val start = t()
+                        ext(null)
                         val frames = e.monitor(listOf((base until base + 0x10).toList() to ms))
                         headers = false; aim = null
                         for ((id, list) in frames) for (d in list) { fBus.write("$start,${ms / 1000.0},%03X,%s\n".format(id, Explore.hex(d))); nBus++ }
