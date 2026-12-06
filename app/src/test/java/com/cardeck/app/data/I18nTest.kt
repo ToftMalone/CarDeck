@@ -45,6 +45,19 @@ class I18nTest {
     }
 
     @Test
+    fun repriseDeLExplorateur() {
+        assertEquals("↩️ Resuming at address 0x7C0: 3 already found", en("↩️ Reprise à l'adresse 0x7C0 : 3 déjà trouvé(s)"))
+        assertEquals("   0x700 discarded: echo of another ECU", en("   0x700 écarté : écho d'un autre calculateur"))
+        assertEquals("↩️ K-line 0x03: resuming reads at 112/290", en("↩️ Ligne K 0x03 : reprise des lectures à 112/290"))
+        I18n.lang = Lang.De
+        assertEquals("↩️ Fortsetzung bei Adresse 0x7C0: 3 bereits gefunden", tr("↩️ Reprise à l'adresse 0x7C0 : 3 déjà trouvé(s)"))
+        I18n.lang = Lang.Ru
+        assertEquals("   0x700 отброшен: эхо другого блока", tr("   0x700 écarté : écho d'un autre calculateur"))
+        I18n.lang = Lang.Es
+        assertEquals("↩️ Línea K 0x03: reanudación de las lecturas en 112/290", tr("↩️ Ligne K 0x03 : reprise des lectures à 112/290"))
+    }
+
+    @Test
     fun pluriels() {
         assertEquals("Backup CarDeck.cdbak saved · 2 vehicles, 1 trip", en("Sauvegarde CarDeck.cdbak enregistrée · 2 véhicules, 1 trajet"))
         I18n.lang = Lang.Ru

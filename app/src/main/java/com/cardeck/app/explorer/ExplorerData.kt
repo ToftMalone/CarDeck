@@ -25,6 +25,8 @@ class ExplorerData {
     val progress = HashMap<String, Int>()
     val flags = TreeMap<String, String>()
     val bus = TreeMap<Int, BusId>()
+    /** Recherche CAN 11 bits : adresses de réponse vues pour chaque adresse de requête, gardées au fur et à mesure (reprise). */
+    val can11Seen = TreeMap<Int, List<Int>>()
     val faults = HashMap<String, Map<String, String>>()
     val history = ArrayList<Snapshot>()
     val drives = ArrayList<String>()
@@ -252,6 +254,7 @@ class ExplorerData {
         put("avancement", JSONObject(progress as Map<*, *>))
         put("config", JSONObject(flags as Map<*, *>))
         put("bus", JSONObject().also { o -> bus.forEach { (id, b) -> o.put("%03X".format(id), JSONObject().put("vus", b.seen).put("hz", b.hz).put("dernier", b.last)) } })
+        put("can11_vus", JSONObject().also { o -> can11Seen.forEach { (tx, rxs) -> o.put("%03X".format(tx), rxs.joinToString(" ") { "%03X".format(it) }) } })
         put("defauts", JSONObject().also { o -> faults.forEach { (k, m) -> o.put(k, JSONObject(m as Map<*, *>)) } })
         put("historique", JSONArray().also { arr ->
             history.forEach { h -> arr.put(JSONObject().put("t", h.t).put("moment", h.moment).put("refs", JSONObject(h.refs as Map<*, *>)).put("blocs", JSONObject(h.blocks as Map<*, *>))) }
@@ -294,6 +297,7 @@ class ExplorerData {
             o.optJSONObject("avancement")?.let { e -> e.keys().forEach { k -> d.progress[k] = e.getInt(k) } }
             o.optJSONObject("config")?.let { e -> e.keys().forEach { k -> d.flags[k] = e.getString(k) } }
             o.optJSONObject("bus")?.let { e -> e.keys().forEach { k -> val x = e.getJSONObject(k); d.bus[k.toInt(16)] = BusId(x.getInt("vus"), x.getDouble("hz"), x.getString("dernier")) } }
+            o.optJSONObject("can11_vus")?.let { e -> e.keys().forEach { k -> d.can11Seen[k.toInt(16)] = e.getString(k).split(" ").filter { it.isNotEmpty() }.map { it.toInt(16) } } }
             o.optJSONObject("defauts")?.let { e -> e.keys().forEach { k -> val x = e.getJSONObject(k); d.faults[k] = x.keys().asSequence().associateWith { x.getString(it) } } }
             o.optJSONArray("historique")?.let { arr ->
                 for (i in 0 until arr.length()) {

@@ -50,6 +50,23 @@ object Explore {
     /** Adresse BMW du moteur (DME / DDE). */
     const val BMW_ENGINE = 0x12
 
+    /**
+     * Recherche CAN 11 bits : adresses de requête qui ne sont que des échos ([seen] : adresse de requête → adresses de réponse).
+     * Une même adresse de réponse vue depuis plusieurs adresses de requête : on garde celles à l'écart habituel (+8 ou +0x10),
+     * les autres sont des échos ; sans écart habituel, toutes sont gardées. Une adresse écartée le reste quand d'autres
+     * réponses s'ajoutent : la recherche peut donc enregistrer ses calculateurs au fur et à mesure.
+     */
+    fun can11Artefacts(seen: Map<Int, List<Int>>): Set<Int> {
+        val byRx = HashMap<Int, MutableList<Int>>()
+        for ((tx, rxs) in seen) for (rx in rxs) byRx.getOrPut(rx) { mutableListOf() } += tx
+        val artefacts = mutableSetOf<Int>()
+        for ((rx, txs) in byRx) if (txs.size > 1) {
+            val canon = txs.filter { rx - it == 0x08 || rx - it == 0x10 }
+            if (canon.isNotEmpty()) artefacts += txs - canon.toSet()
+        }
+        return artefacts
+    }
+
     val ELM_ERRORS = listOf("CAN ERROR", "BUS ERROR", "BUS BUSY", "BUFFER FULL", "FB ERROR", "DATA ERROR", "RX ERROR", "LV RESET", "STOPPED", "UNABLE TO CONNECT")
 
     /** Octets d'identifiant que le calculateur répète dans sa réponse (contrôle des réponses tardives). */

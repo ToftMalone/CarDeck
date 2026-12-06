@@ -355,7 +355,9 @@ class Explorer(
 
     private suspend fun faults(moment: String) {
         if (moment == "avant") data.faults.remove("apres")
+        // Rempli au fur et à mesure : une lecture interrompue garde les codes déjà lus.
         val res = LinkedHashMap<String, String>()
+        data.faults[moment] = res
         for ((mode, label) in listOf("03" to "mémorisés", "07" to "en attente", "0A" to "permanents")) {
             for ((id, p) in obd(mode)) {
                 res["OBD $label %X".format(id)] = Explore.hex(p.drop(1).toIntArray())
@@ -367,53 +369,75 @@ class Explorer(
             val a = ask(t, if (t.proto == "kwp") "1800FF00" else "1902FF")
             if (a.ok) { res[t.key] = Explore.hex(a.payload.drop(1).toIntArray()); ui.line("${t.label} → ${res[t.key]?.take(48)}") }
         }
-        data.faults[moment] = res
     }
 
     private suspend fun findCan11() {
         if (!e.isCan) { ui.line("Voiture hors CAN : étape sans objet"); return }
         if (data.flags["can11"] != null) { ui.line("✔ Déjà fait : ${data.ecus.values.count { it.bus == Bus.Can11 }} calculateur(s)"); return }
+        // Chaque calculateur est enregistré dès qu'il est trouvé ([commitCan11]) : une recherche interrompue garde
+        // ses réponses (data.can11Seen) et reprend à l'adresse suivante.
+        val seen = data.can11Seen
+        val start = (data.progress["can11"] ?: 0x600).coerceIn(0x600, 0x800)
+        if (start in 0x601..0x7FF) ui.line("↩️ Reprise à l'adresse 0x%03X : %d déjà trouvé(s)".format(start, data.ecus.values.count { it.bus == Bus.Can11 }))
         at("ATST19")
-        val seen = LinkedHashMap<Int, List<Int>>()
         // On n'émet jamais sur une adresse de réponse connue (ce serait parler avec la voix d'un calculateur),
         // ni sur 7DF (diffusion) ni sur 7F1 / 7F9 (ISO 26021, fin de vie des airbags).
         // Adressage BMW trouvé : ni ses adresses de réponse, ni 6F1 (le premier octet y serait lu comme l'adresse d'un calculateur).
         val bmw = data.ecus.values.filter { it.bus == Bus.Bmw }
-        val knownRx = (data.ecus.values.filter { it.bus == Bus.Can11 || it.bus == Bus.Bmw }.map { it.rx } + (0x7E8..0x7EF)).toMutableSet()
+        val knownRx = (data.ecus.values.filter { it.bus == Bus.Can11 || it.bus == Bus.Bmw }.map { it.rx } + seen.values.flatten() + (0x7E8..0x7EF)).toMutableSet()
         if (bmw.isNotEmpty()) knownRx += Explore.BMW_TX
         try {
-            for (tx in 0x600..0x7FF) {
-                if (tx == 0x7DF || tx == 0x7F1 || tx == 0x7F9 || tx in knownRx) continue
-                val rep = probe11(tx, "3E00").ifEmpty { probe11(tx, "1001") }.ifEmpty { probe11(tx, "1081") }
-                if (rep.isNotEmpty()) {
-                    seen[tx] = rep.sorted()
-                    knownRx += rep
-                    ui.line("🟢 0x%03X → %s".format(tx, rep.sorted().joinToString { "0x%03X".format(it) }))
+            for (tx in start..0x7FF) {
+                if (tx != 0x7DF && tx != 0x7F1 && tx != 0x7F9 && tx !in knownRx) {
+                    val rep = probe11(tx, "3E00").ifEmpty { probe11(tx, "1001") }.ifEmpty { probe11(tx, "1081") }
+                    if (rep.isNotEmpty()) {
+                        seen[tx] = rep.sorted()
+                        knownRx += rep
+                        ui.line("🟢 0x%03X → %s".format(tx, rep.sorted().joinToString { "0x%03X".format(it) }))
+                        // Enregistré même si l'exploration est arrêtée pendant la détection de son protocole.
+                        withContext(NonCancellable) { commitCan11(next = tx + 1) }
+                    }
                 }
-                if (tx % 16 == 15) ui.detail("Adresse 0x%03X · %d trouvée(s)".format(tx, seen.size), (tx - 0x600 + 1) / 512f)
+                data.progress["can11"] = tx + 1
+                if (tx % 16 == 15) {
+                    ui.detail("Adresse 0x%03X · %d trouvée(s)".format(tx, seen.size), (tx - 0x600 + 1) / 512f)
+                    save()
+                }
             }
         } finally {
             at("ATST32")
             aim = null
         }
-        // Une même adresse de réponse vue depuis plusieurs adresses : on garde celle à l'écart habituel (+8 ou +0x10).
-        val byRx = HashMap<Int, MutableList<Int>>()
-        for ((tx, rxs) in seen) for (rx in rxs) byRx.getOrPut(rx) { mutableListOf() } += tx
-        val artefacts = mutableSetOf<Int>()
-        for ((rx, txs) in byRx) if (txs.size > 1) {
-            val canon = txs.filter { rx - it == 0x08 || rx - it == 0x10 }
-            if (canon.isNotEmpty()) artefacts += txs - canon.toSet()
-        }
-        for ((tx, rxs) in seen) {
-            if (tx in artefacts) continue
-            val t = Ecu("%03X".format(tx), Bus.Can11, tx, rxs[0], "kwp")
-            t.proto = detectProto(t)
-            data.ecus[t.key] = t
-            ui.line("   0x%03X → 0x%03X (écart +0x%02X) · %s".format(tx, rxs[0], (rxs[0] - tx) and 0x7FF, t.proto.uppercase()))
-        }
+        val artefacts = Explore.can11Artefacts(seen)
         data.flags["can11"] = seen.size.toString()
         data.flags["artefacts"] = artefacts.sorted().joinToString { "%03X".format(it) }
         ui.line("✔ ${seen.size - artefacts.size} calculateur(s) en CAN 11 bits")
+    }
+
+    /**
+     * Calculateurs CAN 11 bits d'après les réponses vues jusqu'ici, enregistrés aussitôt : les nouveaux sont ajoutés
+     * (protocole détecté), ceux qui se révèlent être des échos d'un autre ([Explore.can11Artefacts]) sont retirés.
+     * La recherche reprendra à l'adresse [next].
+     */
+    private suspend fun commitCan11(next: Int) {
+        val seen = data.can11Seen
+        val artefacts = Explore.can11Artefacts(seen)
+        for (tx in artefacts) {
+            if (data.ecus.remove("%03X".format(tx)) != null) ui.line("   0x%03X écarté : écho d'un autre calculateur".format(tx))
+        }
+        for ((tx, rxs) in seen) {
+            val key = "%03X".format(tx)
+            if (tx in artefacts || key in data.ecus) continue
+            val t = Ecu(key, Bus.Can11, tx, rxs[0], "kwp")
+            at("ATST32")
+            t.proto = detectProto(t)
+            at("ATST19")
+            data.ecus[t.key] = t
+            ui.line("   0x%03X → 0x%03X (écart +0x%02X) · %s".format(tx, rxs[0], (rxs[0] - tx) and 0x7FF, t.proto.uppercase()))
+        }
+        data.flags["artefacts"] = artefacts.sorted().joinToString { "%03X".format(it) }
+        data.progress["can11"] = next
+        save(true)
     }
 
     /** Découverte BMW : demande sur 6F1 à l'adresse [target] (premier octet), réponses acceptées de 600 à 6FF commençant par F1. */
@@ -446,20 +470,37 @@ class Explorer(
         }
         cea = -1 // réglé ci-dessus sans son contrôle de flux : [ext] refera les deux
         at("ATST32")
-        val found = LinkedHashMap<Int, Int>()
         // Ni DF (adresse fonctionnelle : tous les calculateurs répondraient), ni EF à FF (adresses des testeurs).
         val order = listOf(Explore.BMW_ENGINE) + (0x00..0xEE).filter { it != Explore.BMW_ENGINE && it != 0xDF }
+        // Chaque calculateur est enregistré dès qu'il est trouvé : une recherche interrompue reprend à l'adresse suivante.
+        val start = (data.progress["bmw"] ?: 0).coerceIn(0, order.size)
+        fun found() = data.ecus.values.count { it.bus == Bus.Bmw }
+        if (start in 1 until order.size) ui.line("↩️ Reprise à l'adresse 0x%02X : %d déjà trouvé(s)".format(order[start], found()))
         try {
-            for ((i, target) in order.withIndex()) {
+            for (i in start until order.size) {
+                val target = order[i]
                 val rep = probeBmw(target, "3E00").ifEmpty { probeBmw(target, "1A80") }
                 if (rep.isNotEmpty()) {
-                    found[target] = rep.min()
-                    ui.line("🟢 BMW %02X → 0x%03X".format(target, rep.min()))
+                    val rx = rep.min()
+                    ui.line("🟢 BMW %02X → 0x%03X".format(target, rx))
+                    // Enregistré même si l'exploration est arrêtée pendant la détection de son protocole.
+                    withContext(NonCancellable) {
+                        val t = Ecu("BMW%02X".format(target), Bus.Bmw, target, rx, "kwp")
+                        t.proto = detectProto(t)
+                        data.ecus[t.key] = t
+                        data.progress["bmw"] = i + 1
+                        save(true)
+                        ui.line("   BMW %02X → 0x%03X · %s".format(target, rx, t.proto.uppercase()))
+                    }
                 } else if (i == 0) {
                     ui.line("Pas de réponse du moteur à l'adresse BMW 12 : voiture sans adressage BMW")
                     break
                 }
-                if (i % 16 == 15) ui.detail("Adresse BMW 0x%02X · %d trouvée(s)".format(target, found.size), (i + 1f) / order.size)
+                data.progress["bmw"] = i + 1
+                if (i % 16 == 15) {
+                    ui.detail("Adresse BMW 0x%02X · %d trouvée(s)".format(target, found()), (i + 1f) / order.size)
+                    save()
+                }
             }
         } finally {
             at("ATST32")
@@ -467,14 +508,9 @@ class Explorer(
             at("ATCRA")
             aim = null
         }
-        for ((target, rx) in found) {
-            val t = Ecu("BMW%02X".format(target), Bus.Bmw, target, rx, "kwp")
-            t.proto = detectProto(t)
-            data.ecus[t.key] = t
-            ui.line("   BMW %02X → 0x%03X · %s".format(target, rx, t.proto.uppercase()))
-        }
-        data.flags["bmw"] = found.size.toString()
-        ui.line(if (found.isEmpty()) "✔ Aucun calculateur BMW" else "✔ ${found.size} calculateur(s) BMW")
+        val n = found()
+        data.flags["bmw"] = n.toString()
+        ui.line(if (n == 0) "✔ Aucun calculateur BMW" else "✔ $n calculateur(s) BMW")
     }
 
     /**
@@ -491,27 +527,40 @@ class Explorer(
     private suspend fun findCan29() {
         if (!e.isCan) { ui.line("Voiture hors CAN : étape sans objet"); return }
         if (data.flags["can29"] != null) { ui.line("✔ Déjà vérifié"); return }
+        // Chaque calculateur est enregistré dès qu'il est trouvé : une recherche interrompue reprend à la cible suivante.
+        val start = (data.progress["can29"] ?: 0).coerceIn(0, 0x100)
+        fun found() = data.ecus.values.count { it.bus == Bus.Can29 }
+        if (start in 1..0xFF) ui.line("↩️ Reprise à l'adresse 0x%02X : %d déjà trouvé(s)".format(start, found()))
         at("ATST19")
-        var n = 0
         try {
-            for (target in 0x00..0xFF) {
-                if (target == 0xF1) continue // adresse du testeur
-                val rep = probe29(target, "3E00").ifEmpty { probe29(target, "1001") }
-                for (rx in rep) {
-                    val tx = 0x18DA00F1 or (target shl 8)
-                    val t = Ecu("%08X".format(tx), Bus.Can29, tx, rx, "uds")
-                    t.proto = detectProto(t)
-                    data.ecus[t.key] = t
-                    n++
-                    ui.line("🟢 29 bits : cible 0x%02X → 0x%08X · %s".format(target, rx, t.proto.uppercase()))
+            for (target in start..0xFF) {
+                if (target != 0xF1) { // adresse du testeur
+                    val rep = probe29(target, "3E00").ifEmpty { probe29(target, "1001") }
+                    // Enregistré même si l'exploration est arrêtée pendant la détection du protocole.
+                    if (rep.isNotEmpty()) withContext(NonCancellable) {
+                        for (rx in rep) {
+                            val tx = 0x18DA00F1 or (target shl 8)
+                            val t = Ecu("%08X".format(tx), Bus.Can29, tx, rx, "uds")
+                            t.proto = detectProto(t)
+                            data.ecus[t.key] = t
+                            ui.line("🟢 29 bits : cible 0x%02X → 0x%08X · %s".format(target, rx, t.proto.uppercase()))
+                        }
+                        data.progress["can29"] = target + 1
+                        save(true)
+                    }
                 }
-                if (target % 16 == 15) ui.detail("Cible 0x%02X".format(target), (target + 1) / 256f)
+                data.progress["can29"] = target + 1
+                if (target % 16 == 15) {
+                    ui.detail("Cible 0x%02X".format(target), (target + 1) / 256f)
+                    save()
+                }
             }
         } finally {
             at("ATST32")
             setProto(vehicleProto)
             aim = null
         }
+        val n = found()
         data.flags["can29"] = n.toString()
         ui.line(if (n > 0) "✔ $n calculateur(s) en 29 bits" else "✔ Rien en 29 bits")
     }
@@ -571,7 +620,13 @@ class Explorer(
                 for (i in (data.progress[key] ?: 0) until list.size) {
                     val adr = list[i]
                     ui.detail("Réveil $pass 0x%02X · %d/%d".format(adr, i + 1, list.size), (i + 1f) / list.size)
-                    if (data.ecus.containsKey("K%02X".format(adr))) { data.progress[key] = i + 1; continue }
+                    val known = data.ecus["K%02X".format(adr)]
+                    if (known != null) {
+                        // Déjà trouvé : ses lectures reprennent là où une exploration arrêtée les avait laissées.
+                        if ((data.progress["kx:${known.key}"] ?: 0) < K_READS.size && kInit(adr, slowInit).first) kRead(known, adr, pass)
+                        data.progress[key] = i + 1
+                        continue
+                    }
                     val (ok, text) = kInit(adr, slowInit)
                     if (!ok && i == 0 && text.contains("?")) { ui.line("Le boîtier ne sait pas réveiller la ligne K : étape sautée"); data.progress[key] = list.size; break }
                     if (ok) kExplore(adr, pass)
@@ -605,18 +660,34 @@ class Explorer(
         }
         data.ecus[t.key] = t
         ui.line("🟢 Ligne K 0x%02X répond (réveil %s)".format(adr, pass))
-        val reqs = (0x80..0x9F).map { "1A%02X".format(it) } + (0x00..0xFF).map { "21%02X".format(it) } + listOf("1800FF00", "1802FF00")
+        kRead(t, adr, pass)
+    }
+
+    /** Lectures faites à chaque calculateur de la ligne K : identification, blocs de données, codes défaut. */
+    private val K_READS = (0x80..0x9F).map { "1A%02X".format(it) } + (0x00..0xFF).map { "21%02X".format(it) } + listOf("1800FF00", "1802FF00")
+
+    /**
+     * Lectures d'un calculateur de la ligne K réveillé à [adr], reprises là où une exploration arrêtée les avait laissées
+     * (avancement « kx:<calculateur> »). Session retombée sans nouveau réveil possible : le calculateur est laissé là.
+     */
+    private suspend fun kRead(t: Ecu, adr: Int, pass: String) {
+        val key = "kx:${t.key}"
+        val start = (data.progress[key] ?: 0).coerceIn(0, K_READS.size)
+        if (start > 0) ui.line("↩️ Ligne K 0x%02X : reprise des lectures à %d/%d".format(adr, start, K_READS.size))
         var mute = 0
-        for (req in reqs) {
+        for (i in start until K_READS.size) {
+            val req = K_READS[i]
             val r = ask(t, req)
             if (data.note(t.key, req, r) == "ok" && req.startsWith("1A")) {
                 val body = r.payload.drop(2).toIntArray()
                 if (Explore.isText(body)) ui.line("   $req → ${Explore.readable(body)}")
             }
+            data.progress[key] = i + 1
+            save()
             if (r.state == AnswerState.Rien) {
                 if (++mute >= 8) {
                     mute = 0
-                    if (!kInit(adr, pass == "lent").first) break // session retombée et pas de nouveau réveil
+                    if (!kInit(adr, pass == "lent").first) { data.progress[key] = K_READS.size; break } // session retombée et pas de nouveau réveil
                 }
             } else mute = 0
         }
@@ -697,34 +768,39 @@ class Explorer(
         }
     }
 
-    private suspend fun busMap() {
+    /** Durée d'écoute de chaque tranche de 16 identifiants pour la carte du bus (réduite dans les tests). */
+    internal var busWindowMs = 1200L
+
+    internal suspend fun busMap() {
         if (!e.isCan || !e.is11bit) { ui.line("Bus CAN 11 bits non accessible sur cette voiture : étape sans objet"); return }
         if (data.flags["bus"] != null) { ui.line("✔ Déjà fait : ${data.bus.size} identifiants actifs"); return }
         ext(null) // l'adressage étendu filtrerait l'écoute (seules les trames commençant par F1 passeraient)
         setProto(base11)
-        val all = mutableListOf<Pair<Int, IntArray>>()
-        val ms = 1200L
-        for (base in 0x000 until 0x800 step 0x10) {
+        val ms = busWindowMs
+        // Chaque tranche écoutée est enregistrée aussitôt : une écoute interrompue reprend à la tranche suivante,
+        // et ses trames s'ajoutent au fichier de l'écoute interrompue.
+        val start = (data.progress["bus"] ?: 0).coerceIn(0, 0x800) / 0x10 * 0x10
+        val canDir = File(dir, "can")
+        val csv = (if (start > 0) canDir.listFiles { f -> f.name.endsWith("_carto.csv") }?.maxByOrNull { it.name } else null)
+            ?: File(canDir, "${stampFile()}_carto.csv").also { f -> runCatching { canDir.mkdirs(); f.writeText("id,hex\n") } }
+        if (start in 0x010..0x7F0) ui.line("↩️ Reprise à l'adresse 0x%03X : %d déjà trouvé(s)".format(start, data.bus.size))
+        for (base in start until 0x800 step 0x10) {
             ui.detail("Écoute 0x%03X-0x%03X".format(base, base + 15), (base + 16) / 2048f)
-            val frames = e.monitor(listOf((base until base + 0x10).toList() to ms))
+            val frames = e.monitor(listOf((base until base + 0x10).toList() to ms)).toSortedMap()
             headers = false; aim = null
-            for ((id, list) in frames) for (d in list) all += id to d
-        }
-        val byId = all.groupBy({ it.first }, { it.second })
-        for ((id, list) in byId) {
-            data.bus[id] = BusId(list.size, Math.round(list.size / (ms / 1000.0) * 100) / 100.0, Explore.hex(list.last()))
-            val moving = list.first().indices.filter { i -> list.map { it.getOrNull(i) }.toSet().size > 1 }
-            ui.line("0x%03X  %.1f Hz  %s  bougent : %s".format(id, list.size / (ms / 1000.0), Explore.hex(list.last()), moving.joinToString(" ").ifEmpty { "—" }))
-        }
-        data.flags["bus"] = byId.size.toString()
-        runCatching {
-            File(dir, "can").mkdirs()
-            File(dir, "can/${stampFile()}_carto.csv").bufferedWriter().use { w ->
-                w.write("id,hex\n")
-                for ((id, d) in all) w.write("%03X,%s\n".format(id, Explore.hex(d)))
+            for ((id, list) in frames) {
+                data.bus[id] = BusId(list.size, Math.round(list.size / (ms / 1000.0) * 100) / 100.0, Explore.hex(list.last()))
+                val moving = list.first().indices.filter { i -> list.map { it.getOrNull(i) }.toSet().size > 1 }
+                ui.line("0x%03X  %.1f Hz  %s  bougent : %s".format(id, list.size / (ms / 1000.0), Explore.hex(list.last()), moving.joinToString(" ").ifEmpty { "—" }))
             }
+            if (frames.isNotEmpty()) runCatching {
+                csv.appendText(frames.entries.joinToString("") { (id, list) -> list.joinToString("") { "%03X,%s\n".format(id, Explore.hex(it)) } })
+            }
+            data.progress["bus"] = base + 0x10
+            save()
         }
-        ui.line("✔ ${byId.size} identifiants actifs sur le bus")
+        data.flags["bus"] = data.bus.size.toString()
+        ui.line("✔ ${data.bus.size} identifiants actifs sur le bus")
     }
 
     /** Instantané : tous les blocs constructeur + les références OBD, pour la corrélation. */
@@ -735,13 +811,19 @@ class Explorer(
         for (g in Explore.REFERENCE_GROUPS) refs += obdValues(g)
         val values = LinkedHashMap<String, String>()
         val opened = HashSet<String>()
-        for ((c, req) in blocks) {
-            val t = data.ecus.getValue(c)
-            if (opened.add(c)) openSession(t)
-            val a = ask(t, req)
-            if (a.ok) { values["$c:$req"] = Explore.hex(a.payload); data.note(c, req, a) }
+        var complete = false
+        try {
+            for ((c, req) in blocks) {
+                val t = data.ecus.getValue(c)
+                if (opened.add(c)) openSession(t)
+                val a = ask(t, req)
+                if (a.ok) { values["$c:$req"] = Explore.hex(a.payload); data.note(c, req, a) }
+            }
+            complete = true
+        } finally {
+            // Relevé interrompu : les blocs déjà lus restent un instantané valable pour la corrélation.
+            if (complete || values.isNotEmpty()) data.addSnapshot(Snapshot(ExplorerData.stamp(), moment, refs, values))
         }
-        data.addSnapshot(Snapshot(ExplorerData.stamp(), moment, refs, values))
         ui.line("✔ ${values.size} blocs relevés · ${data.history.size} instantané(s) pour la corrélation")
     }
 

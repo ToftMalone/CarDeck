@@ -2,6 +2,7 @@ package com.cardeck.app.explorer
 
 import com.cardeck.app.obd.Elm327
 import com.cardeck.app.obd.ObdTransport
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -26,26 +27,50 @@ private fun text(s: String) = s.map { "%02X".format(it.code) }.joinToString(" ")
 /** Calculateur factice : réponses aux requêtes (charge utile, sans PCI). */
 private class FakeEcu(val rx: String, val answers: Map<String, String>, val unknown: (String) -> String?)
 
-/** Voiture factice façon Swift : calculateurs à +0x10 (sauf le moteur), KWP et UDS. */
-private class FakeCar(private val ecus: Map<String, FakeEcu>, private val broadcast: Map<String, String>) : ObdTransport {
+/** Trame en adressage BMW : adresse du testeur (F1) en premier octet, puis le message (une seule trame). */
+private fun bmwFrame(rx: String, payload: String): String {
+    val b = payload.split(" ").filter { it.isNotEmpty() }
+    require(b.size <= 6)
+    return "$rx F1 %02X ".format(b.size) + b.joinToString(" ")
+}
+
+/**
+ * Voiture factice façon Swift : calculateurs à +0x10 (sauf le moteur), KWP et UDS. Calculateurs « BMWxx » : adressage BMW
+ * (demandes sur 6F1, adresse réglée par AT CEA). [bus] : trames vues pendant l'écoute (ATMA).
+ */
+private class FakeCar(private val ecus: Map<String, FakeEcu>, private val broadcast: Map<String, String>, private val bus: String = "") : ObdTransport {
     override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
     override suspend fun open() {}
     val sent = mutableListOf<String>()
+    /** Commande pendant laquelle on touche « Arrêter » (une seule fois). */
+    var stopAt: String? = null
+    /** Adresses BMW interrogées par une demande de présence (3E00). */
+    val bmwProbes = mutableListOf<Int>()
     private var header = "7DF"
+    private var cea: Int? = null
     override suspend fun send(data: ByteArray) {
         val cmd = String(data).trim()
         sent += cmd
+        if (cmd == stopAt) { stopAt = null; throw CancellationException("Arrêter") }
         val r = when {
-            cmd == "ATZ" -> "ELM327 v1.5"
+            cmd == "ATZ" -> { header = "7DF"; cea = null; "ELM327 v1.5" }
             cmd == "ATDPN" -> "A6"
             cmd == "ATDP" -> "AUTO, ISO 15765-4 (CAN 11/500)"
             cmd == "ATFI" || cmd == "ATSI" -> "BUS INIT: ...ERROR"
+            cmd == "ATMA" -> bus
             cmd.startsWith("ATSH") -> { header = cmd.removePrefix("ATSH"); "OK" }
+            cmd.startsWith("ATCEA") -> { cea = cmd.removePrefix("ATCEA").takeIf { it.isNotEmpty() }?.toInt(16); "OK" }
             cmd.startsWith("AT") -> "OK"
             else -> {
                 val req = if (cmd.length % 2 == 1) cmd.dropLast(1) else cmd
-                if (header == "7DF") broadcast[req]?.let { frames("7E8", it) } ?: "NO DATA"
-                else ecus[header]?.let { e -> (e.answers[req] ?: e.unknown(req))?.let { frames(e.rx, it) } } ?: "NO DATA"
+                when (header) {
+                    "7DF" -> broadcast[req]?.let { frames("7E8", it) } ?: "NO DATA"
+                    "6F1" -> cea?.let { a ->
+                        if (req == "3E00") bmwProbes += a
+                        ecus["BMW%02X".format(a)]?.let { e -> (e.answers[req] ?: e.unknown(req))?.let { bmwFrame(e.rx, it) } }
+                    } ?: "NO DATA"
+                    else -> ecus[header]?.let { e -> (e.answers[req] ?: e.unknown(req))?.let { frames(e.rx, it) } } ?: "NO DATA"
+                }
             }
         }
         incoming.trySend("$r\r\r>".toByteArray())
@@ -61,6 +86,8 @@ private class FakeKCar : ObdTransport {
     override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
     override suspend fun open() {}
     val sent = mutableListOf<String>()
+    /** Commande pendant laquelle on touche « Arrêter » (une seule fois). */
+    var stopAt: String? = null
     private var iia = 0x33
     private var target = 0x33
     private var awake = false
@@ -72,6 +99,7 @@ private class FakeKCar : ObdTransport {
     override suspend fun send(data: ByteArray) {
         val cmd = String(data).trim()
         sent += cmd
+        if (cmd == stopAt) { stopAt = null; throw CancellationException("Arrêter") }
         val r = when {
             cmd == "ATZ" -> "ELM327 v1.5"
             cmd == "ATDPN" -> "A6"
@@ -180,8 +208,11 @@ class ExplorerTest {
         assertEquals("temp_eau ≈ octet − 40", c.formula)
     }
 
-    private fun swift(speed: Int = 0) = FakeCar(
-            ecus = mapOf(
+    private fun swift(speed: Int = 0, echo: Boolean = false) = FakeCar(
+            ecus = (if (echo) mapOf(
+                // Écho : adresse sans calculateur qui renvoie la réponse du moteur (7E8), à un écart inhabituel.
+                "700" to FakeEcu("7E8", mapOf("3E00" to "7E 00")) { null },
+            ) else emptyMap()) + mapOf(
                 // Moteur KWP2000 sur CAN (écart +8) : refuse 3E00 mais répond.
                 "7E0" to FakeEcu("7E8", mapOf("3E00" to "7F 3E 11", "1081" to "50 81", "1A90" to "5A 90 " + text("TSMZC33S000123456"), "2100" to "61 00 01 02 03 04 05 06 07 08 7D 0A", "1800FF00" to "58 00")) { r ->
                     when { r.startsWith("21") -> "7F 21 12"; r.startsWith("1A") -> "7F 1A 12"; r.startsWith("23") -> "7F 23 11"; else -> null }
@@ -242,6 +273,8 @@ class ExplorerTest {
         assertEquals(data.progress, back.progress)
         assertEquals(data.history, back.history)
         assertEquals(data.flags, back.flags)
+        assertEquals(data.can11Seen, back.can11Seen)
+        assertEquals(mapOf(0x776 to listOf(0x786), 0x793 to listOf(0x7A3), 0x7E0 to listOf(0x7E8)), back.can11Seen.toMap())
 
         // Deuxième passage : reprise, rien n'est refait sauf la tranche UDS suivante.
         val before = car.sent.size
@@ -309,5 +342,151 @@ class ExplorerTest {
 
     @Test fun ligneKAdresseHabituelle() {
         assertEquals("K 10", Ecu("K10", Bus.K, 0x10, 0x10, "kwp").label)
+    }
+
+    @Test fun echosCan11() {
+        // Écho (0x700) et moteur (0x7E0) répondent tous deux de 0x7E8 : seul l'écart habituel (+8) est gardé.
+        assertEquals(setOf(0x700), Explore.can11Artefacts(mapOf(0x700 to listOf(0x7E8), 0x7E0 to listOf(0x7E8), 0x776 to listOf(0x786))))
+        // Sans écart habituel, rien n'est écarté.
+        assertEquals(emptySet<Int>(), Explore.can11Artefacts(mapOf(0x700 to listOf(0x7E8), 0x701 to listOf(0x7E8))))
+        // Écarté dès que l'adresse à l'écart habituel arrive, et toujours écarté quand d'autres réponses s'ajoutent.
+        val seen = sortedMapOf(0x700 to listOf(0x7E8))
+        assertTrue(Explore.can11Artefacts(seen).isEmpty())
+        seen[0x7E0] = listOf(0x7E8)
+        assertEquals(setOf(0x700), Explore.can11Artefacts(seen))
+        seen[0x7F0] = listOf(0x7E8, 0x7F8)
+        assertEquals(setOf(0x700, 0x7F0), Explore.can11Artefacts(seen))
+    }
+
+    /** Adresses essayées par la recherche CAN 11 bits (l'en-tête est réglé deux commandes avant le filtre ATCM600). */
+    private fun probed11(s: List<String>) = s.indices.filter { s[it] == "ATCM600" }.map { s[it - 2].removePrefix("ATSH").toInt(16) }
+
+    @Test fun arretPendantLaRechercheCan11(): Unit = runBlocking {
+        val car = swift(echo = true)
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("arret11").toFile()
+        val data = ExplorerData()
+        data.flags["bus"] = "0"
+        data.flags["k"] = "0"
+        val ex = Explorer(e, data, dir, NoUi())
+        assertTrue(ex.prepare())
+        // « Arrêter » à l'adresse 0x7C0 : l'écho 0x700, 0x776 et 0x793 sont déjà trouvés, le moteur (0x7E0) pas encore.
+        car.stopAt = "ATSH7C0"
+        val stopped = try { ex.stationary("test", "Swift"); false } catch (c: CancellationException) { true }
+        assertTrue(stopped)
+        assertEquals(0x7BF, probed11(car.sent).max())
+        val saved = ExplorerData.load(File(dir, "decouvertes.json"))
+        assertEquals(setOf("700", "776", "793"), saved.ecus.keys)
+        assertEquals("kwp", saved.ecus.getValue("776").proto)
+        assertEquals("uds", saved.ecus.getValue("793").proto)
+        assertEquals(0x7C0, saved.progress["can11"])
+        assertEquals(data.can11Seen, saved.can11Seen)
+        assertNull(saved.flags["can11"])
+
+        // Relance : la recherche reprend à 0x7C0, trouve le moteur et écarte l'écho, puis le balayage va au bout.
+        val before = car.sent.size
+        val ui = NoUi()
+        Explorer(e, saved, dir, ui).also { assertTrue(it.prepare()) }.stationary("test", "Swift")
+        assertEquals(0x7C0, probed11(car.sent.subList(before, car.sent.size)).min())
+        assertTrue(ui.lines.contains("↩️ Reprise à l'adresse 0x7C0 : 3 déjà trouvé(s)"))
+        assertTrue(ui.lines.contains("   0x700 écarté : écho d'un autre calculateur"))
+        assertEquals(setOf("7E0", "776", "793"), saved.ecus.keys)
+        assertEquals("700", saved.flags["artefacts"])
+        assertEquals("4", saved.flags["can11"])
+        assertTrue(saved.answers.containsKey("7E0:2100"))
+        dir.deleteRecursively()
+    }
+
+    @Test fun arretPendantLaRechercheBmw(): Unit = runBlocking {
+        // Moteur (12), freins (29) et clé (40) en adressage BMW ; tout autre service est refusé (non pris en charge).
+        fun bmw(rx: String) = FakeEcu(rx, mapOf("3E00" to "7E 00", "1081" to "50 81", "1800FF00" to "58 00")) { r -> "7F ${r.take(2)} 11" }
+        val car = FakeCar(
+            mapOf("BMW12" to bmw("612"), "BMW29" to bmw("629"), "BMW40" to bmw("640")),
+            mapOf("0100" to "41 00 BE 3F A8 13", "03" to "43 00", "07" to "47 00", "0A" to "4A 00"),
+        )
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("arretbmw").toFile()
+        val data = ExplorerData()
+        data.flags["bus"] = "0"
+        data.flags["k"] = "0"
+        data.progress["22bmw:BMW12"] = 0x2000 // mesures du moteur : déjà balayées
+        val ex = Explorer(e, data, dir, NoUi())
+        assertTrue(ex.prepare())
+        // « Arrêter » à l'adresse 30 : le moteur (12) et les freins (29) sont déjà trouvés.
+        car.stopAt = "ATCEA30"
+        val stopped = try { ex.stationary("test", "135i"); false } catch (c: CancellationException) { true }
+        assertTrue(stopped)
+        val saved = ExplorerData.load(File(dir, "decouvertes.json"))
+        assertEquals(setOf("BMW12", "BMW29"), saved.ecus.keys)
+        assertEquals(0x629, saved.ecus.getValue("BMW29").rx)
+        assertEquals("kwp", saved.ecus.getValue("BMW29").proto)
+        assertNull(saved.flags["bmw"])
+
+        // Relance : la recherche reprend à l'adresse 30, sans réinterroger les adresses déjà essayées.
+        val before = car.bmwProbes.size
+        Explorer(e, saved, dir, NoUi()).also { assertTrue(it.prepare()) }.stationary("test", "135i")
+        val again = car.bmwProbes.drop(before)
+        assertEquals(0x30, again.first())
+        assertTrue(again.none { it < 0x30 })
+        assertEquals(setOf("BMW12", "BMW29", "BMW40"), saved.ecus.keys)
+        assertEquals("3", saved.flags["bmw"])
+        dir.deleteRecursively()
+    }
+
+    @Test fun arretPendantLaCarteDuBus(): Unit = runBlocking {
+        val car = FakeCar(emptyMap(), mapOf("0100" to "41 00 BE 3F A8 13"), bus = "1A0 01 02\r1A0 01 03\r3B4 00 11 22 33\r")
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("arretbus").toFile()
+        val data = ExplorerData()
+        val ex = Explorer(e, data, dir, NoUi())
+        assertTrue(ex.prepare())
+        ex.busWindowMs = 5
+        // « Arrêter » pendant l'écoute de la tranche 0x3B0 : la tranche 0x1A0 est déjà écoutée.
+        car.stopAt = "ATCF3B0"
+        val stopped = try { ex.busMap(); false } catch (c: CancellationException) { true }
+        assertTrue(stopped)
+        ex.save(true) // (fait par le balayage à l'arrêt quand on l'arrête)
+        assertEquals(setOf(0x1A0), data.bus.keys)
+        assertEquals(0x3B0, data.progress["bus"])
+
+        // Relance : l'écoute reprend à la tranche 0x3B0, et ses trames s'ajoutent au même fichier.
+        val back = ExplorerData.load(File(dir, "decouvertes.json"))
+        val before = car.sent.size
+        Explorer(e, back, dir, NoUi()).also { it.busWindowMs = 5 }.busMap()
+        assertEquals("ATCF3B0", car.sent.subList(before, car.sent.size).first { it.startsWith("ATCF") })
+        assertEquals(setOf(0x1A0, 0x3B4), back.bus.keys)
+        assertEquals(2, back.bus.getValue(0x1A0).seen)
+        assertEquals("2", back.flags["bus"])
+        assertEquals(listOf("id,hex", "1A0,0102", "1A0,0103", "3B4,00112233"), File(dir, "can").listFiles()!!.single().readLines())
+        dir.deleteRecursively()
+    }
+
+    @Test fun arretPendantLesLecturesLigneK(): Unit = runBlocking {
+        val car = FakeKCar()
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("arretk").toFile()
+        val data = ExplorerData()
+        // « Arrêter » pendant les lectures de l'ABS, au bloc 21 50 (113e lecture sur 290).
+        car.stopAt = "2150"
+        val stopped = try { Explorer(e, data, dir, NoUi()).findK(); false } catch (c: CancellationException) { true }
+        assertTrue(stopped)
+        assertTrue(data.answers.containsKey("K03:2101"))
+        assertEquals(32 + 0x50, data.progress["kx:K03"])
+
+        // Relance : nouveau réveil, puis les lectures reprennent au bloc 21 50, sans relire les précédentes.
+        val before = car.sent.size
+        val ui = NoUi()
+        Explorer(e, data, dir, ui).findK()
+        val again = car.sent.subList(before, car.sent.size)
+        assertTrue(again.containsAll(listOf("2150", "21FF", "1800FF00", "1802FF00")))
+        assertTrue(again.none { it == "2101" || it == "1A8A" })
+        assertTrue(ui.lines.contains("↩️ Ligne K 0x03 : reprise des lectures à 112/290"))
+        assertEquals(290, data.progress["kx:K03"])
+        assertEquals("1", data.flags["k"])
+        dir.deleteRecursively()
     }
 }

@@ -145,6 +145,9 @@ Voiture hors CAN : étape sans objet	Car not on CAN: step not applicable	Auto oh
 ✔ Déjà fait : {} calculateur(s)	✔ Already done: {} ECU(s)	✔ Bereits erledigt: {} Steuergerät(e)	✔ Уже выполнено: блоков {}	✔ Ya hecho: {} centralita(s)
 Adresse 0x{} · {} trouvée(s)	Address 0x{} · {} found	Adresse 0x{} · {} gefunden	Адрес 0x{} · найдено {}	Dirección 0x{} · {} encontrada(s)
    0x{} → 0x{} (écart +0x{}) · {}	   0x{} → 0x{} (offset +0x{}) · {}	   0x{} → 0x{} (Abstand +0x{}) · {}	   0x{} → 0x{} (смещение +0x{}) · {}	   0x{} → 0x{} (diferencia +0x{}) · {}
+↩️ Reprise à l'adresse 0x{} : {} déjà trouvé(s)	↩️ Resuming at address 0x{}: {} already found	↩️ Fortsetzung bei Adresse 0x{}: {} bereits gefunden	↩️ Продолжение с адреса 0x{}: уже найдено {}	↩️ Reanudación en la dirección 0x{}: {} ya encontrado(s)
+   0x{} écarté : écho d'un autre calculateur	   0x{} discarded: echo of another ECU	   0x{} verworfen: Echo eines anderen Steuergeräts	   0x{} отброшен: эхо другого блока	   0x{} descartado: eco de otra centralita
+↩️ Ligne K 0x{} : reprise des lectures à {}/{}	↩️ K-line 0x{}: resuming reads at {}/{}	↩️ K-Leitung 0x{}: Lesen wird bei {}/{} fortgesetzt	↩️ K-линия 0x{}: продолжение чтения с {}/{}	↩️ Línea K 0x{}: reanudación de las lecturas en {}/{}
 ✔ {} calculateur(s) en CAN 11 bits	✔ {} ECU(s) on 11-bit CAN	✔ {} Steuergerät(e) auf CAN 11 Bit	✔ Блоков на CAN 11 бит: {}	✔ {} centralita(s) en CAN 11 bits
 ✔ Déjà vérifié	✔ Already checked	✔ Bereits geprüft	✔ Уже проверено	✔ Ya comprobado
 🟢 29 bits : cible 0x{} → 0x{} · {}	🟢 29-bit: target 0x{} → 0x{} · {}	🟢 29 Bit: Ziel 0x{} → 0x{} · {}	🟢 29 бит: цель 0x{} → 0x{} · {}	🟢 29 bits: destino 0x{} → 0x{} · {}
