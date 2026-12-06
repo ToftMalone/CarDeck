@@ -89,6 +89,8 @@ class ExplorerData {
     fun report(vehicle: String, version: String, driveRows: List<Map<String, Double>> = emptyList()): String {
         val sb = StringBuilder()
         fun a(s: String = "") = sb.append(s).append('\n')
+        // Profil Hyundai / Kia : décodages connus de la marque (sur une autre marque, ces mêmes blocs veulent dire autre chose).
+        val hk = HyundaiKia.concerns(flags["marque"])
         a("# Rapport d'exploration — $vehicle")
         a()
         a("Généré le ${SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE).format(Date())} par CarDeck $version, en lecture seule.")
@@ -103,12 +105,13 @@ class ExplorerData {
             for ((k, e) in ecus) {
                 val rx = when (e.bus) { Bus.Can11, Bus.Bmw -> "%03X".format(e.rx); Bus.Can29 -> "%08X".format(e.rx); Bus.K -> "%02X".format(e.rx) }
                 val link = when (e.bus) { Bus.Can11 -> "CAN 11 bits"; Bus.Can29 -> "CAN 29 bits"; Bus.K -> "ligne K"; Bus.Bmw -> "CAN 11 bits, adressage BMW (6F1)" }
-                a("| `$k` | `$rx` | $link | ${e.proto.uppercase()} | ${names[k]?.let { "**$it**" } ?: "*à identifier*"} |")
+                val usual = if (hk && e.bus == Bus.Can11) HyundaiKia.ecuName(e.tx)?.let { "*à identifier (d'habitude : $it chez Hyundai / Kia)*" } else null
+                a("| `$k` | `$rx` | $link | ${e.proto.uppercase()} | ${names[k]?.let { "**$it**" } ?: usual ?: "*à identifier*"} |")
             }
         }
         flags["artefacts"]?.takeIf { it.isNotBlank() }?.let { a(); a("Adresses fonctionnelles / échos écartés : $it") }
         a()
-        a("Recherche : CAN 11 bits ${done("can11")} · CAN 29 bits ${done("can29")} · ligne K ${done("k")}")
+        a("Recherche : CAN 11 bits ${done("can11")} · CAN 29 bits ${done("can29")} · ligne K ${done("k")}" + if (hk) " · adresses Hyundai / Kia ${done("hk")}" else "")
 
         a(); a("## Ce que chaque calculateur accepte de donner"); a()
         val perEcu = answers.keys.groupBy { it.substringBefore(':') }
@@ -132,6 +135,24 @@ class ExplorerData {
                 val n = ((distinct[k] ?: mutableSetOf()) + e.hex).size
                 val state = if (n > 1 || e.changed) "🟢 vivant ($n valeurs)" else "figé (pour l'instant)"
                 a("| `$k` | ${body.size} | $state | `${body.joinToString(" ") { "%02X".format(it) }.take(47)}` |")
+            }
+        }
+
+        val decoded = if (hk) HyundaiKia.FIELDS.keys.filter { answers.containsKey(it) } else emptyList()
+        if (decoded.isNotEmpty()) {
+            a(); a("## Mesures décodées (formules Hyundai / Kia connues)"); a()
+            a("Formules relevées sur des Picanto TA, **à confirmer sur cette voiture** : la colonne OBD donne la même grandeur en OBD standard, " +
+                "lue au même relevé quand il y en a un. Octets comptés à partir de 0 après l'écho de la requête.")
+            a()
+            a("| Mesure | Bloc | Octets | Formule | Valeur | OBD standard |")
+            a("|---|---|---|---|---|---|")
+            for (key in decoded) {
+                val snap = history.lastOrNull { it.blocks.containsKey(key) }
+                val hex = snap?.blocks?.get(key) ?: answers.getValue(key).hex
+                for ((f, v) in HyundaiKia.decode(key, Explore.bytes(hex))) {
+                    val ref = f.obd?.let { snap?.refs?.get(it) }
+                    a("| ${f.name} | `$key` | ${f.bytes} | ${f.formula} | ${f.text(v)} | ${ref?.let { f.text(it) } ?: "—"} |")
+                }
             }
         }
 
@@ -182,6 +203,15 @@ class ExplorerData {
             a(); a("## Bus CAN — ${bus.size} identifiants actifs"); a()
             a("| Identifiant | Fréquence | Dernière valeur |"); a("|---|---|---|")
             bus.forEach { (id, b) -> a("| `0x%03X` | ${b.hz} Hz | `${b.last}` |".format(id)) }
+            val known = if (hk) bus.filterKeys { it in HyundaiKia.BUS_NAMES } else emptyMap()
+            if (known.isNotEmpty()) {
+                a(); a("### Trames connues (matrice CAN Hyundai / Kia, à confirmer)"); a()
+                a("| Identifiant | Trame | Grandeurs (dernière trame) |"); a("|---|---|---|")
+                for ((id, b) in known) {
+                    val values = HyundaiKia.busValues(id, Explore.bytes(b.last)).joinToString(" · ") { "${it.name} ${it.text()}" }
+                    a("| `0x${"%03X".format(id)}` | ${HyundaiKia.BUS_NAMES[id]} | ${values.ifEmpty { "—" }} |")
+                }
+            }
         }
         val before = faults["avant"]
         val after = faults["apres"]

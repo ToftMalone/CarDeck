@@ -58,6 +58,40 @@ class I18nTest {
     }
 
     @Test
+    fun explorateurHyundaiKia() {
+        assertEquals("Known Hyundai / Kia ECUs", en("Calculateurs Hyundai / Kia connus"))
+        assertEquals("Known Hyundai / Kia addresses · 0x7E0 · 1/19", en("Adresses Hyundai / Kia connues · 0x7E0 · 1/19"))
+        assertEquals("🟢 0x7E0 → 0x7E8 · Engine · KWP", en("🟢 0x7E0 → 0x7E8 · Moteur · KWP"))
+        assertEquals("🟢 0x7C6 → 0x7CE · Instrument cluster · UDS", en("🟢 0x7C6 → 0x7CE · Combiné d'instruments · UDS"))
+        assertEquals("🟢 0x7E2 → 0x7EA · Known Hyundai / Kia address · UDS", en("🟢 0x7E2 → 0x7EA · Adresse connue Hyundai / Kia · UDS"))
+        assertEquals("── 7E0 · known Hyundai / Kia blocks and identifiers", en("── 7E0 · blocs et identifiants connus Hyundai / Kia"))
+        assertEquals("✔ 2 ECU(s) at Hyundai / Kia addresses", en("✔ 2 calculateur(s) aux adresses Hyundai / Kia"))
+        assertEquals("📐 Engine speed: 567 rpm (OBD: 567 rpm)", en("📐 Régime : 567 tr/min (OBD : 567 tr/min)"))
+        assertEquals("📐 Target idle speed: 970 rpm", en("📐 Régime de ralenti visé : 970 tr/min"))
+        assertEquals("📐 Manifold pressure (MAP): 65,8 kPa (OBD: 66,0 kPa)", en("📐 Pression collecteur (MAP) : 65,8 kPa (OBD : 66,0 kPa)"))
+        assertEquals("📐 Oil temp.: 116,3 °C", en("📐 Temp. huile : 116,3 °C"))
+        assertEquals("📐 Front left wheel: 15 km/h (OBD: 15 km/h)", en("📐 Roue avant gauche : 15 km/h (OBD : 15 km/h)"))
+        assertEquals("📐 Engine speed: 779 rpm (bus 0x316)", en("📐 Régime : 779 tr/min (bus 0x316)"))
+        I18n.lang = Lang.Ru
+        assertEquals("📐 Обороты: 567 об/мин (OBD: 567 об/мин)", tr("📐 Régime : 567 tr/min (OBD : 567 tr/min)"))
+        assertEquals("📐 Заднее правое колесо: 15 км/ч (OBD: 15 км/ч)", tr("📐 Roue arrière droite : 15 km/h (OBD : 15 km/h)"))
+        I18n.lang = Lang.De
+        assertEquals("📐 Kühlmitteltemp.: 86,3 °C (Bus 0x329)", tr("📐 Temp. liquide : 86,3 °C (bus 0x329)"))
+        // Toutes les lignes de l'étape, dans toutes les langues.
+        val fr = listOf(
+            "Calculateurs Hyundai / Kia connus", "Adresses Hyundai / Kia connues · 0x7D1 · 2/19", "🟢 0x7D4 → 0x7DC · Direction assistée · KWP",
+            "🟢 0x770 → 0x778 · Habitacle · UDS", "🟢 0x7B3 → 0x7BB · Climatisation · UDS", "── 7D1 · blocs et identifiants connus Hyundai / Kia",
+            "✔ 1 calculateur(s) aux adresses Hyundai / Kia", "📐 Temp. admission : 42,8 °C (OBD : 42,0 °C)", "📐 Roue avant droite : 0 km/h (OBD : 0 km/h)",
+            "📐 Roue arrière gauche : 0 km/h", "📐 Régime de ralenti visé : 870 tr/min", "📐 Vitesse : 50 km/h (bus 0x316)",
+        )
+        for (l in Lang.entries.drop(1)) {
+            I18n.lang = l
+            val missing = fr.filter { tr(it) == it || tr(it).contains(Regex("connu|Roue|ralenti|calculateur|Habitacle|Direction|Vitesse|tr/min|admission :")) }
+            assertTrue("${l.code} : $missing", missing.isEmpty())
+        }
+    }
+
+    @Test
     fun pluriels() {
         assertEquals("Backup CarDeck.cdbak saved · 2 vehicles, 1 trip", en("Sauvegarde CarDeck.cdbak enregistrée · 2 véhicules, 1 trajet"))
         I18n.lang = Lang.Ru

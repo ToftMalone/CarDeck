@@ -173,6 +173,24 @@ Adresse BMW 0x{} · {} trouvée(s)	BMW address 0x{} · {} found	BMW-Adresse 0x{}
 ✔ Aucun calculateur BMW	✔ No BMW ECU	✔ Kein BMW-Steuergerät	✔ Блоков BMW нет	✔ Ninguna centralita BMW
 ✔ {} calculateur(s) BMW	✔ {} BMW ECU(s)	✔ {} BMW-Steuergerät(e)	✔ Блоков BMW: {}	✔ {} centralita(s) BMW
 Aucun moteur BMW trouvé : étape sans objet	No BMW engine found: step not applicable	Kein BMW-Motor gefunden: Schritt entfällt	Двигатель BMW не найден: шаг пропущен	Ningún motor BMW encontrado: paso no aplicable
+Calculateurs Hyundai / Kia connus	Known Hyundai / Kia ECUs	Bekannte Hyundai/Kia-Steuergeräte	Известные блоки Hyundai / Kia	Centralitas conocidas de Hyundai / Kia
+Adresses Hyundai / Kia connues	Known Hyundai / Kia addresses	Bekannte Hyundai/Kia-Adressen	Известные адреса Hyundai / Kia	Direcciones conocidas de Hyundai / Kia
+Adresse connue Hyundai / Kia	Known Hyundai / Kia address	Bekannte Hyundai/Kia-Adresse	Известный адрес Hyundai / Kia	Dirección conocida de Hyundai / Kia
+Airbags	Airbags	Airbags	Подушки безопасности	Airbags
+Combiné d'instruments	Instrument cluster	Kombiinstrument	Щиток приборов	Cuadro de instrumentos
+Habitacle	Body control (cabin)	Innenraum (Karosserie)	Салон (кузов)	Habitáculo
+blocs et identifiants connus Hyundai / Kia	known Hyundai / Kia blocks and identifiers	bekannte Hyundai/Kia-Blöcke und -Kennungen	известные блоки и идентификаторы Hyundai / Kia	bloques e identificadores conocidos de Hyundai / Kia
+✔ {} calculateur(s) aux adresses Hyundai / Kia	✔ {} ECU(s) at Hyundai / Kia addresses	✔ {} Steuergerät(e) an Hyundai/Kia-Adressen	✔ Блоков по адресам Hyundai / Kia: {}	✔ {} centralita(s) en las direcciones de Hyundai / Kia
+📐 {} : {} (OBD : {})	📐 {}: {} (OBD: {})	📐 {}: {} (OBD: {})	📐 {}: {} (OBD: {})	📐 {}: {} (OBD: {})
+📐 {} : {} (bus 0x{})	📐 {}: {} (bus 0x{})	📐 {}: {} (Bus 0x{})	📐 {}: {} (шина 0x{})	📐 {}: {} (bus 0x{})
+📐 {} : {}	📐 {}: {}	📐 {}: {}	📐 {}: {}	📐 {}: {}
+{} tr/min	{} rpm	{} U/min	{} об/мин	{} rpm
+{} °C	{} °C	{} °C	{} °C	{} °C
+Régime de ralenti visé	Target idle speed	Soll-Leerlaufdrehzahl	Заданные обороты холостого хода	Régimen de ralentí objetivo
+Roue avant gauche	Front left wheel	Rad vorne links	Переднее левое колесо	Rueda delantera izquierda
+Roue avant droite	Front right wheel	Rad vorne rechts	Переднее правое колесо	Rueda delantera derecha
+Roue arrière gauche	Rear left wheel	Rad hinten links	Заднее левое колесо	Rueda trasera izquierda
+Roue arrière droite	Rear right wheel	Rad hinten rechts	Заднее правое колесо	Rueda trasera derecha
 kwp 3 octets	kwp 3 bytes	kwp 3 Bytes	kwp 3 байта	kwp 3 bytes
 aucun format accepté	no format accepted	kein Format akzeptiert	ни один формат не принят	ningún formato aceptado
 🟢 OUVERT en {} → {}	🟢 OPEN in {} → {}	🟢 OFFEN in {} → {}	🟢 ОТКРЫТО в {} → {}	🟢 ABIERTO en {} → {}

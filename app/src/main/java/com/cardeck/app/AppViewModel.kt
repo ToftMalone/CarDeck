@@ -485,7 +485,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val wasReadOnly = e.readOnly
                     e.readOnly = true
                     val data = com.cardeck.app.explorer.ExplorerData.load(java.io.File(dir, "decouvertes.json"))
-                    val ex = com.cardeck.app.explorer.Explorer(e, data, dir, explorer)
+                    val ex = com.cardeck.app.explorer.Explorer(e, data, dir, explorer, v.template.brand)
                     try {
                         explorer.step(0, 1, "Préparation du boîtier")
                         if (!ex.prepare()) return@use "Aucun calculateur ne répond : mettez le contact (moteur tournant de préférence)."

@@ -125,9 +125,19 @@ private class FakeKCar : ObdTransport {
     override fun close() {}
 }
 
+/** Picanto TA 2012, bloc 21 01 du moteur, moteur au ralenti (relevé réel). */
+private const val PICANTO_ENGINE = "61 01 D9 ED 70 00 B9 B9 00 DD 08 61 00 00 00 00 29 02 D2 41 80 26 0F 00 00 11 00 B3 00 00 52 00 00 9C 00 79 DB 00 00 00 00 00 00 00 00 00 00 00 00 00"
+
+/** Même bloc, moteur arrêté, contact mis (relevé réel). */
+private const val PICANTO_ENGINE_OFF = "61 01 D9 ED 70 00 AC AB 00 00 00 57 00 00 00 00 1F 03 BD 62 A0 1D 03 00 00 18 00 A5 00 00 4B 00 00 98 00 7B CF 00 00 00 00 00 00 00 00 00 00 00 00 00"
+
+/** Picanto TA 2012, bloc 21 01 de l'ABS, les quatre roues à 15 km/h (relevé réel). */
+private const val PICANTO_ABS = "61 01 DF E3 FF 07 0D 3A 0F 07 01 E2 FF 0F 0F 0F 0F FF FF FF 00 F4 04 FC 00 00 00 00 5B F5 00 28 00 02 02 C7 FC FF D7"
+
 private class NoUi : ExplorerListener {
     val lines = mutableListOf<String>()
-    override fun step(index: Int, total: Int, name: String) {}
+    val steps = mutableListOf<String>()
+    override fun step(index: Int, total: Int, name: String) { steps += name }
     override fun detail(text: String?, progress: Float?) {}
     override fun line(text: String) { lines += text }
 }
@@ -265,6 +275,12 @@ class ExplorerTest {
         assertTrue("Services : $services", services.all { it in setOf("01", "02", "03", "06", "07", "09", "0A", "10", "18", "19", "1A", "21", "22", "23", "3E") })
         assertTrue(car.sent.filter { it.startsWith("10") }.all { it.startsWith("1001") || it.startsWith("1081") })
         assertTrue(car.sent.none { it == "ATSH7F1" || it == "ATSH7F9" })
+        // Profil sans marque : ni adressage BMW, ni recherche Hyundai / Kia.
+        assertTrue(car.sent.none { it.startsWith("ATCEA") })
+        assertTrue(car.bmwProbes.isEmpty())
+        assertEquals(13, ui.steps.size)
+        assertTrue(ui.steps.none { it.contains("BMW") || it.contains("Hyundai") })
+        assertNull(data.flags["marque"])
         // Découvertes et rapport enregistrés, puis relus à l'identique.
         assertTrue(File(dir, "RAPPORT.md").readText().contains("| `793` | `7A3` | CAN 11 bits | UDS | **SDM SUZUKI** |"))
         val back = ExplorerData.load(File(dir, "decouvertes.json"))
@@ -412,7 +428,7 @@ class ExplorerTest {
         data.flags["bus"] = "0"
         data.flags["k"] = "0"
         data.progress["22bmw:BMW12"] = 0x2000 // mesures du moteur : déjà balayées
-        val ex = Explorer(e, data, dir, NoUi())
+        val ex = Explorer(e, data, dir, NoUi(), "BMW")
         assertTrue(ex.prepare())
         // « Arrêter » à l'adresse 30 : le moteur (12) et les freins (29) sont déjà trouvés.
         car.stopAt = "ATCEA30"
@@ -426,7 +442,7 @@ class ExplorerTest {
 
         // Relance : la recherche reprend à l'adresse 30, sans réinterroger les adresses déjà essayées.
         val before = car.bmwProbes.size
-        Explorer(e, saved, dir, NoUi()).also { assertTrue(it.prepare()) }.stationary("test", "135i")
+        Explorer(e, saved, dir, NoUi(), "BMW").also { assertTrue(it.prepare()) }.stationary("test", "135i")
         val again = car.bmwProbes.drop(before)
         assertEquals(0x30, again.first())
         assertTrue(again.none { it < 0x30 })
@@ -488,5 +504,166 @@ class ExplorerTest {
         assertEquals(290, data.progress["kx:K03"])
         assertEquals("1", data.flags["k"])
         dir.deleteRecursively()
+    }
+
+    @Test fun bmwSeulementAvecUnProfilBmw(): Unit = runBlocking {
+        // Même voiture à adressage BMW : avec un profil d'une autre marque, aucune demande BMW (ni AT CEA, ni présence sur 6F1).
+        fun bmw(rx: String) = FakeEcu(rx, mapOf("3E00" to "7E 00", "1081" to "50 81")) { r -> "7F ${r.take(2)} 11" }
+        val car = FakeCar(mapOf("BMW12" to bmw("612")), mapOf("0100" to "41 00 BE 3F A8 13", "03" to "43 00", "07" to "47 00", "0A" to "4A 00"))
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("pasbmw").toFile()
+        val data = ExplorerData()
+        data.flags["bus"] = "0"
+        data.flags["k"] = "0"
+        val ui = NoUi()
+        Explorer(e, data, dir, ui, "Kia").also { assertTrue(it.prepare()) }.stationary("test", "Picanto")
+        assertTrue(car.sent.none { it.startsWith("ATCEA") })
+        assertTrue(car.bmwProbes.isEmpty())
+        assertTrue(data.ecus.values.none { it.bus == Bus.Bmw })
+        assertTrue(ui.steps.none { it.contains("BMW") })
+        assertNull(data.flags["bmw"])
+        // Profil BMW : la recherche BMW a lieu.
+        val ui2 = NoUi()
+        Explorer(e, ExplorerData().also { it.flags["bus"] = "0"; it.flags["k"] = "0"; it.progress["22bmw:BMW12"] = 0x2000 }, dir, ui2, "BMW")
+            .also { assertTrue(it.prepare()) }.stationary("test", "135i")
+        assertEquals(0x12, car.bmwProbes.first())
+        assertEquals(listOf("Calculateurs BMW (adressage étendu)", "Mesures du moteur BMW"), ui2.steps.filter { it.contains("BMW") })
+        assertTrue(ui2.steps.none { it.contains("Hyundai") })
+        dir.deleteRecursively()
+    }
+
+    /** Picanto TA (relevés réels) : moteur et ABS muets sur tout, sauf sur leur bloc 21 01. */
+    private fun picanto() = FakeCar(
+        ecus = mapOf(
+            "7E0" to FakeEcu("7E8", mapOf("2101" to PICANTO_ENGINE)) { null },
+            "7D1" to FakeEcu("7D9", mapOf("2101" to PICANTO_ABS)) { null },
+        ),
+        broadcast = mapOf(
+            "0100" to "41 00 BE 3F A8 13", "010C" to "41 0C 08 DD", "010B" to "41 0B 42", "0105" to "41 05 7E", "010F" to "41 0F 52", "010D" to "41 0D 0F",
+            "03" to "43 00", "07" to "47 00", "0A" to "4A 00",
+        ),
+    )
+
+    @Test fun kiaPicanto(): Unit = runBlocking {
+        val car = picanto()
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("picanto").toFile()
+        val data = ExplorerData()
+        data.flags["bus"] = "0"
+        data.flags["k"] = "0"
+        val ui = NoUi()
+        val ex = Explorer(e, data, dir, ui, "Kia").also { it.pauseMs = 0 }
+        assertTrue(ex.prepare())
+        ex.stationary("test", "Picanto")
+
+        // Muets sur les demandes de la recherche CAN 11 bits : trouvés par l'étape Hyundai / Kia, avec leur bloc 21 01.
+        assertTrue(ui.steps.contains("Calculateurs Hyundai / Kia connus"))
+        assertEquals("0", data.flags["can11"])
+        assertEquals(setOf("7E0", "7D1"), data.ecus.keys)
+        assertEquals(0x7E8, data.ecus.getValue("7E0").rx)
+        assertEquals(0x7D9, data.ecus.getValue("7D1").rx)
+        assertEquals("kwp", data.ecus.getValue("7E0").proto)
+        assertTrue(ui.lines.contains("🟢 0x7E0 → 0x7E8 · Moteur · KWP"))
+        assertTrue(ui.lines.contains("🟢 0x7D1 → 0x7D9 · ABS / ESP · KWP"))
+        assertEquals("2", data.flags["hk"])
+        assertEquals("Kia", data.flags["marque"])
+        assertEquals(PICANTO_ENGINE.replace(" ", ""), data.answers.getValue("7E0:2101").hex)
+        assertEquals(PICANTO_ABS.replace(" ", ""), data.answers.getValue("7D1:2101").hex)
+        // Muets sur tout le reste : les balayages vont quand même au bout (le calculateur répond encore à son bloc).
+        for (c in listOf("7E0", "7D1")) {
+            assertEquals(HyundaiKia.BLOCKS.size, data.progress["21hk:$c"])
+            assertEquals(HyundaiKia.DIDS.size, data.progress["22hk:$c"])
+            assertEquals(0x100, data.progress["1A:$c"])
+            assertEquals(0x100, data.progress["21:$c"])
+        }
+        assertTrue(ui.lines.none { it.contains("ne répond plus") })
+        // Mesures décodées, à côté des mêmes mesures en OBD standard.
+        assertTrue(ui.lines.contains("📐 Régime : 567 tr/min (OBD : 567 tr/min)"))
+        assertTrue(ui.lines.contains("📐 Régime de ralenti visé : 970 tr/min"))
+        assertTrue(ui.lines.contains("📐 Pression collecteur (MAP) : 65,8 kPa (OBD : 66,0 kPa)"))
+        assertTrue(ui.lines.contains("📐 Temp. liquide : 86,3 °C (OBD : 86,0 °C)"))
+        assertTrue(ui.lines.contains("📐 Temp. admission : 42,8 °C (OBD : 42,0 °C)"))
+        assertTrue(ui.lines.contains("📐 Temp. huile : 116,3 °C"))
+        assertTrue(ui.lines.contains("📐 Roue arrière droite : 15 km/h (OBD : 15 km/h)"))
+        // Lecture seule, et rien de BMW.
+        val services = car.sent.filter { !it.startsWith("AT") }.map { it.take(2) }.toSet()
+        assertTrue("Services : $services", services.all { it in setOf("01", "03", "06", "07", "09", "0A", "10", "18", "19", "1A", "21", "22", "23", "3E") })
+        assertTrue(car.sent.filter { it.startsWith("10") }.all { it.startsWith("1001") || it.startsWith("1081") })
+        assertTrue(car.sent.none { it.startsWith("ATCEA") })
+        // Rapport : calculateurs reconnus à leur adresse, mesures décodées avec la référence OBD du même relevé.
+        val report = File(dir, "RAPPORT.md").readText()
+        assertTrue(report.contains("| `7E0` | `7E8` | CAN 11 bits | KWP | *à identifier (d'habitude : Moteur chez Hyundai / Kia)* |"))
+        assertTrue(report.contains("## Mesures décodées (formules Hyundai / Kia connues)"))
+        assertTrue(report.contains("| Temp. liquide | `7E0:2101` | 25 | octet × 0,75 − 48 | 86,3 °C | 86,0 °C |"))
+        assertTrue(report.contains("| Temp. huile | `7E0:2101` | 34 | octet × 0,75 − 48 | 116,3 °C | — |"))
+        assertTrue(report.contains("| Roue avant gauche | `7D1:2101` | 11 | octet | 15 km/h | 15 km/h |"))
+
+        // Deuxième passage : rien n'est recherché à nouveau, les mesures sont relues.
+        val before = car.sent.size
+        val ui2 = NoUi()
+        Explorer(e, data, dir, ui2, "Kia").also { assertTrue(it.prepare()) }.stationary("test", "Picanto")
+        assertTrue(ui2.lines.contains("✔ Déjà fait : 2 calculateur(s)"))
+        assertTrue(ui2.lines.contains("📐 Temp. huile : 116,3 °C"))
+        assertTrue(car.sent.subList(before, car.sent.size).none { it == "ATCM600" })
+        dir.deleteRecursively()
+    }
+
+    @Test fun ligneKHyundaiKiaReveilLentPartout(): Unit = runBlocking {
+        val car = FakeKCar()
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("klinekia").toFile()
+        val data = ExplorerData()
+        fun slowInits(from: Int) = car.sent.subList(from, car.sent.size).filter { it.startsWith("ATIIA") }.map { it.removePrefix("ATIIA").toInt(16) }.toSet()
+        // Autre marque : réveil lent aux 27 adresses habituelles.
+        Explorer(e, data, dir, NoUi()).findK()
+        val usual = slowInits(0)
+        assertEquals(27, usual.size)
+        assertEquals("1", data.flags["k"])
+        // Profil Kia : la recherche déjà finie reprend au réveil lent de toutes les autres adresses, sans refaire les premières.
+        val before = car.sent.size
+        Explorer(e, data, dir, NoUi(), "Kia").findK()
+        val more = slowInits(before)
+        assertEquals(227, more.size)
+        assertTrue(more.none { it in usual || it == 0xF1 })
+        assertEquals(254, data.progress["k_lent"])
+        assertEquals("1", data.flags["k"])
+        // Puis plus rien à refaire.
+        val after = car.sent.size
+        Explorer(e, data, dir, NoUi(), "Kia").findK()
+        assertTrue(slowInits(after).isEmpty())
+        dir.deleteRecursively()
+    }
+
+    @Test fun decodagesHyundaiKia() {
+        fun values(key: String, p: String) = HyundaiKia.decode(key, Explore.bytes(p)).associate { it.first.name to it.second }
+        val idle = values("7E0:2101", PICANTO_ENGINE)
+        assertEquals(567.25, idle.getValue("Régime"), 1e-9)
+        assertEquals(970.0, idle.getValue("Régime de ralenti visé"), 1e-9)
+        assertEquals(65.82031, idle.getValue("Pression collecteur (MAP)"), 1e-5)
+        assertEquals(86.25, idle.getValue("Temp. liquide"), 1e-9)
+        assertEquals(42.75, idle.getValue("Temp. admission"), 1e-9)
+        assertEquals(116.25, idle.getValue("Temp. huile"), 1e-9)
+        val off = values("7E0:2101", PICANTO_ENGINE_OFF)
+        assertEquals(0.0, off.getValue("Régime"), 1e-9)
+        assertEquals(870.0, off.getValue("Régime de ralenti visé"), 1e-9)
+        assertEquals(98.73828, off.getValue("Pression collecteur (MAP)"), 1e-5)
+        assertEquals(75.75, off.getValue("Temp. liquide"), 1e-9)
+        assertEquals(44.25, off.getValue("Temp. admission"), 1e-9)
+        assertEquals(107.25, off.getValue("Temp. huile"), 1e-9)
+        assertEquals(listOf(15.0, 15.0, 15.0, 15.0), HyundaiKia.decode("7D1:2101", Explore.bytes(PICANTO_ABS)).map { it.second })
+        // Bloc inconnu, réponse trop courte ou refus : rien.
+        assertTrue(HyundaiKia.decode("7E0:2102", Explore.bytes(PICANTO_ENGINE)).isEmpty())
+        assertTrue(HyundaiKia.decode("7E0:2101", Explore.bytes("61 01 D9 ED")).isEmpty())
+        assertTrue(HyundaiKia.decode("7E0:2101", Explore.bytes("7F 21 12")).isEmpty())
+        // Bus moteur : EMS11 (régime, vitesse), EMS12 (température d'eau), WHL_SPD11 (roues, 14 bits).
+        val ems11 = HyundaiKia.busValues(0x316, Explore.bytes("05 1E 2C 0C 1E 00 32 00"))
+        assertEquals(listOf("📐 Régime : 779 tr/min (bus 0x316)", "📐 Vitesse : 50 km/h (bus 0x316)"), ems11.map { HyundaiKia.busLine(0x316, it) })
+        assertEquals(86.25, HyundaiKia.busValues(0x329, Explore.bytes("00 B3 00 00 00 00 00 00")).single().value, 1e-9)
+        assertEquals(listOf(50.0, 50.0, 0.0, 511.96875), HyundaiKia.busValues(0x386, Explore.bytes("40 46 40 06 00 C0 FF FF")).map { it.value })
+        assertTrue(HyundaiKia.busValues(0x4F1, Explore.bytes("00 00 00 00")).isEmpty())
+        assertTrue(HyundaiKia.concerns("Kia") && HyundaiKia.concerns("Hyundai") && !HyundaiKia.concerns("BMW") && !HyundaiKia.concerns(null))
     }
 }

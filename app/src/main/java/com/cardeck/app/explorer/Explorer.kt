@@ -31,8 +31,21 @@ class Explorer(
     private val data: ExplorerData,
     private val dir: File,
     private val ui: ExplorerListener,
+    /** Marque du profil du véhicule : les recherches propres à une marque (BMW, Hyundai / Kia) ne se font que pour elle. */
+    private val brand: String = "",
 ) {
     private val file get() = File(dir, "decouvertes.json")
+
+    /** Profil BMW : adressage étendu BMW (6F1) et mesures du moteur BMW. Jamais essayés sur une autre marque. */
+    private val bmw get() = brand.equals("BMW", ignoreCase = true)
+
+    /** Profil Hyundai ou Kia : adresses, blocs et décodages connus de ces marques ([HyundaiKia]). */
+    private val hk get() = HyundaiKia.concerns(brand)
+
+    init {
+        // Gardée avec les découvertes : le rapport s'en sert (décodages connus de la marque).
+        if (brand.isNotBlank()) data.flags["marque"] = brand
+    }
     private var headers: Boolean? = null
     private var aim: String? = null
     private var proto = ""
@@ -263,8 +276,10 @@ class Explorer(
             if (mute >= 20) {
                 data.progress[key] = maxOf(0, n - 19)
                 save(true)
-                delay(1000)
-                if (!openSession(t).ok) { ui.line("⚠️ ${t.label} ne répond plus : on passe au suivant (relancez pour reprendre)"); return found }
+                delay(pauseMs)
+                // Session retombée, ou calculateur qui se tait sur ce qu'il ne connaît pas et ignore l'ouverture de session
+                // (Hyundai / Kia) : on continue tant qu'il répond encore.
+                if (!openSession(t).ok && !alive(t)) { ui.line("⚠️ ${t.label} ne répond plus : on passe au suivant (relancez pour reprendre)"); return found }
                 mute = 0
             }
             val done = n - start + 1
@@ -282,28 +297,54 @@ class Explorer(
         return found
     }
 
+    /**
+     * Le calculateur répond-il encore ? Relit une demande à laquelle il a déjà répondu, sinon une demande de présence ;
+     * même un refus prouve qu'il écoute.
+     */
+    private suspend fun alive(t: Ecu): Boolean {
+        val known = data.answers.keys.firstOrNull { it.substringBefore(':') == t.key }?.substringAfter(':')
+        for (req in listOfNotNull(known, "3E00").distinct()) {
+            val a = ask(t, req)
+            if (a.ok || a.state == AnswerState.Refus) return true
+        }
+        return false
+    }
+
+    /** Pause avant de vérifier qu'un calculateur muet répond encore (réduite dans les tests). */
+    internal var pauseMs = 1000L
+
     private val canEcus get() = data.ecus.values.filter { it.bus != Bus.K }
+
+    /**
+     * Calculateurs interrogés en blocs 21 xx : ceux en KWP2000, ceux qui ont déjà répondu à un bloc 21 xx (classés UDS
+     * mais qui en donnent aussi), et chez Hyundai / Kia tous, leurs mesures étant dans ces blocs.
+     */
+    private fun blockEcus() = canEcus.filter { t -> hk || t.proto == "kwp" || data.answers.keys.any { it.startsWith("${t.key}:21") } }
 
     // ------------------------------------------------------------------ Balayage à l'arrêt
 
     suspend fun stationary(version: String, vehicle: String) {
-        val steps: List<Pair<String, suspend () -> Unit>> = listOf(
-            "Codes défaut avant le balayage" to { faults("avant") },
-            "Calculateurs BMW (adressage étendu)" to { findBmw() },
-            "Mesures du moteur BMW" to { bmwEngineSweep() },
-            "Calculateurs CAN 11 bits" to { findCan11() },
-            "Calculateurs CAN 29 bits" to { findCan29() },
-            "Calculateurs sur la ligne K" to { findK() },
-            "Mesures OBD standard" to { obdModes() },
-            "Identification des calculateurs" to { identification() },
-            "Relevé des blocs (début)" to { snapshot("début") },
-            "Blocs de données constructeur (KWP)" to { kwpBlocks() },
-            "Identifiants UDS (tranche de 10 000)" to { udsSweep() },
-            "Lecture mémoire (service 23)" to { memoryRead() },
-            "Cartographie du bus CAN" to { busMap() },
-            "Relevé des blocs (fin)" to { snapshot("fin") },
-            "Codes défaut après le balayage" to { faults("apres") },
-        )
+        val steps = buildList<Pair<String, suspend () -> Unit>> {
+            add("Codes défaut avant le balayage" to { faults("avant") })
+            // Recherches propres à une marque : seulement si le profil du véhicule est de cette marque.
+            if (bmw) {
+                add("Calculateurs BMW (adressage étendu)" to { findBmw() })
+                add("Mesures du moteur BMW" to { bmwEngineSweep() })
+            }
+            add("Calculateurs CAN 11 bits" to { findCan11() })
+            if (hk) add("Calculateurs Hyundai / Kia connus" to { hyundaiKia() })
+            add("Calculateurs CAN 29 bits" to { findCan29() })
+            add("Calculateurs sur la ligne K" to { findK() })
+            add("Mesures OBD standard" to { obdModes() })
+            add("Identification des calculateurs" to { identification() })
+            add("Relevé des blocs (début)" to { snapshot("début") })
+            add("Blocs de données constructeur (KWP)" to { kwpBlocks() })
+            add("Identifiants UDS (tranche de 10 000)" to { udsSweep() })
+            add("Lecture mémoire (service 23)" to { memoryRead() })
+            add("Cartographie du bus CAN" to { busMap() })
+            add("Relevé des blocs (fin)" to { snapshot("fin") })
+            add("Codes défaut après le balayage" to { faults("apres") })
+        }
         try {
             for ((i, s) in steps.withIndex()) {
                 ui.step(i + 1, steps.size, s.first)
@@ -383,9 +424,9 @@ class Explorer(
         // On n'émet jamais sur une adresse de réponse connue (ce serait parler avec la voix d'un calculateur),
         // ni sur 7DF (diffusion) ni sur 7F1 / 7F9 (ISO 26021, fin de vie des airbags).
         // Adressage BMW trouvé : ni ses adresses de réponse, ni 6F1 (le premier octet y serait lu comme l'adresse d'un calculateur).
-        val bmw = data.ecus.values.filter { it.bus == Bus.Bmw }
+        val bmwEcus = data.ecus.values.filter { it.bus == Bus.Bmw }
         val knownRx = (data.ecus.values.filter { it.bus == Bus.Can11 || it.bus == Bus.Bmw }.map { it.rx } + seen.values.flatten() + (0x7E8..0x7EF)).toMutableSet()
-        if (bmw.isNotEmpty()) knownRx += Explore.BMW_TX
+        if (bmwEcus.isNotEmpty()) knownRx += Explore.BMW_TX
         try {
             for (tx in start..0x7FF) {
                 if (tx != 0x7DF && tx != 0x7F1 && tx != 0x7F9 && tx !in knownRx) {
@@ -438,6 +479,76 @@ class Explorer(
         data.flags["artefacts"] = artefacts.sorted().joinToString { "%03X".format(it) }
         data.progress["can11"] = next
         save(true)
+    }
+
+    /**
+     * Hyundai / Kia ([HyundaiKia]) : les adresses de diagnostic de la marque sont interrogées directement avec les demandes
+     * auxquelles ces calculateurs répondent (bloc 21 01…), car beaucoup se taisent sur celles de la recherche CAN 11 bits.
+     * Puis, sur chaque calculateur CAN 11 bits, les blocs et identifiants déjà vus sur ces marques ; enfin les mesures
+     * déjà décodées, affichées à côté des mêmes mesures en OBD standard. Reprise là où elle s'est arrêtée.
+     */
+    private suspend fun hyundaiKia() {
+        if (!e.isCan || !e.is11bit) { ui.line("Bus CAN 11 bits non accessible sur cette voiture : étape sans objet"); return }
+        fun found() = data.ecus.values.count { t -> t.bus == Bus.Can11 && HyundaiKia.ADDRESSES.any { it.first == t.tx } }
+        if (data.flags["hk"] != null) {
+            ui.line("✔ Déjà fait : ${found()} calculateur(s)")
+            showDecoded()
+            return
+        }
+        val list = HyundaiKia.ADDRESSES
+        val start = (data.progress["hk"] ?: 0).coerceIn(0, list.size)
+        try {
+            for (i in start until list.size) {
+                val (tx, name) = list[i]
+                ui.detail("Adresses Hyundai / Kia connues · 0x%03X · %d/%d".format(tx, i + 1, list.size), (i + 1f) / list.size)
+                if (data.ecus.values.none { it.bus == Bus.Can11 && it.tx == tx }) {
+                    var rep = emptySet<Int>()
+                    for (req in HyundaiKia.PROBES) {
+                        rep = probe11(tx, req)
+                        if (rep.isNotEmpty()) break
+                    }
+                    // Enregistré même si l'exploration est arrêtée pendant la détection de son protocole.
+                    if (rep.isNotEmpty()) withContext(NonCancellable) {
+                        val rx = if (tx + 8 in rep) tx + 8 else rep.min()
+                        data.can11Seen[tx] = rep.sorted()
+                        val t = Ecu("%03X".format(tx), Bus.Can11, tx, rx, "kwp")
+                        t.proto = detectProto(t)
+                        data.ecus[t.key] = t
+                        data.progress["hk"] = i + 1
+                        save(true)
+                        ui.line("🟢 0x%03X → 0x%03X · %s · %s".format(tx, rx, name ?: "Adresse connue Hyundai / Kia", t.proto.uppercase()))
+                    }
+                }
+                data.progress["hk"] = i + 1
+                save()
+            }
+        } finally {
+            aim = null
+        }
+        for (t in canEcus.filter { it.bus == Bus.Can11 }) {
+            ui.line("── ${t.label} · blocs et identifiants connus Hyundai / Kia")
+            sweep(t, 0x21, HyundaiKia.BLOCKS.size, 1, "21hk:${t.key}") { HyundaiKia.BLOCKS[it] }
+            sweep(t, 0x22, HyundaiKia.DIDS.size, 2, "22hk:${t.key}") { HyundaiKia.DIDS[it] }
+        }
+        data.flags["hk"] = found().toString()
+        ui.line("✔ ${found()} calculateur(s) aux adresses Hyundai / Kia")
+        showDecoded()
+    }
+
+    /** Mesures Hyundai / Kia déjà décodées ([HyundaiKia.FIELDS]), relues maintenant, à côté des mêmes mesures en OBD standard. */
+    private suspend fun showDecoded() {
+        val blocks = HyundaiKia.FIELDS.keys.filter { data.ecus[it.substringBefore(':')] != null }
+        if (blocks.isEmpty()) return
+        val refs = obdValues(HyundaiKia.OBD_REFERENCES)
+        for (key in blocks) {
+            val ecu = key.substringBefore(':')
+            val req = key.substringAfter(':')
+            val t = data.ecus.getValue(ecu)
+            val a = ask(t, req)
+            if (!a.ok) continue
+            data.note(ecu, req, a)
+            for ((f, v) in HyundaiKia.decode(key, a.payload)) ui.line(HyundaiKia.line(f, v, f.obd?.let { refs[it] }))
+        }
     }
 
     /** Découverte BMW : demande sur 6F1 à l'adresse [target] (premier octet), réponses acceptées de 600 à 6FF commençant par F1. */
@@ -611,13 +722,25 @@ class Explorer(
         return null
     }
 
+    /**
+     * Réveil lent : [K_SLOW], et chez Hyundai / Kia toutes les autres adresses ensuite (leurs calculateurs d'habitacle peuvent
+     * être sur la ligne K). Ajoutées à la fin : une recherche interrompue reprend au même rang.
+     */
+    private val kSlow get() = if (hk) K_SLOW + (0x01..0xFF).filter { it !in K_SLOW && it != 0xF1 } else K_SLOW
+
     internal suspend fun findK() {
-        if (data.flags["k"] != null) { ui.line("✔ Déjà fait : ${data.ecus.values.count { it.bus == Bus.K }} calculateur(s)"); return }
+        val slowList = kSlow
+        // Recherche déjà finie (une exploration Hyundai / Kia d'une version précédente reprend au réveil lent des autres adresses).
+        if (data.flags["k"] != null && (data.progress["k_lent"] ?: slowList.size) >= slowList.size) {
+            ui.line("✔ Déjà fait : ${data.ecus.values.count { it.bus == Bus.K }} calculateur(s)")
+            return
+        }
         val order = K_FIRST + (0x01..0xFF).filter { it !in K_FIRST && it != 0xF1 }
         try {
-            for ((pass, slowInit, list) in listOf(Triple("rapide", false, order), Triple("lent", true, K_SLOW))) {
+            for ((pass, slowInit, list) in listOf(Triple("rapide", false, order), Triple("lent", true, slowList))) {
                 val key = "k_$pass"
-                for (i in (data.progress[key] ?: 0) until list.size) {
+                val first = data.progress[key] ?: 0
+                for (i in first until list.size) {
                     val adr = list[i]
                     ui.detail("Réveil $pass 0x%02X · %d/%d".format(adr, i + 1, list.size), (i + 1f) / list.size)
                     val known = data.ecus["K%02X".format(adr)]
@@ -628,7 +751,7 @@ class Explorer(
                         continue
                     }
                     val (ok, text) = kInit(adr, slowInit)
-                    if (!ok && i == 0 && text.contains("?")) { ui.line("Le boîtier ne sait pas réveiller la ligne K : étape sautée"); data.progress[key] = list.size; break }
+                    if (!ok && i == first && text.contains("?")) { ui.line("Le boîtier ne sait pas réveiller la ligne K : étape sautée"); data.progress[key] = list.size; break }
                     if (ok) kExplore(adr, pass)
                     data.progress[key] = i + 1
                     save()
@@ -730,7 +853,7 @@ class Explorer(
     }
 
     private suspend fun kwpBlocks() {
-        val list = canEcus.filter { it.proto == "kwp" }
+        val list = blockEcus()
         if (list.isEmpty()) ui.line("Aucun calculateur KWP2000")
         for (t in list) { ui.line("── ${t.label}"); sweep(t, 0x21, 0x100, 1, "21:${t.key}") }
     }
@@ -792,6 +915,8 @@ class Explorer(
                 data.bus[id] = BusId(list.size, Math.round(list.size / (ms / 1000.0) * 100) / 100.0, Explore.hex(list.last()))
                 val moving = list.first().indices.filter { i -> list.map { it.getOrNull(i) }.toSet().size > 1 }
                 ui.line("0x%03X  %.1f Hz  %s  bougent : %s".format(id, list.size / (ms / 1000.0), Explore.hex(list.last()), moving.joinToString(" ").ifEmpty { "—" }))
+                // Trames connues du bus moteur Hyundai / Kia : leurs grandeurs principales, à confirmer sur la voiture.
+                if (hk) for (v in HyundaiKia.busValues(id, list.last())) ui.line(HyundaiKia.busLine(id, v))
             }
             if (frames.isNotEmpty()) runCatching {
                 csv.appendText(frames.entries.joinToString("") { (id, list) -> list.joinToString("") { "%03X,%s\n".format(id, Explore.hex(it)) } })
@@ -854,7 +979,7 @@ class Explorer(
         val names = Explore.DRIVE_GROUPS.flatten().mapNotNull { Explore.PIDS[it]?.name }.distinct().sorted()
         if (groups.isEmpty()) ui.line("⚠️ Aucune mesure OBD ne répond : on continue avec le bus et les blocs")
 
-        val kwp = canEcus.filter { it.proto == "kwp" }
+        val kwp = blockEcus()
         val rotation = data.dataBlocks().filter { data.ecus[it.first]?.bus != Bus.K }.toMutableList()
         val known = rotation.toMutableSet()
         val refused = (data.flags["refus_21"] ?: "").split(',').filter { it.isNotBlank() }.toMutableSet()
