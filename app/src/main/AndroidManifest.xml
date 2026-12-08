@@ -60,6 +60,22 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
 
+        <!-- Android Auto : CarDeck sur l'écran de la voiture, comme application média (listes de données, écran de lecture).
+             Installée hors Google Play, elle n'apparaît qu'avec l'option développeur « Sources inconnues » d'Android Auto. -->
+        <service
+            android:name=".car.CarMediaService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <meta-data
+            android:name="androidx.car.app.TintableAttributionIcon"
+            android:resource="@drawable/ic_stat_car" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

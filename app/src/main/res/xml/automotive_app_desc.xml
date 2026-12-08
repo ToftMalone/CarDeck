@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto : CarDeck se présente comme une application média (listes de données, écran de lecture). -->
+<automotiveApp>
+    <uses name="media" />
+</automotiveApp>
