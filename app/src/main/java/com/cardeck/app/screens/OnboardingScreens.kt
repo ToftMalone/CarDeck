@@ -282,13 +282,12 @@ fun PairScreen(vm: AppViewModel) {
                 ),
             ) { mode = it; found.clear(); selected = null }
 
-            // Version de développement : boîtier et voiture simulés, pour tout essayer sans voiture.
-            if (com.cardeck.app.obd.DebugTools.simulatorAvailable) {
-                val simAddr = "simulateur"
+            // Boîtier simulé : pour le véhicule simulateur (s'il faut le réassocier) et dans la version de développement.
+            if (com.cardeck.app.BuildConfig.DEBUG || vehicle?.adapter?.transport == Transport.Simulator) {
+                val simAddr = com.cardeck.app.sim.Sim.ADDRESS
                 Column(Modifier.padding(top = 16.dp)) {
-                    T("🧪 Version de développement", 12, c.onv, 600, Modifier.padding(start = 4.dp, bottom = 6.dp))
                     DeviceRow(Icons.Rounded.Science, "Simulateur CarDeck", "Boîtier et voiture simulés · trajets, défauts, cliquetis", connecting && selected == simAddr, connected?.address == simAddr) {
-                        connect(AdapterConfig(Transport.Simulator, simAddr, "Simulateur CarDeck"))
+                        connect(com.cardeck.app.sim.Sim.adapter)
                     }
                 }
             }

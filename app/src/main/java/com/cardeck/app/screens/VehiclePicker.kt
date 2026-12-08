@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
@@ -145,6 +146,7 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
             SearchField(query) { query = it }
             // Lecture du VIN : seulement à la création (elle prépare aussi le boîtier du nouveau profil).
             if (query.isBlank() && changeFor == null) VinCard(vm, atRoot = brand == null)
+            if (query.isBlank() && changeFor == null && brand == null && !vm.vinBusy) SimCard(vm)
             if (query.isBlank()) Breadcrumb(brand, model, onRoot = { brandName = null; modelName = null }, onBrand = { modelName = null })
         }
         // Profondeur : 0 marques, 1 modèles, 2 motorisations ; la recherche est à part (fondu sans glissement).
@@ -396,6 +398,23 @@ private fun VehicleDetails(vm: AppViewModel, tpl: VehicleTemplate, onChange: () 
         Box(Modifier.padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)) {
             FilledBtn("Continuer", { vm.createVehicle(tpl.id, nickname.trim(), plate.trim(), year.trim()) }, enabled = nickname.isNotBlank())
         }
+    }
+}
+
+/** « Véhicule simulateur » : une voiture et un boîtier simulés, pour essayer l'appli sans voiture ni boîtier. */
+@Composable
+private fun SimCard(vm: AppViewModel) {
+    val c = Cd.c
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(20.dp)).background(c.sf1).clickable { vm.createSimVehicle() }.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(44.dp).clip(CircleShape).background(c.sf3), contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Science, 24, c.on) }
+        Column(Modifier.weight(1f)) {
+            T("Véhicule simulateur", 15, c.on, 600, lineHeight = 20)
+            T("Une voiture et un boîtier simulés, pour essayer CarDeck sans voiture.", 12, c.onv, lineHeight = 16, modifier = Modifier.padding(top = 2.dp))
+        }
+        Ico(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24, c.onv)
     }
 }
 

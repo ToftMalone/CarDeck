@@ -101,7 +101,6 @@ Pas de confirmation d'écriture du module	No write confirmation from the module	
 Le module est occupé et a suspendu l'écriture longue, réessayez	The module is busy and suspended the long write, try again	Das Modul ist beschäftigt und hat das lange Schreiben unterbrochen, erneut versuchen	Модуль занят и приостановил длинную запись, повторите	El módulo está ocupado y ha suspendido la escritura larga, reinténtalo
 Le module refuse l'écriture longue (dépassement)	The module refuses the long write (overflow)	Das Modul lehnt das lange Schreiben ab (Überlauf)	Модуль отклоняет длинную запись (переполнение)	El módulo rechaza la escritura larga (desbordamiento)
 Réponse inattendue du module pendant l'écriture longue	Unexpected answer from the module during the long write	Unerwartete Antwort des Moduls während des langen Schreibens	Неожиданный ответ модуля во время длинной записи	Respuesta inesperada del módulo durante la escritura larga
-Simulateur disponible seulement dans la version de développement	Simulator only available in the development build	Simulator nur in der Entwicklungsversion verfügbar	Симулятор доступен только в версии для разработки	Simulador disponible solo en la versión de desarrollo
 Connexion impossible	Connection failed	Verbindung fehlgeschlagen	Не удалось подключиться	Conexión imposible
 Connexion perdue	Connection lost	Verbindung verloren	Связь потеряна	Conexión perdida
 Bluetooth indisponible sur ce téléphone	Bluetooth not available on this phone	Bluetooth auf diesem Telefon nicht verfügbar	Bluetooth недоступен на этом телефоне	Bluetooth no disponible en este teléfono
@@ -620,7 +619,6 @@ Associer un boîtier OBD2	Pair an OBD2 adapter	OBD2-Adapter koppeln	Связат
 Le boîtier va lire le numéro de série (VIN) de la voiture pour la reconnaître. 	The adapter will read the car's serial number (VIN) to recognise it. 	Der Adapter liest die Fahrgestellnummer (FIN) des Autos, um es zu erkennen. 	Адаптер прочитает идентификационный номер (VIN), чтобы распознать автомобиль. 	El adaptador leerá el número de bastidor (VIN) del coche para reconocerlo. 
 Pour « {} ». 	For “{}”. 	Für „{}“. 	Для «{}». 	Para «{}». 
 Branchez le boîtier sur la prise diagnostic (sous le volant), mettez le contact, puis sélectionnez-le.	Plug the adapter into the diagnostic port (under the steering wheel), switch the ignition on, then select it.	Adapter in die Diagnosebuchse (unter dem Lenkrad) stecken, Zündung einschalten, dann auswählen.	Вставьте адаптер в диагностический разъём (под рулём), включите зажигание и выберите его.	Conecta el adaptador a la toma de diagnóstico (bajo el volante), da el contacto y selecciónalo.
-🧪 Version de développement	🧪 Development build	🧪 Entwicklungsversion	🧪 Версия для разработки	🧪 Versión de desarrollo
 Simulateur CarDeck	CarDeck simulator	CarDeck-Simulator	Симулятор CarDeck	Simulador CarDeck
 Boîtier et voiture simulés · trajets, défauts, cliquetis	Simulated adapter and car · trips, faults, knock	Simulierter Adapter und simuliertes Auto · Fahrten, Fehler, Klopfen	Имитация адаптера и автомобиля · поездки, неисправности, детонация	Adaptador y coche simulados · trayectos, averías, picado
 Ce téléphone n'a pas de Bluetooth.	This phone has no Bluetooth.	Dieses Telefon hat kein Bluetooth.	На этом телефоне нет Bluetooth.	Este teléfono no tiene Bluetooth.
@@ -1758,3 +1756,5 @@ Aucune exploration en cours	No exploration running	Keine Erkundung aktiv	Исс�
 Arrêter l'exploration	Stop the exploration	Erkundung stoppen	Остановить исследование	Detener la exploración
 aujourd'hui à {}	today at {}	heute um {}	сегодня в {}	hoy a las {}
 hier à {}	yesterday at {}	gestern um {}	вчера в {}	ayer a las {}
+Véhicule simulateur	Simulator vehicle	Simulator-Fahrzeug	Автомобиль-симулятор	Vehículo simulador
+Une voiture et un boîtier simulés, pour essayer CarDeck sans voiture.	A simulated car and adapter, to try CarDeck without a car.	Ein simuliertes Auto mit simuliertem Adapter, um CarDeck ohne Auto auszuprobieren.	Симулированные автомобиль и адаптер, чтобы попробовать CarDeck без машины.	Un coche y un adaptador simulados, para probar CarDeck sin coche.

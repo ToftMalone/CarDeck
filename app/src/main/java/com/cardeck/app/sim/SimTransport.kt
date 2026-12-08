@@ -14,7 +14,7 @@ import java.io.IOException
 import java.util.Locale
 
 /**
- * Boîtier ELM327 simulé (version de développement uniquement), branché sur la [SimCar].
+ * Boîtier ELM327 simulé (celui du véhicule simulateur), branché sur la [SimCar].
  *
  * Il répond comme un vrai boîtier en CAN 11 bits 500 kb/s : commandes AT (écho, espaces, en-têtes, filtres, protocole,
  * tension), réponses sur une ou plusieurs trames ISO-TP (en-têtes affichés ou non), « NO DATA », écoute du bus (ATMA).

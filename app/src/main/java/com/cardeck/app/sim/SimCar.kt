@@ -7,14 +7,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Voiture simulée (version de développement uniquement) : une Swift Sport ZC33S qui roule 6 minutes (3 cycles de
+ * Voiture simulée (le « véhicule simulateur » de la liste des véhicules, pour essayer l'appli sans voiture) : une Swift Sport ZC33S qui roule 6 minutes (3 cycles de
  * 2 minutes : ralenti, accélération franche, croisière, dépassement, freinage), puis reste 80 s contact mis et moteur
  * coupé (le trajet se termine, un nouveau commence au redémarrage). Moteur qui chauffe, réservoir qui baisse,
  * codes défaut et tests antipollution qui se terminent en roulant après un effacement. Pendant les accélérations en
  * charge, le moteur cliquette : retard d'allumage par cylindre dans le bloc constructeur 21 00 (octets 40 à 43).
  */
 class SimCar(private val clock: () -> Long = System::currentTimeMillis) {
-    val vin = "TSMZC33S0R0731984"
+    val vin = Sim.VIN
 
     private val start = clock()
     private var lastT = start
@@ -148,4 +148,16 @@ class SimCar(private val clock: () -> Long = System::currentTimeMillis) {
 
         fun byte(v: Double): Int = v.roundToInt().coerceIn(0, 255)
     }
+}
+
+/** Le véhicule simulateur : modèle, boîtier et voiture simulés. */
+object Sim {
+    const val VIN = "TSMZC33S0R0731984"
+    const val TEMPLATE = "suzuki-swift-sport-zc33s"
+    const val ADDRESS = "simulateur"
+
+    val adapter get() = com.cardeck.app.data.AdapterConfig(com.cardeck.app.data.Transport.Simulator, ADDRESS, "Simulateur CarDeck")
+
+    /** Une seule voiture simulée par lancement de l'appli : ses défauts effacés et ses kilomètres restent d'une connexion à l'autre. */
+    val car by lazy { SimCar() }
 }

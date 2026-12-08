@@ -180,6 +180,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         go(Screen.Pair)
     }
 
+    /**
+     * « Véhicule simulateur » : une voiture et un boîtier simulés, pour essayer l'appli sans voiture. Créé avec son boîtier
+     * déjà associé (pas d'appairage) ; s'il existe déjà, il redevient simplement le véhicule actif.
+     */
+    fun createSimVehicle() {
+        val existing = repo.vehicles.value.firstOrNull { it.adapter?.transport == com.cardeck.app.data.Transport.Simulator }
+        val id = existing?.id ?: repo.addVehicle(com.cardeck.app.sim.Sim.TEMPLATE, com.cardeck.app.data.tr("Simulateur"), "", "")
+        repo.select(id)
+        pairVehicleId = id
+        clearVin()
+        finishPairing(com.cardeck.app.sim.Sim.adapter, com.cardeck.app.sim.Sim.VIN)
+    }
+
     /** Nom proposé pour un nouveau profil : « Swift Sport », puis « Swift Sport 2 »… */
     fun defaultName(t: VehicleTemplate): String {
         val n = repo.vehicles.value.count { it.templateId == t.id }
