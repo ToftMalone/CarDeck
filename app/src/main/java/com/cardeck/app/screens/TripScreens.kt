@@ -60,6 +60,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.TableChart
@@ -150,7 +151,6 @@ import com.cardeck.app.data.DriveEvent
 import com.cardeck.app.data.DriveEventType
 import com.cardeck.app.data.DriveEvents
 import com.cardeck.app.data.TrackColors
-import com.cardeck.app.data.TrackMetric
 import com.cardeck.app.data.TrackPalettes
 
 internal val TRIP_FILTERS = listOf("all" to "Tous", "today" to "Aujourd'hui", "7" to "7 jours", "30" to "30 jours")
@@ -435,21 +435,13 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
     val ctx = LocalContext.current
     val t = trip
 
-    // Couleur du tracé : la mesure choisie si ce trajet l'a, sinon la vitesse ; null = couleur unie.
-    val metrics = remember(points, samples, samplesReady) { points?.takeIf { samplesReady }?.let { TrackColors.available(it, samples) }.orEmpty() }
-    val chosen = vm.trackMetric
-    val metric = when {
-        chosen == null || metrics.isEmpty() -> null
-        chosen in metrics -> chosen
-        TrackMetric.Vitesse in metrics -> TrackMetric.Vitesse
-        else -> metrics.first()
-    }
+    // Couleur du tracé : la consommation, quand le trajet a de quoi la calculer (sinon null : couleur unie).
     val fuel = t?.let { it.fuelType ?: vm.repo.fuelFor(it.vehicleId) }
     var colors by remember(id) { mutableStateOf<IntArray?>(null) }
-    LaunchedEffect(points, samples, metric, fuel) {
+    LaunchedEffect(points, samples, samplesReady, fuel) {
         val pts = points
-        colors = if (pts == null || metric == null || fuel == null) null
-        else withContext(Dispatchers.Default) { TrackColors.colors(metric, pts, samples, fuel) }
+        colors = if (pts == null || !samplesReady || fuel == null || !TrackColors.available(pts, samples)) null
+        else withContext(Dispatchers.Default) { TrackColors.colors(pts, samples, fuel) }
     }
     // Évènements de conduite, repérés sur le tracé GPS (null : pas encore calculés ou pas de tracé).
     var events by remember(id) { mutableStateOf<List<DriveEvent>?>(null) }
@@ -471,7 +463,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
             if (pts != null && pts.size >= 2 && t != null) {
                 TripMap(
                     t.id, pts, Modifier.fillMaxSize(), replayT?.let { positionAt(pts, it) }, playing,
-                    colors = colors?.takeIf { metric != null && it.size == pts.size },
+                    colors = colors?.takeIf { it.size == pts.size },
                     events = if (vm.trackEvents) events.orEmpty() else emptyList(),
                     selected = selected?.takeIf { vm.trackEvents }, onEvent = { select(it) },
                 )
@@ -502,19 +494,15 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
             }, c.on, c.sf3, Modifier.shadow(4.dp, CircleShape))
             IconBtn(Icons.Rounded.Delete, { confirmDelete = true }, c.on, c.sf3, Modifier.shadow(4.dp, CircleShape))
         }
-        // Sous les boutons : mesure qui colore le tracé, évènements, légende.
+        // Sous les boutons : évènements affichés ou non, légende de la consommation.
         val evs = events
-        if ((points?.size ?: 0) >= 2 && (metrics.isNotEmpty() || !evs.isNullOrEmpty())) {
+        val legend = colors != null
+        if ((points?.size ?: 0) >= 2 && (legend || !evs.isNullOrEmpty())) {
             Column(Modifier.padding(top = 68.dp)) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    metrics.forEach { m -> MapChip(m.label, metric == m) { vm.updateTrackMetric(m) } }
-                    if (metrics.isNotEmpty()) MapChip("Couleur unie", metric == null) { vm.updateTrackMetric(null) }
-                    if (!evs.isNullOrEmpty()) MapChip("Évènements", vm.trackEvents) { val on = !vm.trackEvents; vm.updateTrackEvents(on); if (!on) selected = null }
+                if (!evs.isNullOrEmpty()) Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    MapChip("Évènements", vm.trackEvents) { val on = !vm.trackEvents; vm.updateTrackEvents(on); if (!on) selected = null }
                 }
-                if (metric != null && colors != null) TrackLegend(metric)
+                if (legend) TrackLegend()
             }
         }
         // Évènement touché : sa fiche, en bas de la partie visible de la carte (au-dessus du panneau descendu).
@@ -756,19 +744,20 @@ private fun MapChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** Légende du tracé : bas de la plage, dégradé, haut de la plage et unité. */
+/** Légende du tracé : consommation basse, dégradé, consommation haute et unité. */
 @Composable
-private fun TrackLegend(m: TrackMetric) {
+private fun TrackLegend() {
     val c = Cd.c
     Row(
         Modifier.padding(start = 12.dp, top = 4.dp).shadow(3.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(c.sf3)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        T(fr(m.min), 12, c.onv)
-        Box(Modifier.width(96.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Brush.horizontalGradient(m.palette.map { Color(it) })))
-        T(fr(m.max), 12, c.onv)
-        T(m.unit, 12, c.onv)
+        Ico(Icons.Rounded.LocalGasStation, 16, c.onv)
+        T(fr(TrackColors.MIN), 12, c.onv)
+        Box(Modifier.width(96.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Brush.horizontalGradient(TrackPalettes.HEAT.map { Color(it) })))
+        T(fr(TrackColors.MAX), 12, c.onv)
+        T(TrackColors.UNIT, 12, c.onv)
     }
 }
 

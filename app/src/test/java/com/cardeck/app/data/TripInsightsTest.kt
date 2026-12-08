@@ -1,6 +1,7 @@
 package com.cardeck.app.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -149,16 +150,15 @@ class TripInsightsTest {
 
     @Test
     fun couleursAuxBornesDeLaPlage() {
-        val speed = TrackPalettes.SPEED
-        assertEquals(speed.first(), TrackColors.color(TrackMetric.Vitesse, 0.0))
-        assertEquals(speed.last(), TrackColors.color(TrackMetric.Vitesse, 130.0))
-        assertEquals(speed.last(), TrackColors.color(TrackMetric.Vitesse, 250.0))
-        assertEquals(speed.first(), TrackColors.color(TrackMetric.Vitesse, -5.0))
-        assertEquals(TrackPalettes.NONE, TrackColors.color(TrackMetric.Vitesse, null))
-        assertEquals(TrackPalettes.NONE, TrackColors.color(TrackMetric.Conso, Double.NaN))
-        // Milieu de la plage de consommation (9 L/100 km) : entre le jaune et l'orange, à mi-chemin.
-        val mid = TrackColors.color(TrackMetric.Conso, 9.0)
         val heat = TrackPalettes.HEAT
+        assertEquals(heat.first(), TrackColors.color(TrackColors.MIN))
+        assertEquals(heat.last(), TrackColors.color(TrackColors.MAX))
+        assertEquals(heat.last(), TrackColors.color(40.0))
+        assertEquals(heat.first(), TrackColors.color(0.5))
+        assertEquals(TrackPalettes.NONE, TrackColors.color(null))
+        assertEquals(TrackPalettes.NONE, TrackColors.color(Double.NaN))
+        // Milieu de la plage (9 L/100 km) : entre le jaune et l'orange, à mi-chemin.
+        val mid = TrackColors.color(9.0)
         for (shift in listOf(16, 8, 0)) {
             val expected = ((heat[1] ushr shift and 0xFF) + (heat[2] ushr shift and 0xFF)) / 2.0
             assertEquals(expected, (mid ushr shift and 0xFF).toDouble(), 1.0)
@@ -174,7 +174,7 @@ class TripInsightsTest {
         val direct = mapOf("std5E" to pts.map { Sample(it.t + 300, 6.0) })
         val maf = mapOf("std10" to pts.map { Sample(it.t + 300, 6.0 / 3600 * fuel.density * fuel.afr) })
         for (samples in listOf(direct, maf)) {
-            val v = TrackColors.values(TrackMetric.Conso, pts, samples, fuel)
+            val v = TrackColors.consumption(pts, samples, fuel)
             for (i in 5 until 115) assertEquals(10.0, v[i]!!, 0.2)
         }
     }
@@ -183,7 +183,7 @@ class TripInsightsTest {
     fun consommationInconnueALArret() {
         val pts = track(hold(0.0, 60))
         val samples = mapOf("std5E" to pts.map { Sample(it.t, 0.8) })
-        assertTrue(TrackColors.values(TrackMetric.Conso, pts, samples, FuelType.entries.first()).all { it == null })
+        assertTrue(TrackColors.consumption(pts, samples, FuelType.entries.first()).all { it == null })
     }
 
     @Test
@@ -191,37 +191,35 @@ class TripInsightsTest {
         // Mesures perdues au milieu du trajet (plus de la moitié de la fenêtre) : pas de valeur inventée.
         val pts = track(hold(15.0, 120))
         val samples = mapOf("std5E" to pts.filter { it.t < t0 + 30_000 || it.t > t0 + 90_000 }.map { Sample(it.t, 6.0) })
-        val v = TrackColors.values(TrackMetric.Conso, pts, samples, FuelType.entries.first())
+        val v = TrackColors.consumption(pts, samples, FuelType.entries.first())
         assertNull(v[60])
         assertTrue(v[10] != null && v[110] != null)
     }
 
     @Test
-    fun donneesMoteurLissees() {
-        val pts = track(hold(15.0, 60))
-        val rpm = mapOf("std0C" to pts.mapIndexed { i, p -> Sample(p.t, if (i % 2 == 0) 2000.0 else 3000.0) })
-        val v = TrackColors.values(TrackMetric.Regime, pts, rpm, FuelType.entries.first())
-        for (i in 5 until 55) assertEquals(2500.0, v[i]!!, 80.0)
+    fun couleurDuTraceSelonLaConsommation() {
+        // Une minute à l'arrêt, puis 60 km/h à 6 L/h (10 L/100 km) : gris à l'arrêt, couleur de 10 L/100 km en roulant.
+        val pts = track(hold(0.0, 60) + hold(60 / 3.6, 120))
+        val samples = mapOf("std5E" to pts.mapIndexed { i, p -> Sample(p.t + 300, if (i < 60) 0.8 else 6.0) })
+        val colors = TrackColors.colors(pts, samples, FuelType.entries.first())
+        assertEquals(pts.size, colors.size)
+        assertEquals(TrackPalettes.NONE, colors[20])
+        val expected = TrackColors.color(10.0)
+        for (shift in listOf(24, 16, 8, 0)) {
+            assertEquals((expected ushr shift and 0xFF).toDouble(), (colors[150] ushr shift and 0xFF).toDouble(), 4.0)
+        }
     }
 
     @Test
-    fun mesuresProposeesSelonLesDonnees() {
+    fun consommationCalculableSelonLesDonnees() {
         val pts = track(hold(15.0, 30))
-        assertEquals(listOf(TrackMetric.Vitesse), TrackColors.available(pts, emptyMap()))
-        val samples = mapOf(
-            "std0C" to pts.map { Sample(it.t, 2000.0) },
-            "std10" to pts.map { Sample(it.t, 12.0) },
-            "std11" to listOf(Sample(t0, 20.0)),
-        )
-        assertEquals(listOf(TrackMetric.Conso, TrackMetric.Vitesse, TrackMetric.Regime), TrackColors.available(pts, samples))
-        // GPS sans vitesse et aucune donnée moteur : rien à colorer.
-        assertEquals(emptyList<TrackMetric>(), TrackColors.available(pts.map { it.copy(speedKmh = 0.0) }, emptyMap()))
-    }
-
-    @Test
-    fun clesDesMesuresUniques() {
-        assertEquals(TrackMetric.entries.size, TrackMetric.entries.map { it.key }.toSet().size)
-        TrackMetric.entries.forEach { assertEquals(it, TrackMetric.of(it.key)) }
-        assertNull(TrackMetric.of("none"))
+        val flow = pts.map { Sample(it.t, 6.0) }
+        assertTrue(TrackColors.available(pts, mapOf("std5E" to flow)))
+        assertTrue(TrackColors.available(pts, mapOf("std10" to pts.map { Sample(it.t, 12.0) })))
+        // Ni débit de carburant ni débit d'air (le régime ne suffit pas), une seule mesure ou un seul point : rien à colorer.
+        assertFalse(TrackColors.available(pts, emptyMap()))
+        assertFalse(TrackColors.available(pts, mapOf("std0C" to pts.map { Sample(it.t, 2000.0) })))
+        assertFalse(TrackColors.available(pts, mapOf("std5E" to flow.take(1))))
+        assertFalse(TrackColors.available(pts.take(1), mapOf("std5E" to flow)))
     }
 }

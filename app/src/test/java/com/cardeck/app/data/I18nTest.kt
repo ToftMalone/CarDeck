@@ -53,11 +53,11 @@ class I18nTest {
         assertEquals("0,51 g · на 45 км/ч", tr("0,51 g · à 45 km/h"))
         assertEquals("0,42 g · 68 → 12 км/ч", tr("0,42 g · 68 → 12 km/h"))
         assertEquals("08:12 · 3:05 с начала", tr("08:12 · 3:05 depuis le départ"))
-        // Libellés des types et des mesures du tracé : tous traduits.
+        // Libellés des évènements et de la légende du tracé : tous traduits.
         for (l in listOf(Lang.En, Lang.De, Lang.Ru, Lang.Es)) {
             I18n.lang = l
-            (DriveEventType.entries.map { it.label } + TrackMetric.entries.flatMap { listOf(it.label, it.unit) }.filter { it.any(Char::isLetter) })
-                .forEach { assertTrue("${l.code} : $it", tr(it) != it || it in setOf("km/h", "L/100 km")) }
+            (DriveEventType.entries.map { it.label } + listOf("Évènements", TrackColors.UNIT))
+                .forEach { assertTrue("${l.code} : $it", tr(it) != it || (l != Lang.Ru && it == TrackColors.UNIT)) }
         }
     }
 

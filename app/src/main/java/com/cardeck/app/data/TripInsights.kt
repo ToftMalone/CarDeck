@@ -10,50 +10,32 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
- * Lecture d'un trajet enregistré : couleur du tracé selon une mesure (consommation, vitesse, régime…) et évènements de
- * conduite (accélérations, freinages et virages forts). Tout se calcule à partir du tracé GPS et des données moteur déjà
- * enregistrées : les anciens trajets en profitent aussi.
+ * Lecture d'un trajet enregistré : couleur du tracé selon la consommation et évènements de conduite (accélérations,
+ * freinages et virages forts). Tout se calcule à partir du tracé GPS et des données moteur déjà enregistrées : les anciens
+ * trajets en profitent aussi.
  */
 
-/** Palettes du tracé (ARGB), du bas au haut de la plage. */
+/** Couleurs du tracé (ARGB). */
 object TrackPalettes {
-    /** Vert → jaune → orange → rouge : sobre à gourmand. */
+    /** Vert → jaune → orange → rouge : sobre à gourmand, du bas au haut de la plage de consommation. */
     val HEAT = intArrayOf(0xFF2FBF71.toInt(), 0xFFF2C230.toInt(), 0xFFF2862E.toInt(), 0xFFE5484D.toInt())
 
-    /** Bleu → cyan → vert → jaune → rouge : lent à rapide. */
-    val SPEED = intArrayOf(0xFF3B82F6.toInt(), 0xFF22B8CF.toInt(), 0xFF2FBF71.toInt(), 0xFFF2C230.toInt(), 0xFFE5484D.toInt())
-
-    /** Pas de donnée à cet endroit (arrêt pour la consommation, liaison perdue…). */
+    /** Pas de donnée à cet endroit (arrêt, liaison perdue…). */
     val NONE = 0xFF9AA0A6.toInt()
 }
 
 /**
- * Mesure qui colore le tracé. La plage [min]..[max] est fixe : une même couleur veut dire la même chose d'un trajet à
- * l'autre. [pid] = donnée moteur lue (null : calculée).
+ * Couleur du tracé selon la consommation instantanée. La plage [MIN]..[MAX] est fixe : une même couleur veut dire la même
+ * chose d'un trajet à l'autre.
  */
-enum class TrackMetric(val key: String, val label: String, val unit: String, val min: Double, val max: Double, internal val pid: String?) {
-    Conso("fuel", "Consommation", "L/100 km", 3.0, 15.0, null),
-    Vitesse("speed", "Vitesse", "km/h", 0.0, 130.0, null),
-    Regime("rpm", "Régime", "tr/min", 1000.0, 5000.0, "std0C"),
-    Charge("load", "Charge moteur", "%", 0.0, 100.0, "std04"),
-    Papillon("throttle", "Papillon", "%", 0.0, 100.0, "std11");
-
-    val palette: IntArray get() = if (this == Vitesse) TrackPalettes.SPEED else TrackPalettes.HEAT
-
-    companion object {
-        fun of(key: String?): TrackMetric? = entries.firstOrNull { it.key == key }
-    }
-}
-
 object TrackColors {
+    /** Bas et haut de la plage (L/100 km) : vert jusqu'à [MIN], rouge à partir de [MAX]. */
+    const val MIN = 3.0
+    const val MAX = 15.0
+    const val UNIT = "L/100 km"
+
     /** Consommation sur ±15 s autour du point : assez pour lisser les reprises et les coupures d'injection. */
     private const val FUEL_HALF_WINDOW_MS = 15_000L
-
-    /** Données moteur moyennées sur ±3 s (pas de scintillement d'un point à l'autre). */
-    private const val ENGINE_HALF_WINDOW_MS = 3_000L
-
-    /** Mesure moteur la plus proche acceptée quand la fenêtre est vide. */
-    private const val MAX_SAMPLE_GAP_MS = 10_000L
 
     /** Au-delà, l'écart entre deux mesures de débit est un trou : il ne compte pas dans la consommation. */
     private const val MAX_FUEL_GAP_MS = 10_000L
@@ -61,33 +43,20 @@ object TrackColors {
     /** Distance minimale sur la fenêtre (en dessous, la voiture est à l'arrêt : pas de consommation aux 100 km). */
     private const val MIN_FUEL_DISTANCE_M = 30.0
 
-    /** Mesures proposées pour ce trajet : celles qui ont des données. */
-    fun available(points: List<TripPoint>, samples: Map<String, List<Sample>>): List<TrackMetric> =
-        TrackMetric.entries.filter { m ->
-            when (m) {
-                TrackMetric.Vitesse -> points.any { it.speedKmh > 0 }
-                TrackMetric.Conso -> points.size >= 2 && ((samples["std5E"]?.size ?: 0) >= 2 || (samples["std10"]?.size ?: 0) >= 2)
-                else -> (samples[m.pid]?.size ?: 0) >= 2
-            }
-        }
+    /** Le trajet a-t-il de quoi calculer sa consommation le long du tracé (débit de carburant ou débit d'air) ? */
+    fun available(points: List<TripPoint>, samples: Map<String, List<Sample>>): Boolean =
+        points.size >= 2 && ((samples["std5E"]?.size ?: 0) >= 2 || (samples["std10"]?.size ?: 0) >= 2)
 
     /** Couleur (ARGB) de chaque point du tracé ; le segment qui part d'un point prend sa couleur. */
-    fun colors(m: TrackMetric, points: List<TripPoint>, samples: Map<String, List<Sample>>, fuel: FuelType): IntArray {
-        val v = values(m, points, samples, fuel)
-        return IntArray(v.size) { color(m, v[it]) }
+    fun colors(points: List<TripPoint>, samples: Map<String, List<Sample>>, fuel: FuelType): IntArray {
+        val v = consumption(points, samples, fuel)
+        return IntArray(v.size) { color(v[it]) }
     }
 
-    /** Valeur de [m] à chaque point du tracé (null : inconnue). */
-    fun values(m: TrackMetric, points: List<TripPoint>, samples: Map<String, List<Sample>>, fuel: FuelType): List<Double?> = when (m) {
-        TrackMetric.Vitesse -> points.map { it.speedKmh }
-        TrackMetric.Conso -> consumption(points, samples, fuel)
-        else -> smoothed(points, samples[m.pid].orEmpty())
-    }
-
-    /** Couleur d'une valeur : sa place dans la plage de la mesure, sur la palette. */
-    fun color(m: TrackMetric, v: Double?): Int {
+    /** Couleur d'une consommation (L/100 km) : sa place dans la plage, sur la palette. */
+    fun color(v: Double?): Int {
         if (v == null || v.isNaN()) return TrackPalettes.NONE
-        return ramp(m.palette, ((v - m.min) / (m.max - m.min)).coerceIn(0.0, 1.0))
+        return ramp(TrackPalettes.HEAT, ((v - MIN) / (MAX - MIN)).coerceIn(0.0, 1.0))
     }
 
     /** Couleur à la fraction [f] (0..1) d'une palette, interpolée entre ses couleurs. */
@@ -106,35 +75,12 @@ object TrackColors {
         return ch(24) or ch(16) or ch(8) or ch(0)
     }
 
-    /** Moyenne des mesures à ±3 s de chaque point (points et mesures triés par instant), sinon la mesure la plus proche. */
-    private fun smoothed(points: List<TripPoint>, s: List<Sample>): List<Double?> {
-        if (s.isEmpty()) return points.map { null }
-        val out = ArrayList<Double?>(points.size)
-        var lo = 0
-        var hi = 0
-        var sum = 0.0
-        for (p in points) {
-            while (hi < s.size && s[hi].t <= p.t + ENGINE_HALF_WINDOW_MS) { sum += s[hi].v; hi++ }
-            while (lo < hi && s[lo].t < p.t - ENGINE_HALF_WINDOW_MS) { sum -= s[lo].v; lo++ }
-            out += if (hi > lo) sum / (hi - lo) else nearest(s, p.t)
-        }
-        return out
-    }
-
-    private fun nearest(s: List<Sample>, t: Long): Double? {
-        var i = s.binarySearchBy(t) { it.t }
-        if (i >= 0) return s[i].v
-        i = -i - 1
-        val best = listOfNotNull(s.getOrNull(i - 1), s.getOrNull(i)).minByOrNull { abs(it.t - t) } ?: return null
-        return best.v.takeIf { abs(best.t - t) <= MAX_SAMPLE_GAP_MS }
-    }
-
     /**
-     * Consommation (L/100 km) autour de chaque point : carburant brûlé sur la fenêtre ÷ distance parcourue. Carburant :
-     * débit du PID 5E (L/h) si le véhicule le donne, sinon débit d'air ÷ rapport air/carburant ÷ masse volumique, comme
-     * pour la consommation moyenne du trajet.
+     * Consommation (L/100 km) autour de chaque point (null : inconnue) : carburant brûlé sur la fenêtre ÷ distance
+     * parcourue. Carburant : débit du PID 5E (L/h) si le véhicule le donne, sinon débit d'air ÷ rapport air/carburant ÷
+     * masse volumique, comme pour la consommation moyenne du trajet.
      */
-    private fun consumption(points: List<TripPoint>, samples: Map<String, List<Sample>>, fuel: FuelType): List<Double?> {
+    fun consumption(points: List<TripPoint>, samples: Map<String, List<Sample>>, fuel: FuelType): List<Double?> {
         val direct = samples["std5E"].orEmpty()
         val maf = samples["std10"].orEmpty()
         val (s, perSecond) = when {

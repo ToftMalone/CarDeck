@@ -33,11 +33,6 @@ class Prefs(ctx: Context) {
         get() = sp.getString("dashMode", "standard") ?: "standard"
         set(v) = sp.edit().putString("dashMode", v).apply()
 
-    /** Mesure qui colore le tracé des trajets (clé de [TrackMetric]), « none » = couleur unie. */
-    var trackMetric: String
-        get() = sp.getString("trackMetric", TrackMetric.Conso.key) ?: TrackMetric.Conso.key
-        set(v) = sp.edit().putString("trackMetric", v).apply()
-
     /** Évènements de conduite affichés sur le tracé des trajets. */
     var trackEvents: Boolean
         get() = sp.getBoolean("trackEvents", true)
