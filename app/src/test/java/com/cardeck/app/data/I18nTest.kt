@@ -56,7 +56,7 @@ class I18nTest {
         // Libellés des évènements et de la légende du tracé : tous traduits.
         for (l in listOf(Lang.En, Lang.De, Lang.Ru, Lang.Es)) {
             I18n.lang = l
-            (DriveEventType.entries.map { it.label } + listOf("Évènements", TrackColors.UNIT))
+            (DriveEventType.entries.map { it.label } + TrackColors.UNIT)
                 .forEach { assertTrue("${l.code} : $it", tr(it) != it || (l != Lang.Ru && it == TrackColors.UNIT)) }
         }
     }

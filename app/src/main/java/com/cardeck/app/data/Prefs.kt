@@ -33,11 +33,6 @@ class Prefs(ctx: Context) {
         get() = sp.getString("dashMode", "standard") ?: "standard"
         set(v) = sp.edit().putString("dashMode", v).apply()
 
-    /** Évènements de conduite affichés sur le tracé des trajets. */
-    var trackEvents: Boolean
-        get() = sp.getBoolean("trackEvents", true)
-        set(v) = sp.edit().putBoolean("trackEvents", v).apply()
-
     /** Index du dernier message d'accueil affiché (pour ne pas répéter le même). */
     var lastGreeting: Int
         get() = sp.getInt("lastGreeting", -1)

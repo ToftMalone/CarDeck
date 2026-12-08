@@ -155,12 +155,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateDashSport(sport: Boolean) { dashSport = sport; prefs.dashMode = if (sport) "sport" else "standard" }
 
-    /** Évènements de conduite affichés sur le tracé des trajets. */
-    var trackEvents by mutableStateOf(prefs.trackEvents)
-        private set
-
-    fun updateTrackEvents(on: Boolean) { trackEvents = on; prefs.trackEvents = on }
-
     fun updateThemeMode(m: ThemeMode) { themeMode = m; prefs.themeMode = m }
     fun updatePalette(p: Palette) { palette = p; prefs.palette = p }
 

@@ -127,8 +127,6 @@ import org.osmdroid.views.overlay.TilesOverlay
 import org.osmdroid.views.overlay.advancedpolyline.ColorMapping
 import org.osmdroid.views.overlay.advancedpolyline.MonochromaticPaintList
 import org.osmdroid.views.overlay.advancedpolyline.PolychromaticPaintList
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.rounded.TurnLeft
@@ -464,8 +462,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                 TripMap(
                     t.id, pts, Modifier.fillMaxSize(), replayT?.let { positionAt(pts, it) }, playing,
                     colors = colors?.takeIf { it.size == pts.size },
-                    events = if (vm.trackEvents) events.orEmpty() else emptyList(),
-                    selected = selected?.takeIf { vm.trackEvents }, onEvent = { select(it) },
+                    events = events.orEmpty(), selected = selected, onEvent = { select(it) },
                 )
             } else if (pts != null) {
                 Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -494,19 +491,10 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
             }, c.on, c.sf3, Modifier.shadow(4.dp, CircleShape))
             IconBtn(Icons.Rounded.Delete, { confirmDelete = true }, c.on, c.sf3, Modifier.shadow(4.dp, CircleShape))
         }
-        // Sous les boutons : évènements affichés ou non, légende de la consommation.
-        val evs = events
-        val legend = colors != null
-        if ((points?.size ?: 0) >= 2 && (legend || !evs.isNullOrEmpty())) {
-            Column(Modifier.padding(top = 68.dp)) {
-                if (!evs.isNullOrEmpty()) Box(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
-                    MapChip("Évènements", vm.trackEvents) { val on = !vm.trackEvents; vm.updateTrackEvents(on); if (!on) selected = null }
-                }
-                if (legend) TrackLegend()
-            }
-        }
+        // Sous le bouton retour : légende de la consommation.
+        if (colors != null && (points?.size ?: 0) >= 2) Box(Modifier.padding(top = 68.dp)) { TrackLegend() }
         // Évènement touché : sa fiche, en bas de la partie visible de la carte (au-dessus du panneau descendu).
-        selected?.takeIf { vm.trackEvents && t != null }?.let { e ->
+        selected?.takeIf { t != null }?.let { e ->
             Box(Modifier.fillMaxWidth().height(maxHeight * .54f).padding(12.dp), contentAlignment = Alignment.BottomCenter) {
                 EventCard(e, t!!.start) { selected = null }
             }
@@ -574,7 +562,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                         }
                     }
                     FuelCards(vm, t, samples) { trip = it }
-                    events?.let { DrivingEvents(t, it, selected) { e -> if (!vm.trackEvents) vm.updateTrackEvents(true); select(e); moveSheet(false) } }
+                    events?.let { DrivingEvents(t, it, selected) { e -> select(e); moveSheet(false) } }
                     EngineHistory(t, samples, replayT)
                     // Panneau descendu : sa partie basse est hors de l'écran, cet espace laisse défiler jusqu'au dernier élément.
                     Box(Modifier.layout { m, _ -> val h = sheetOff.value.roundToInt().coerceIn(0, downPx.roundToInt()); m.measure(androidx.compose.ui.unit.Constraints.fixed(0, 0)); layout(0, h) {} })
@@ -725,23 +713,6 @@ private fun badge(ctx: Context, icon: Painter, fill: Int, sizeDp: Int): BitmapDr
         }
     }
     return BitmapDrawable(ctx.resources, img.asAndroidBitmap())
-}
-
-/** Puce posée sur la carte : fond plein (lisible sur le plan), coche une fois choisie. */
-@Composable
-private fun MapChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val c = Cd.c
-    val acc = Cd.acc
-    val haptics = Cd.haptics
-    val bg by animateColorAsState(if (selected) acc.container else c.sf3, tween(200), label = "mapChip")
-    Row(
-        Modifier.height(36.dp).shadow(3.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(bg)
-            .clickable { haptics.tick(); onClick() }.padding(start = if (selected) 10.dp else 14.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (selected) Ico(Icons.Rounded.Check, 18, acc.onContainer)
-        T(label, 13, if (selected) acc.onContainer else c.on, 600, maxLines = 1)
-    }
 }
 
 /** Légende du tracé : consommation basse, dégradé, consommation haute et unité. */
