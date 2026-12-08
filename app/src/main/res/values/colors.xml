@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="cd_window_bg">#F6FAF7</color>
+    <!-- Fond de l'icône de l'écran de démarrage (Android 12 et plus) : le milieu du dégradé du logo. -->
+    <color name="cd_splash_icon_bg">#26BE83</color>
 </resources>

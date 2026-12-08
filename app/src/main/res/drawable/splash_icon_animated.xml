@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Icône animée de l'écran de démarrage (Android 12 et plus), inspirée du logo : la voiture
+  arrive de loin, freine (la suspension plonge puis remonte), puis son ombre portée s'étire
+  vers le coin. Ce sont les tracés exacts de l'icône (ic_launcher_background et
+  ic_launcher_foreground), dans le même repère de 108 : la dernière image est l'icône telle
+  quelle.
+
+  Au lancement, Android pose d'un coup la valeur de départ de chaque animation, délai
+  compris, et montre ce dessin avant que l'animation ne démarre : chaque valeur ci-dessous
+  est donc celle du départ (le fond vert seul : voiture à l'horizon, ombre masquée), et chaque propriété animée
+  plusieurs fois enchaîne ses animations sans trou ni chevauchement. SplashTest verrouille.
+
+  Android pose ce dessin sur 240 dp et n'en garde que la forme des icônes du téléphone
+  (un cercle de 160 dp sur la plupart) : la zone visible d'une icône adaptative, de 18 à 90
+  dans ce repère. Durée totale : 1 000 ms, le plafond du système
+  (windowSplashScreenAnimationDuration).
+-->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="240dp"
+            android:height="240dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+
+            <!-- Fond vert de l'icône. -->
+            <path android:pathData="M0,0 H108 V108 H0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="linear"
+                        android:startX="0"
+                        android:startY="0"
+                        android:endX="108"
+                        android:endY="108">
+                        <item android:offset="0" android:color="#FF3DDC97" />
+                        <item android:offset="1" android:color="#FF0E9F6E" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+
+            <!--
+              La voiture arrive : elle grandit depuis l'horizon (point de fuite au-dessus du
+              centre), comme une voiture vue de face qui s'approche.
+            -->
+            <group
+                android:name="approche"
+                android:pivotX="54"
+                android:pivotY="40"
+                android:scaleX="0"
+                android:scaleY="0">
+
+                <!-- Le freinage : la caisse s'écrase sur ses roues, puis remonte. -->
+                <group
+                    android:name="suspension"
+                    android:pivotX="54"
+                    android:pivotY="76">
+
+                    <!--
+                      L'ombre portée s'étire depuis la voiture, comme une vraie ombre : le masque
+                      est la bande balayée par les bords droit et bas de la voiture (prolongés aux
+                      deux bouts) quand on les décale de L dans la direction de l'ombre, (1, 1).
+                      L va de 0 (bande vide : rien de l'ombre) à 28 : l'ombre de toute la zone
+                      visible de l'icône est couverte dès L = 22,25.
+                    -->
+                    <group android:name="ombre">
+                        <clip-path
+                            android:name="ombre_masque"
+                            android:pathData="M78,22.5 L68,32.5 L81,47 L80,70 L75,76 L36,76 L26,86 L26,86 L36,76 L75,76 L80,70 L81,47 L68,32.5 L78,22.5 Z" />
+                        <path
+                            android:fillColor="#4705603F"
+                            android:pathData="M68,32.5 L81,47 L80,70 L75,76 L36,76 L96,136 L140,92 Z" />
+                    </group>
+
+                    <path
+                        android:fillColor="#FF86EFC0"
+                        android:strokeColor="#FFFFFFFF"
+                        android:strokeWidth="3.6"
+                        android:strokeLineJoin="round"
+                        android:pathData="M42,32 H66 Q71,32 72.6,36.6 L75.4,45 H78 Q81,45 81,48 Q81,50.5 78.8,51 Q80,52.5 80,56 V66 Q80,70 76,70 H75 V73 Q75,76 72,76 H68 Q65,76 65,73 V70 H43 V73 Q43,76 40,76 H36 Q33,76 33,73 V70 H32 Q28,70 28,66 V56 Q28,52.5 29.2,51 Q27,50.5 27,48 Q27,45 30,45 H32.6 L35.4,36.6 Q37,32 42,32 Z" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <!--
+      0 à 560 ms : la voiture approche. Sa taille apparente suit l'inverse de sa distance :
+      lente au loin, elle grandit de plus en plus vite, puis s'arrête en douceur.
+    -->
+    <target android:name="approche">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="560"
+                    android:propertyName="scaleX"
+                    android:valueFrom="0"
+                    android:valueTo="1">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator
+                            android:controlX1="0.6"
+                            android:controlY1="0"
+                            android:controlX2="0.3"
+                            android:controlY2="1" />
+                    </aapt:attr>
+                </objectAnimator>
+                <objectAnimator
+                    android:duration="560"
+                    android:propertyName="scaleY"
+                    android:valueFrom="0"
+                    android:valueTo="1">
+                    <aapt:attr name="android:interpolator">
+                        <pathInterpolator
+                            android:controlX1="0.6"
+                            android:controlY1="0"
+                            android:controlX2="0.3"
+                            android:controlY2="1" />
+                    </aapt:attr>
+                </objectAnimator>
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!--
+      420 à 560 ms : le nez plonge au freinage (la caisse s'écrase sur ses roues) ;
+      560 à 800 ms : elle remonte, en dépassant à peine, comme sur ses amortisseurs.
+    -->
+    <target android:name="suspension">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="140"
+                    android:interpolator="@android:anim/decelerate_interpolator"
+                    android:propertyName="scaleY"
+                    android:startOffset="420"
+                    android:valueFrom="1"
+                    android:valueTo="0.92" />
+                <objectAnimator
+                    android:duration="240"
+                    android:interpolator="@android:anim/overshoot_interpolator"
+                    android:propertyName="scaleY"
+                    android:startOffset="560"
+                    android:valueFrom="0.92"
+                    android:valueTo="1" />
+                <objectAnimator
+                    android:duration="140"
+                    android:interpolator="@android:anim/decelerate_interpolator"
+                    android:propertyName="scaleX"
+                    android:startOffset="420"
+                    android:valueFrom="1"
+                    android:valueTo="1.035" />
+                <objectAnimator
+                    android:duration="240"
+                    android:interpolator="@android:anim/overshoot_interpolator"
+                    android:propertyName="scaleX"
+                    android:startOffset="560"
+                    android:valueFrom="1.035"
+                    android:valueTo="1" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- 600 à 1 000 ms : l'ombre portée s'étire de la voiture vers le coin (L de 0 à 28). -->
+    <target android:name="ombre_masque">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="400"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="pathData"
+                android:startOffset="600"
+                android:valueFrom="M78,22.5 L68,32.5 L81,47 L80,70 L75,76 L36,76 L26,86 L26,86 L36,76 L75,76 L80,70 L81,47 L68,32.5 L78,22.5 Z"
+                android:valueTo="M78,22.5 L68,32.5 L81,47 L80,70 L75,76 L36,76 L26,86 L54,114 L64,104 L103,104 L108,98 L109,75 L96,60.5 L106,50.5 Z"
+                android:valueType="pathType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

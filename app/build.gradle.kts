@@ -124,3 +124,10 @@ dependencies {
     // Vrai org.json pour les tests (celui d'Android n'existe pas hors appareil).
     testImplementation("org.json:json:20240303")
 }
+
+// Les tests lisent aussi des fichiers du projet (ressources Android, textes traduits) : Gradle doit le savoir,
+// sinon il garde d'anciens résultats quand seuls ces fichiers changent.
+tasks.withType<Test>().configureEach {
+    inputs.dir("src/main/res").withPropertyName("ressources").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("src/main/assets").withPropertyName("assets").withPathSensitivity(PathSensitivity.RELATIVE)
+}

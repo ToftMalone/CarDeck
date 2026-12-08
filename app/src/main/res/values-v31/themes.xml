@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Comme values/themes.xml, avec l'écran de démarrage d'Android 12 et plus : l'icône animée
+      (splash_icon_animated) sur le fond de l'application. Le fond de l'icône est le vert du logo :
+      le système lui donne la forme des icônes du téléphone. Avant Android 12, ces attributs
+      n'existent pas : rien ne change. La sortie (l'icône finit son animation, puis l'écran
+      s'efface) est dans SplashExit.kt. SplashTest verrouille.
+    -->
+    <style name="Theme.CarDeck" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/cd_window_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowSplashScreenBackground">@color/cd_window_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
+        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/cd_splash_icon_bg</item>
+    </style>
+</resources>

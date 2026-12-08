@@ -118,6 +118,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null || vm.greeting.isEmpty()) vm.newGreeting()
         // Recherche d'une mise à jour sur GitHub à chaque lancement : proposée si une version plus récente existe.
         if (savedInstanceState == null) vm.checkUpdate(prompt = true)
+        // Écran de démarrage animé (Android 12 et plus, voir values-v31/themes.xml) : l'icône finit son animation,
+        // puis l'écran s'efface sur l'application.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            runCatching { splashScreen.setOnExitAnimationListener { leaveSplashScreen(it, window.decorView) } }
+        }
         setContent {
             val dark = isDark(vm.themeMode)
             SideEffect {

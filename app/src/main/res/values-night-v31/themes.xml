@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Comme values-v31/themes.xml, sur le fond sombre de l'application (values-night). -->
+    <style name="Theme.CarDeck" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/cd_window_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/cd_window_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_animated</item>
+        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/cd_splash_icon_bg</item>
+    </style>
+</resources>
