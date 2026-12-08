@@ -117,9 +117,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
-    // Android Auto : écrans à modèles (Car App Library).
-    implementation("androidx.car.app:app:1.4.0")
-    implementation("androidx.car.app:app-projected:1.4.0")
     // Sauvegardes sur un serveur SMB (NAS, PC…) : SMB 2 et 3, signature exigée.
     implementation("com.hierynomus:smbj:0.15.0")
     debugImplementation("androidx.compose.ui:ui-tooling")

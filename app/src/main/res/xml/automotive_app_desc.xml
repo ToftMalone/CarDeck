@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Android Auto : CarDeck utilise les écrans à modèles (Car App Library). -->
-<automotiveApp>
-    <uses name="template" />
-</automotiveApp>

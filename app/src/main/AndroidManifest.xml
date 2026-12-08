@@ -60,24 +60,6 @@
             android:exported="false"
             android:foregroundServiceType="connectedDevice|location" />
 
-        <!-- Android Auto : CarDeck sur l'écran de la voiture, avec les écrans à modèles (Car App Library), dans la catégorie
-             des objets connectés (le boîtier OBD2). Android Auto ne l'affiche que si l'appli vient d'une source de confiance
-             (Google Play). -->
-        <service
-            android:name=".car.CarDeckCarService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="androidx.car.app.CarAppService" />
-                <category android:name="androidx.car.app.category.IOT" />
-            </intent-filter>
-        </service>
-        <meta-data
-            android:name="com.google.android.gms.car.application"
-            android:resource="@xml/automotive_app_desc" />
-        <meta-data
-            android:name="androidx.car.app.minCarApiLevel"
-            android:value="1" />
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
