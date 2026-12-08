@@ -123,6 +123,35 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.TilesOverlay
+import org.osmdroid.views.overlay.advancedpolyline.ColorMapping
+import org.osmdroid.views.overlay.advancedpolyline.MonochromaticPaintList
+import org.osmdroid.views.overlay.advancedpolyline.PolychromaticPaintList
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowUp
+import androidx.compose.material.icons.rounded.TurnLeft
+import androidx.compose.material.icons.rounded.TurnRight
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import com.cardeck.app.data.DriveEvent
+import com.cardeck.app.data.DriveEventType
+import com.cardeck.app.data.DriveEvents
+import com.cardeck.app.data.TrackColors
+import com.cardeck.app.data.TrackMetric
+import com.cardeck.app.data.TrackPalettes
 
 internal val TRIP_FILTERS = listOf("all" to "Tous", "today" to "Aujourd'hui", "7" to "7 jours", "30" to "30 jours")
 
@@ -382,7 +411,8 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
     var points by remember(id) { mutableStateOf<List<TripPoint>?>(null) }
     LaunchedEffect(id) { points = withContext(Dispatchers.IO) { vm.repo.points(id) } }
     var samples by remember(id) { mutableStateOf<Map<String, List<Sample>>>(emptyMap()) }
-    LaunchedEffect(id) { samples = withContext(Dispatchers.IO) { vm.repo.samples(id) } }
+    var samplesReady by remember(id) { mutableStateOf(false) }
+    LaunchedEffect(id) { samples = withContext(Dispatchers.IO) { vm.repo.samples(id) }; samplesReady = true }
     var sheetUp by remember { mutableStateOf(false) }
     // Replay : instant affiché (null = pas de replay), lecture en cours, vitesse de lecture.
     var replayT by remember(id) { mutableStateOf<Long?>(null) }
@@ -405,12 +435,46 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
     val ctx = LocalContext.current
     val t = trip
 
+    // Couleur du tracé : la mesure choisie si ce trajet l'a, sinon la vitesse ; null = couleur unie.
+    val metrics = remember(points, samples, samplesReady) { points?.takeIf { samplesReady }?.let { TrackColors.available(it, samples) }.orEmpty() }
+    val chosen = vm.trackMetric
+    val metric = when {
+        chosen == null || metrics.isEmpty() -> null
+        chosen in metrics -> chosen
+        TrackMetric.Vitesse in metrics -> TrackMetric.Vitesse
+        else -> metrics.first()
+    }
+    val fuel = t?.let { it.fuelType ?: vm.repo.fuelFor(it.vehicleId) }
+    var colors by remember(id) { mutableStateOf<IntArray?>(null) }
+    LaunchedEffect(points, samples, metric, fuel) {
+        val pts = points
+        colors = if (pts == null || metric == null || fuel == null) null
+        else withContext(Dispatchers.Default) { TrackColors.colors(metric, pts, samples, fuel) }
+    }
+    // Évènements de conduite, repérés sur le tracé GPS (null : pas encore calculés ou pas de tracé).
+    var events by remember(id) { mutableStateOf<List<DriveEvent>?>(null) }
+    LaunchedEffect(points) {
+        val pts = points ?: return@LaunchedEffect
+        events = if (pts.size < 3) null else withContext(Dispatchers.Default) { DriveEvents.detect(pts) }
+    }
+    var selected by remember(id) { mutableStateOf<DriveEvent?>(null) }
+    // Évènement choisi : le replay se place à cet instant (données du moment, curseur sur la carte).
+    fun select(e: DriveEvent?) {
+        selected = e
+        if (e != null) { playing = false; replayT = e.t }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(c.sf1)) {
         val mapH = maxHeight * .6f
         Box(Modifier.fillMaxWidth().height(mapH).background(c.sf2)) {
             val pts = points
             if (pts != null && pts.size >= 2 && t != null) {
-                TripMap(t.id, pts, Modifier.fillMaxSize(), replayT?.let { positionAt(pts, it) }, playing)
+                TripMap(
+                    t.id, pts, Modifier.fillMaxSize(), replayT?.let { positionAt(pts, it) }, playing,
+                    colors = colors?.takeIf { metric != null && it.size == pts.size },
+                    events = if (vm.trackEvents) events.orEmpty() else emptyList(),
+                    selected = selected?.takeIf { vm.trackEvents }, onEvent = { select(it) },
+                )
             } else if (pts != null) {
                 Column(Modifier.align(Alignment.Center).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Ico(Icons.Rounded.LocationOff, 36, c.onv)
@@ -437,6 +501,27 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                 }
             }, c.on, c.sf3, Modifier.shadow(4.dp, CircleShape))
             IconBtn(Icons.Rounded.Delete, { confirmDelete = true }, c.on, c.sf3, Modifier.shadow(4.dp, CircleShape))
+        }
+        // Sous les boutons : mesure qui colore le tracé, évènements, légende.
+        val evs = events
+        if ((points?.size ?: 0) >= 2 && (metrics.isNotEmpty() || !evs.isNullOrEmpty())) {
+            Column(Modifier.padding(top = 68.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    metrics.forEach { m -> MapChip(m.label, metric == m) { vm.updateTrackMetric(m) } }
+                    if (metrics.isNotEmpty()) MapChip("Couleur unie", metric == null) { vm.updateTrackMetric(null) }
+                    if (!evs.isNullOrEmpty()) MapChip("Évènements", vm.trackEvents) { val on = !vm.trackEvents; vm.updateTrackEvents(on); if (!on) selected = null }
+                }
+                if (metric != null && colors != null) TrackLegend(metric)
+            }
+        }
+        // Évènement touché : sa fiche, en bas de la partie visible de la carte (au-dessus du panneau descendu).
+        selected?.takeIf { vm.trackEvents && t != null }?.let { e ->
+            Box(Modifier.fillMaxWidth().height(maxHeight * .54f).padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+                EventCard(e, t!!.start) { selected = null }
+            }
         }
 
         // Panneau du trajet : 80 % de la hauteur, descendu à 46 % visibles. Il glisse (pas de recalcul de son contenu à chaque
@@ -481,10 +566,10 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                     T("${dayLabel(t.start)} · ${timeHm(t.start)} – ${timeHm(t.end)}", 14, c.onv, modifier = Modifier.padding(top = 4.dp))
                     ReplayBar(
                         t, replayT, playing, speedX,
-                        onPlay = { if (replayT == null || replayT!! >= t.end) replayT = t.start; playing = !playing; if (sheetUp) moveSheet(false) },
+                        onPlay = { if (replayT == null || replayT!! >= t.end) replayT = t.start; playing = !playing; selected = null; if (sheetUp) moveSheet(false) },
                         onSeek = { f -> replayT = t.start + ((t.end - t.start) * f).toLong() },
                         onSpeed = { speedX = REPLAY_SPEEDS[(REPLAY_SPEEDS.indexOf(speedX) + 1) % REPLAY_SPEEDS.size] },
-                        onStop = { playing = false; replayT = null },
+                        onStop = { playing = false; replayT = null; selected = null },
                     )
                     val stats = listOf(
                         "Durée" to durationLabel(t.end - t.start), "Distance" to "${fr(t.distanceKm, 1)} km", "Vit. moyenne" to "${fr(t.avgKmh)} km/h",
@@ -501,6 +586,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                         }
                     }
                     FuelCards(vm, t, samples) { trip = it }
+                    events?.let { DrivingEvents(t, it, selected) { e -> if (!vm.trackEvents) vm.updateTrackEvents(true); select(e); moveSheet(false) } }
                     EngineHistory(t, samples, replayT)
                     // Panneau descendu : sa partie basse est hors de l'écran, cet espace laisse défiler jusqu'au dernier élément.
                     Box(Modifier.layout { m, _ -> val h = sheetOff.value.roundToInt().coerceIn(0, downPx.roundToInt()); m.measure(androidx.compose.ui.unit.Constraints.fixed(0, 0)); layout(0, h) {} })
@@ -616,14 +702,166 @@ private fun dot(ctx: Context, sizeDp: Int, fill: Int, border: Int): BitmapDrawab
     return BitmapDrawable(ctx.resources, bmp)
 }
 
-/** Carte OpenStreetMap avec le tracé GPS réel, le départ et l'arrivée. */
+// ---------------------------------------------------------------- Couleurs du tracé et évènements de conduite
+
+private fun eventColor(t: DriveEventType): Color = when (t) {
+    DriveEventType.Acceleration -> Color(0xFFF59E0B)
+    DriveEventType.Freinage -> Color(0xFFE5484D)
+    DriveEventType.VirageGauche, DriveEventType.VirageDroite -> Color(0xFF8B5CF6)
+}
+
+private fun eventIcon(t: DriveEventType): ImageVector = when (t) {
+    DriveEventType.Acceleration -> Icons.Rounded.KeyboardDoubleArrowUp
+    DriveEventType.Freinage -> Icons.Rounded.KeyboardDoubleArrowDown
+    DriveEventType.VirageGauche -> Icons.Rounded.TurnLeft
+    DriveEventType.VirageDroite -> Icons.Rounded.TurnRight
+}
+
+/** « 0,42 g · 68 → 12 km/h » (accélération, freinage) ou « 0,51 g · à 45 km/h » (virage). */
+private fun eventDetail(e: DriveEvent): String =
+    if (e.type.turn) "${fr(e.g, 2)} g · à ${fr(e.kmh)} km/h" else "${fr(e.g, 2)} g · ${fr(e.fromKmh)} → ${fr(e.toKmh)} km/h"
+
+/** Pastille d'un évènement sur la carte : disque de couleur cerclé de blanc, icône blanche, légère ombre. */
+private fun badge(ctx: Context, icon: Painter, fill: Int, sizeDp: Int): BitmapDrawable {
+    val d = ctx.resources.displayMetrics.density
+    val px = (sizeDp * d).roundToInt()
+    val img = ImageBitmap(px, px)
+    CanvasDrawScope().draw(Density(d), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), Size(px.toFloat(), px.toFloat())) {
+        val r = size.minDimension / 2
+        drawCircle(Color.Black.copy(alpha = .25f), r - d, center + Offset(0f, d))
+        drawCircle(Color.White, r - 1.5f * d)
+        drawCircle(Color(fill), r - 3.5f * d)
+        val iconPx = size.minDimension * .56f
+        translate((size.width - iconPx) / 2, (size.height - iconPx) / 2) {
+            with(icon) { draw(Size(iconPx, iconPx), colorFilter = ColorFilter.tint(Color.White)) }
+        }
+    }
+    return BitmapDrawable(ctx.resources, img.asAndroidBitmap())
+}
+
+/** Puce posée sur la carte : fond plein (lisible sur le plan), coche une fois choisie. */
+@Composable
+private fun MapChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val c = Cd.c
+    val acc = Cd.acc
+    val haptics = Cd.haptics
+    val bg by animateColorAsState(if (selected) acc.container else c.sf3, tween(200), label = "mapChip")
+    Row(
+        Modifier.height(36.dp).shadow(3.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(bg)
+            .clickable { haptics.tick(); onClick() }.padding(start = if (selected) 10.dp else 14.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (selected) Ico(Icons.Rounded.Check, 18, acc.onContainer)
+        T(label, 13, if (selected) acc.onContainer else c.on, 600, maxLines = 1)
+    }
+}
+
+/** Légende du tracé : bas de la plage, dégradé, haut de la plage et unité. */
+@Composable
+private fun TrackLegend(m: TrackMetric) {
+    val c = Cd.c
+    Row(
+        Modifier.padding(start = 12.dp, top = 4.dp).shadow(3.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp)).background(c.sf3)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        T(fr(m.min), 12, c.onv)
+        Box(Modifier.width(96.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Brush.horizontalGradient(m.palette.map { Color(it) })))
+        T(fr(m.max), 12, c.onv)
+        T(m.unit, 12, c.onv)
+    }
+}
+
+/** Fiche de l'évènement choisi sur la carte. */
+@Composable
+private fun EventCard(e: DriveEvent, tripStart: Long, onClose: () -> Unit) {
+    val c = Cd.c
+    Row(
+        Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(c.sf3)
+            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(eventColor(e.type)), contentAlignment = Alignment.Center) { Ico(eventIcon(e.type), 22, Color.White) }
+        Column(Modifier.weight(1f)) {
+            T(e.type.label, 15, weight = 600, lineHeight = 20)
+            T(eventDetail(e), 13, c.on, lineHeight = 18)
+            T("${timeHm(e.t)} · ${clock(e.t - tripStart)} depuis le départ", 12, c.onv, lineHeight = 16)
+        }
+        IconBtn(Icons.Rounded.Close, onClose, c.onv)
+    }
+}
+
+/** Évènements de conduite du trajet : compteurs par type, puis la liste (toucher un évènement le montre sur la carte). */
+@Composable
+private fun DrivingEvents(t: Trip, events: List<DriveEvent>, selected: DriveEvent?, onSelect: (DriveEvent) -> Unit) {
+    val c = Cd.c
+    T("Évènements de conduite", 16, weight = 500, modifier = Modifier.padding(top = 20.dp))
+    T("Repérés sur le tracé GPS. Touchez-en un pour le voir sur la carte.", 12, c.onv, lineHeight = 16, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+    if (events.isEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sf3).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Ico(Icons.Rounded.CheckCircle, 22, c.g)
+            T("Aucun évènement marquant : conduite souple.", 14, c.on, lineHeight = 20)
+        }
+        return
+    }
+    val counts = listOf(
+        Triple(DriveEventType.Acceleration, "Accélérations", events.count { it.type == DriveEventType.Acceleration }),
+        Triple(DriveEventType.Freinage, "Freinages", events.count { it.type == DriveEventType.Freinage }),
+        Triple(DriveEventType.VirageDroite, "Virages", events.count { it.type.turn }),
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        counts.forEach { (type, label, n) ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(c.sf3).padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(Modifier.size(28.dp).clip(CircleShape).background(eventColor(type)), contentAlignment = Alignment.Center) { Ico(eventIcon(type), 18, Color.White) }
+                T("$n", 20, weight = 500, lineHeight = 24)
+                T(label, 12, c.onv, maxLines = 1)
+            }
+        }
+    }
+    var all by remember(t.id) { mutableStateOf(false) }
+    val shown = if (all || events.size <= 5) events else events.take(5)
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        shown.forEach { e ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (e == selected) c.sc else c.sf3).clickable { onSelect(e) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(eventColor(e.type)), contentAlignment = Alignment.Center) { Ico(eventIcon(e.type), 20, Color.White) }
+                Column(Modifier.weight(1f)) {
+                    T(e.type.label, 14, if (e == selected) c.osc else c.on, 500, lineHeight = 18)
+                    T(eventDetail(e), 12, if (e == selected) c.osc else c.onv, lineHeight = 16)
+                }
+                T(timeHm(e.t), 12, if (e == selected) c.osc else c.onv)
+            }
+        }
+    }
+    if (events.size > 5) TextBtn(if (all) "Réduire" else "Tout afficher (${events.size})", { all = !all })
+}
+
+/**
+ * Carte OpenStreetMap avec le tracé GPS réel, le départ et l'arrivée. [colors] = couleur de chaque point du tracé (null :
+ * couleur unie), [events] = évènements de conduite affichés, [selected] = celui qui est choisi (plus grand, au premier plan).
+ */
 @Composable
 private fun TripMap(
     tripId: Long, points: List<TripPoint>, modifier: Modifier,
     cursor: GeoPoint? = null, follow: Boolean = false,
+    colors: IntArray? = null, events: List<DriveEvent> = emptyList(), selected: DriveEvent? = null,
+    onEvent: (DriveEvent) -> Unit = {},
 ) {
     val c = Cd.c
     val ctx = LocalContext.current
+    val onEventNow by rememberUpdatedState(onEvent)
+    val painters = DriveEventType.entries.associateWith { rememberVectorPainter(eventIcon(it)) }
+    val selectedMarker = remember { arrayOfNulls<Marker>(1) }
+    val centeredOn = remember { arrayOfNulls<Long>(1) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val map = remember {
         MapView(ctx).apply {
@@ -658,19 +896,30 @@ private fun TripMap(
 
     AndroidView(factory = { map }, modifier = modifier, update = { m ->
         val density = ctx.resources.displayMetrics.density
-        val sig = "$tripId|${c.dark}|${c.p.toArgb()}"
+        val sig = "$tripId|${c.dark}|${c.p.toArgb()}|${colors?.contentHashCode()}|${events.size}|${events.firstOrNull()?.t}|${selected?.t}"
         if (sig != staticSig[0]) {
         staticSig[0] = sig
         m.overlayManager.tilesOverlay.setColorFilter(if (c.dark) TilesOverlay.INVERT_COLORS else null)
         m.overlays.clear()
         cursorMarker.setIcon(dot(ctx, 26, c.t.toArgb(), android.graphics.Color.WHITE))
+        fun stroke(width: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = width * density
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            this.color = color
+        }
         m.overlays.add(Polyline(m).apply {
             setPoints(geo)
-            outlinePaint.color = c.p.toArgb()
-            outlinePaint.strokeWidth = 6 * density
-            outlinePaint.strokeCap = Paint.Cap.ROUND
-            outlinePaint.strokeJoin = Paint.Join.ROUND
             infoWindow = null
+            if (colors == null) {
+                outlinePaint.set(stroke(6f, c.p.toArgb()))
+            } else {
+                // Liseré sous la couleur (lisible sur toutes les teintes de la carte), puis chaque segment de sa couleur.
+                // Les listes de pinceaux remplacent le pinceau simple : outlinePaint ne doit plus être lu ensuite.
+                outlinePaintLists.add(MonochromaticPaintList(stroke(9f, if (c.dark) 0xCC000000.toInt() else android.graphics.Color.WHITE)))
+                outlinePaintLists.add(PolychromaticPaintList(stroke(6f, 0), ColorMapping { i -> colors.getOrElse(i) { TrackPalettes.NONE } }, false))
+            }
         })
         val white = android.graphics.Color.WHITE
         fun marker(p: GeoPoint, icon: BitmapDrawable, onClick: (() -> Unit)? = null) = Marker(m).apply {
@@ -682,6 +931,14 @@ private fun TripMap(
         }
         m.overlays.add(marker(geo.first(), dot(ctx, 18, c.g.toArgb(), white)))
         m.overlays.add(marker(geo.last(), dot(ctx, 22, c.p.toArgb(), white)))
+        // Évènements de conduite : pastille de couleur et icône ; celui qui est choisi, plus grand, passe devant.
+        selectedMarker[0] = null
+        events.sortedBy { it == selected }.forEach { e ->
+            val sel = e == selected
+            val mk = marker(GeoPoint(e.lat, e.lon), badge(ctx, painters.getValue(e.type), eventColor(e.type).toArgb(), if (sel) 40 else 30)) { onEventNow(e) }
+            m.overlays.add(mk)
+            if (sel) selectedMarker[0] = mk
+        }
         }
         // Marqueur du replay
         if (cursor != null) {
@@ -690,6 +947,13 @@ private fun TripMap(
             if (follow) m.controller.setCenter(cursor)
         } else {
             m.overlays.remove(cursorMarker)
+        }
+        // L'évènement choisi reste devant le curseur du replay (placé au même endroit) ; la carte s'y rend une fois.
+        selectedMarker[0]?.let { mk -> m.overlays.remove(mk); m.overlays.add(mk) }
+        if (selected == null) centeredOn[0] = null
+        else if (centeredOn[0] != selected.t && fitted) {
+            centeredOn[0] = selected.t
+            m.controller.animateTo(GeoPoint(selected.lat, selected.lon))
         }
         if (!fitted) {
             fitted = true

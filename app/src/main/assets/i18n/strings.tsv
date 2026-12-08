@@ -1725,3 +1725,20 @@ Sauvegarde interrompue : relancez-la	Backup interrupted: please start it again	S
 Création de la clé interrompue : relancez-la	Key creation interrupted: please start it again	Schlüsselerstellung unterbrochen: starte sie erneut	Создание ключа прервано: запустите его снова	Creación de la clave interrumpida: vuelve a iniciarla
 Enregistrement de la clé impossible sur ce téléphone	Could not save the key on this phone	Schlüssel konnte auf diesem Telefon nicht gespeichert werden	Не удалось сохранить ключ на этом телефоне	No se pudo guardar la clave en este teléfono
 Enregistrement de la clé impossible	Could not save the key	Schlüssel konnte nicht gespeichert werden	Не удалось сохранить ключ	No se pudo guardar la clave
+Couleur unie	Single colour	Einfarbig	Один цвет	Color único
+Évènements	Events	Ereignisse	События	Eventos
+Évènements de conduite	Driving events	Fahrereignisse	События вождения	Eventos de conducción
+Repérés sur le tracé GPS. Touchez-en un pour le voir sur la carte.	Spotted on the GPS track. Tap one to see it on the map.	Auf der GPS-Spur erkannt. Tippe auf eines, um es auf der Karte zu sehen.	Найдены по GPS-треку. Нажмите на событие, чтобы увидеть его на карте.	Detectados en el trazado GPS. Toca uno para verlo en el mapa.
+Aucun évènement marquant : conduite souple.	Nothing notable: smooth driving.	Nichts Auffälliges: sanfte Fahrweise.	Ничего примечательного: плавная езда.	Nada destacable: conducción suave.
+Accélérations	Accelerations	Beschleunigungen	Ускорения	Aceleraciones
+Freinages	Braking	Bremsungen	Торможения	Frenadas
+Virages	Turns	Kurven	Повороты	Curvas
+Réduire	Show less	Weniger anzeigen	Свернуть	Mostrar menos
+Tout afficher ({})	Show all ({})	Alle anzeigen ({})	Показать все ({})	Mostrar todo ({})
+Accélération forte	Hard acceleration	Starke Beschleunigung	Резкое ускорение	Aceleración fuerte
+Freinage fort	Hard braking	Starkes Bremsen	Резкое торможение	Frenada fuerte
+Virage fort à gauche	Hard left turn	Starke Linkskurve	Резкий поворот налево	Curva fuerte a la izquierda
+Virage fort à droite	Hard right turn	Starke Rechtskurve	Резкий поворот направо	Curva fuerte a la derecha
+{} g · à {} km/h	{} g · at {} km/h	{} g · bei {} km/h	{} g · на {} км/ч	{} g · a {} km/h
+{} g · {} → {} km/h	{} g · {} → {} km/h	{} g · {} → {} km/h	{} g · {} → {} км/ч	{} g · {} → {} km/h
+km/h	km/h	km/h	км/ч	km/h

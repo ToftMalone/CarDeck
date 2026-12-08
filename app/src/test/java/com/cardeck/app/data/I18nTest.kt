@@ -45,6 +45,23 @@ class I18nTest {
     }
 
     @Test
+    fun evenementsDeConduite() {
+        assertEquals("0,51 g · at 45 km/h", en("0,51 g · à 45 km/h"))
+        assertEquals("0,42 g · 68 → 12 km/h", en("0,42 g · 68 → 12 km/h"))
+        assertEquals("Show all (12)", en("Tout afficher (12)"))
+        I18n.lang = Lang.Ru
+        assertEquals("0,51 g · на 45 км/ч", tr("0,51 g · à 45 km/h"))
+        assertEquals("0,42 g · 68 → 12 км/ч", tr("0,42 g · 68 → 12 km/h"))
+        assertEquals("08:12 · 3:05 с начала", tr("08:12 · 3:05 depuis le départ"))
+        // Libellés des types et des mesures du tracé : tous traduits.
+        for (l in listOf(Lang.En, Lang.De, Lang.Ru, Lang.Es)) {
+            I18n.lang = l
+            (DriveEventType.entries.map { it.label } + TrackMetric.entries.flatMap { listOf(it.label, it.unit) }.filter { it.any(Char::isLetter) })
+                .forEach { assertTrue("${l.code} : $it", tr(it) != it || it in setOf("km/h", "L/100 km")) }
+        }
+    }
+
+    @Test
     fun repriseDeLExplorateur() {
         assertEquals("↩️ Resuming at address 0x7C0: 3 already found", en("↩️ Reprise à l'adresse 0x7C0 : 3 déjà trouvé(s)"))
         assertEquals("   0x700 discarded: echo of another ECU", en("   0x700 écarté : écho d'un autre calculateur"))

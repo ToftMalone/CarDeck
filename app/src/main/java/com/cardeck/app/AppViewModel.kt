@@ -155,6 +155,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun updateDashSport(sport: Boolean) { dashSport = sport; prefs.dashMode = if (sport) "sport" else "standard" }
 
+    /** Tracé des trajets : mesure qui le colore (null = couleur unie) et évènements de conduite affichés. */
+    var trackMetric by mutableStateOf(com.cardeck.app.data.TrackMetric.of(prefs.trackMetric))
+        private set
+    var trackEvents by mutableStateOf(prefs.trackEvents)
+        private set
+
+    fun updateTrackMetric(m: com.cardeck.app.data.TrackMetric?) { trackMetric = m; prefs.trackMetric = m?.key ?: "none" }
+    fun updateTrackEvents(on: Boolean) { trackEvents = on; prefs.trackEvents = on }
+
     fun updateThemeMode(m: ThemeMode) { themeMode = m; prefs.themeMode = m }
     fun updatePalette(p: Palette) { palette = p; prefs.palette = p }
 
