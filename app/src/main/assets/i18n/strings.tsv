@@ -556,7 +556,7 @@ Aucun navigateur pour ouvrir GitHub	No browser to open GitHub	Kein Browser zum �
 Enregistrer le relevé pour le joindre au ticket	Save the report to attach it to the issue	Bericht speichern, um ihn an das Ticket anzuhängen	Сохраните отчёт, чтобы прикрепить его к заявке	Guarda el informe para adjuntarlo a la incidencia
 Continuer	Continue	Weiter	Продолжить	Continuar
 Effacer les découvertes ?	Clear the findings?	Funde löschen?	Стереть находки?	¿Borrar los hallazgos?
-Calculateurs trouvés, réponses, enregistrements en roulant et rapport de {} seront supprimés. Le prochain balayage repartira de zéro.	ECUs found, answers, driving recordings and report of {} will be deleted. The next scan will start from scratch.	Gefundene Steuergeräte, Antworten, Fahrtaufzeichnungen und Bericht von {} werden gelöscht. Der nächste Scan beginnt von vorn.	Найденные блоки, ответы, записи в движении и отчёт по {} будут удалены. Следующее сканирование начнётся с нуля.	Se eliminarán las centralitas encontradas, las respuestas, las grabaciones en marcha y el informe de {}. El próximo escaneo empezará de cero.
+Calculateurs trouvés, réponses, enregistrements en roulant, ateliers et rapport de {} seront supprimés. Le prochain balayage repartira de zéro.	ECUs found, answers, driving recordings, workshops and report of {} will be deleted. The next scan will start from scratch.	Gefundene Steuergeräte, Antworten, Fahrtaufzeichnungen, Labore und Bericht von {} werden gelöscht. Der nächste Scan beginnt von vorn.	Найденные блоки, ответы, записи в движении, сеансы лаборатории и отчёт по {} будут удалены. Следующее сканирование начнётся с нуля.	Se eliminarán las centralitas encontradas, las respuestas, las grabaciones en marcha, los laboratorios y el informe de {}. El próximo escaneo empezará de cero.
 Effacer	Clear	Löschen	Стереть	Borrar
 Préparation…	Preparing…	Vorbereitung…	Подготовка…	Preparando…
 Étape {}/{} · {}	Step {}/{} · {}	Schritt {}/{} · {}	Шаг {}/{} · {}	Paso {}/{} · {}
@@ -1742,3 +1742,122 @@ Virage fort à droite	Hard right turn	Starke Rechtskurve	Резкий повор
 {} g · à {} km/h	{} g · at {} km/h	{} g · bei {} km/h	{} g · на {} км/ч	{} g · a {} km/h
 {} g · {} → {} km/h	{} g · {} → {} km/h	{} g · {} → {} km/h	{} g · {} → {} км/ч	{} g · {} → {} km/h
 km/h	km/h	km/h	км/ч	km/h
+Pédale de frein	Brake pedal	Bremspedal	Педаль тормоза	Pedal de freno
+Pédale d'embrayage	Clutch pedal	Kupplungspedal	Педаль сцепления	Pedal de embrague
+Pédale d'accélérateur	Accelerator pedal	Gaspedal	Педаль акселератора	Pedal del acelerador
+Volant	Steering wheel	Lenkrad	Руль	Volante
+Frein à main	Handbrake	Handbremse	Стояночный тормоз	Freno de mano
+Portière conducteur	Driver's door	Fahrertür	Дверь водителя	Puerta del conductor
+Portière passager	Passenger door	Beifahrertür	Дверь пассажира	Puerta del acompañante
+Coffre	Boot	Kofferraum	Багажник	Maletero
+Capot	Bonnet	Motorhaube	Капот	Capó
+Ceinture conducteur	Driver's seat belt	Fahrergurt	Ремень водителя	Cinturón del conductor
+Feux de croisement	Dipped headlights	Abblendlicht	Ближний свет	Luces de cruce
+Clignotant gauche	Left indicator	Blinker links	Левый поворотник	Intermitente izquierdo
+Clignotant droit	Right indicator	Blinker rechts	Правый поворотник	Intermitente derecho
+Feux de détresse	Hazard lights	Warnblinker	Аварийная сигнализация	Luces de emergencia
+Autre commande	Other control	Andere Bedienung	Другой орган управления	Otro mando
+Pédales	Pedals	Pedale	Педали	Pedales
+Direction et boîte	Steering and gearbox	Lenkung und Getriebe	Руль и коробка передач	Dirección y caja de cambios
+Carrosserie	Body	Karosserie	Кузов	Carrocería
+Éclairage	Lighting	Beleuchtung	Освещение	Iluminación
+Confort	Comfort	Komfort	Комфорт	Confort
+Pédale de frein relâchée	Brake pedal released	Bremspedal losgelassen	Педаль тормоза отпущена	Pedal de freno suelto
+Pédale de frein enfoncée	Brake pedal pressed	Bremspedal getreten	Педаль тормоза нажата	Pedal de freno pisado
+Embrayage relâché	Clutch released	Kupplung losgelassen	Сцепление отпущено	Embrague suelto
+Embrayage enfoncé	Clutch pressed	Kupplung getreten	Сцепление выжато	Embrague pisado
+Accélérateur relâché	Accelerator released	Gaspedal losgelassen	Акселератор отпущен	Acelerador suelto
+Accélérateur à fond	Accelerator floored	Gaspedal durchgetreten	Акселератор в пол	Acelerador a fondo
+Volant droit	Steering wheel straight	Lenkrad gerade	Руль прямо	Volante recto
+Volant tourné à gauche	Steering wheel turned left	Lenkrad nach links gedreht	Руль повёрнут влево	Volante girado a la izquierda
+Volant tourné à droite	Steering wheel turned right	Lenkrad nach rechts gedreht	Руль повёрнут вправо	Volante girado a la derecha
+Frein à main desserré	Handbrake released	Handbremse gelöst	Стояночный тормоз отпущен	Freno de mano quitado
+Frein à main serré	Handbrake on	Handbremse angezogen	Стояночный тормоз затянут	Freno de mano puesto
+Point mort (ou P)	Neutral (or P)	Leerlauf (oder P)	Нейтраль (или P)	Punto muerto (o P)
+Marche arrière engagée (R)	Reverse engaged (R)	Rückwärtsgang eingelegt (R)	Задний ход включён (R)	Marcha atrás puesta (R)
+Portière conducteur fermée	Driver's door closed	Fahrertür geschlossen	Дверь водителя закрыта	Puerta del conductor cerrada
+Portière conducteur ouverte	Driver's door open	Fahrertür offen	Дверь водителя открыта	Puerta del conductor abierta
+Portière passager fermée	Passenger door closed	Beifahrertür geschlossen	Дверь пассажира закрыта	Puerta del acompañante cerrada
+Portière passager ouverte	Passenger door open	Beifahrertür offen	Дверь пассажира открыта	Puerta del acompañante abierta
+Coffre fermé	Boot closed	Kofferraum geschlossen	Багажник закрыт	Maletero cerrado
+Coffre ouvert	Boot open	Kofferraum offen	Багажник открыт	Maletero abierto
+Capot fermé	Bonnet closed	Motorhaube geschlossen	Капот закрыт	Capó cerrado
+Capot ouvert	Bonnet open	Motorhaube offen	Капот открыт	Capó abierto
+Ceinture détachée	Seat belt unbuckled	Gurt offen	Ремень не пристёгнут	Cinturón desabrochado
+Ceinture bouclée	Seat belt buckled	Gurt angelegt	Ремень пристёгнут	Cinturón abrochado
+Feux éteints	Lights off	Licht aus	Свет выключен	Luces apagadas
+Feux de croisement allumés	Dipped headlights on	Abblendlicht an	Ближний свет включён	Luces de cruce encendidas
+Clignotants éteints	Indicators off	Blinker aus	Поворотники выключены	Intermitentes apagados
+Clignotant gauche en marche	Left indicator on	Blinker links an	Левый поворотник включён	Intermitente izquierdo encendido
+Clignotant droit en marche	Right indicator on	Blinker rechts an	Правый поворотник включён	Intermitente derecho encendido
+Feux de détresse éteints	Hazard lights off	Warnblinker aus	Аварийная сигнализация выключена	Luces de emergencia apagadas
+Feux de détresse en marche	Hazard lights on	Warnblinker an	Аварийная сигнализация включена	Luces de emergencia encendidas
+Climatisation coupée	Air conditioning off	Klimaanlage aus	Кондиционер выключен	Aire acondicionado apagado
+Climatisation en marche	Air conditioning on	Klimaanlage an	Кондиционер включён	Aire acondicionado encendido
+Position 1	Position 1	Stellung 1	Положение 1	Posición 1
+Position 2	Position 2	Stellung 2	Положение 2	Posición 2
+Appuyez franchement sur la pédale et gardez-la enfoncée pendant toute la lecture.	Press the pedal firmly and keep it down for the whole reading.	Tritt das Pedal kräftig und halte es während des ganzen Auslesens gedrückt.	Уверенно нажмите на педаль и держите её нажатой всё время считывания.	Pisa el pedal con firmeza y mantenlo pisado durante toda la lectura.
+Boîte manuelle : pédale enfoncée jusqu'au plancher pendant toute la lecture.	Manual gearbox: pedal pressed to the floor for the whole reading.	Schaltgetriebe: Pedal während des ganzen Auslesens bis zum Boden getreten.	Механическая коробка: педаль выжата до пола всё время считывания.	Caja manual: pedal pisado hasta el fondo durante toda la lectura.
+Moteur coupé, contact mis : pédale au plancher pendant toute la lecture.	Engine off, ignition on: pedal to the floor for the whole reading.	Motor aus, Zündung an: Pedal während des ganzen Auslesens durchgetreten.	Двигатель заглушен, зажигание включено: педаль в пол всё время считывания.	Motor apagado, contacto puesto: pedal a fondo durante toda la lectura.
+Moteur tournant de préférence (direction assistée) : un demi-tour de volant, tenu pendant toute la lecture.	Preferably with the engine running (power steering): half a turn of the wheel, held for the whole reading.	Am besten bei laufendem Motor (Servolenkung): eine halbe Lenkradumdrehung, während des ganzen Auslesens gehalten.	Лучше с работающим двигателем (усилитель руля): поверните руль на пол-оборота и держите всё время считывания.	Mejor con el motor en marcha (dirección asistida): media vuelta de volante, mantenida durante toda la lectura.
+Pied sur le frein pendant la lecture si la voiture est en pente.	Keep your foot on the brake during the reading if the car is on a slope.	Fuß auf der Bremse während des Auslesens, wenn das Auto am Hang steht.	Если машина стоит на уклоне, держите ногу на тормозе во время считывания.	Pie en el freno durante la lectura si el coche está en pendiente.
+Pied sur le frein (et sur l'embrayage en boîte manuelle) pendant toute la lecture.	Foot on the brake (and on the clutch with a manual gearbox) for the whole reading.	Fuß auf der Bremse (bei Schaltgetriebe auch auf der Kupplung) während des ganzen Auslesens.	Нога на тормозе (и на сцеплении с механической коробкой) всё время считывания.	Pie en el freno (y en el embrague con caja manual) durante toda la lectura.
+Portière grande ouverte pendant toute la lecture.	Door wide open for the whole reading.	Tür während des ganzen Auslesens weit offen.	Дверь широко открыта всё время считывания.	Puerta abierta del todo durante toda la lectura.
+Coffre ouvert pendant toute la lecture.	Boot open for the whole reading.	Kofferraum während des ganzen Auslesens offen.	Багажник открыт всё время считывания.	Maletero abierto durante toda la lectura.
+Capot ouvert et maintenu pendant toute la lecture.	Bonnet open and propped for the whole reading.	Motorhaube während des ganzen Auslesens offen und abgestützt.	Капот открыт и зафиксирован всё время считывания.	Capó abierto y sujeto durante toda la lectura.
+Ceinture du conducteur bouclée pendant toute la lecture.	Driver's seat belt buckled for the whole reading.	Fahrergurt während des ganzen Auslesens angelegt.	Ремень водителя пристёгнут всё время считывания.	Cinturón del conductor abrochado durante toda la lectura.
+Commodo sur les feux de croisement pendant toute la lecture.	Light stalk on dipped headlights for the whole reading.	Lichtschalter während des ganzen Auslesens auf Abblendlicht.	Переключатель света на ближнем свете всё время считывания.	Mando de luces en luces de cruce durante toda la lectura.
+Laissez clignoter pendant toute la lecture.	Leave it flashing for the whole reading.	Lass es während des ganzen Auslesens blinken.	Оставьте мигать всё время считывания.	Déjalo parpadear durante toda la lectura.
+Moteur tournant : touche A/C allumée pendant toute la lecture.	Engine running: A/C button on for the whole reading.	Motor läuft: A/C-Taste während des ganzen Auslesens an.	Двигатель работает: кнопка A/C включена всё время считывания.	Motor en marcha: botón A/C encendido durante toda la lectura.
+Choisissez une commande (bouton, levier, réglage) : tenez la position 1, puis la position 2.	Pick a control (button, lever, setting): hold position 1, then position 2.	Wähle eine Bedienung (Taste, Hebel, Einstellung): halte Stellung 1, dann Stellung 2.	Выберите орган управления (кнопку, рычаг, настройку): удерживайте положение 1, затем положение 2.	Elige un mando (botón, palanca, ajuste): mantén la posición 1 y luego la posición 2.
+fixe à {}	steady at {}	fest auf {}	постоянно {}	fijo en {}
+clignote	flashing	blinkt	мигает	parpadea
+octet {}, bit {} (masque 0x{})	byte {}, bit {} (mask 0x{})	Byte {}, Bit {} (Maske 0x{})	байт {}, бит {} (маска 0x{})	byte {}, bit {} (máscara 0x{})
+octet {}, bit {} (masque 0x{}), clignote	byte {}, bit {} (mask 0x{}), flashing	Byte {}, Bit {} (Maske 0x{}), blinkt	байт {}, бит {} (маска 0x{}), мигает	byte {}, bit {} (máscara 0x{}), parpadea
+octet {}, signé	byte {}, signed	Byte {}, mit Vorzeichen	байт {}, со знаком	byte {}, con signo
+octets {} et {} (16 bits, poids fort en {})	bytes {} and {} (16 bits, high byte at {})	Bytes {} und {} (16 Bit, höherwertiges Byte bei {})	байты {} и {} (16 бит, старший байт — {})	bytes {} y {} (16 bits, byte alto en {})
+octets {} et {} (16 bits, poids fort en {}), signé	bytes {} and {} (16 bits, high byte at {}), signed	Bytes {} und {} (16 Bit, höherwertiges Byte bei {}), mit Vorzeichen	байты {} и {} (16 бит, старший байт — {}), со знаком	bytes {} y {} (16 bits, byte alto en {}), con signo
+très probable	very likely	sehr wahrscheinlich	весьма вероятно	muy probable
+probable	likely	wahrscheinlich	вероятно	probable
+à confirmer	to be confirmed	zu bestätigen	требует проверки	por confirmar
+Trame du bus 0x{}	Bus frame 0x{}	Bus-Frame 0x{}	Кадр шины 0x{}	Trama del bus 0x{}
+Calculateur {} ({})	ECU {} ({})	Steuergerät {} ({})	Блок {} ({})	Centralita {} ({})
+bloc {}	block {}	Block {}	блок {}	bloque {}
+🚗 La voiture roule : l'atelier se fait à l'arrêt. En roulant, « Lancer l'exploration » fait l'enregistrement en roulant.	🚗 The car is moving: the workshop is done while stationary. While driving, “Start the exploration” records the drive.	🚗 Das Auto fährt: das Labor läuft nur im Stand. Während der Fahrt zeichnet „Erkundung starten“ die Fahrt auf.	🚗 Машина едет: лаборатория работает только на стоянке. В движении «Начать исследование» записывает поездку.	🚗 El coche está en marcha: el laboratorio se hace en parado. En marcha, «Iniciar la exploración» graba el trayecto.
+Rien à lire pour l'instant : lancez d'abord un balayage à l'arrêt, il trouve les blocs des calculateurs et les trames du bus.	Nothing to read yet: first run a stationary scan, it finds the ECU blocks and the bus frames.	Noch nichts auszulesen: starte zuerst einen Scan im Stand, er findet die Blöcke der Steuergeräte und die Bus-Frames.	Пока нечего считывать: сначала выполните сканирование на стоянке, оно найдёт блоки данных ЭБУ и кадры шины.	Nada que leer por ahora: primero haz un escaneo parado, encuentra los bloques de las centralitas y las tramas del bus.
+La voiture ne répond plus : relancez l'atelier, contact mis.	The car no longer answers: restart the workshop with the ignition on.	Das Auto antwortet nicht mehr: starte das Labor bei eingeschalteter Zündung neu.	Машина больше не отвечает: перезапустите лабораторию при включённом зажигании.	El coche ya no responde: reinicia el laboratorio con el contacto puesto.
+Moteur tournant : coupez-le en laissant le contact mis, puis reprenez la position.	Engine running: switch it off but leave the ignition on, then take the position again.	Motor läuft: stell ihn ab, lass die Zündung an und nimm die Stellung erneut ein.	Двигатель работает: заглушите его, оставив зажигание включённым, и снова примите положение.	Motor en marcha: apágalo dejando el contacto puesto y vuelve a tomar la posición.
+⚠️ Moteur tournant : coupez-le en laissant le contact mis, puis reprenez la position.	⚠️ Engine running: switch it off but leave the ignition on, then take the position again.	⚠️ Motor läuft: stell ihn ab, lass die Zündung an und nimm die Stellung erneut ein.	⚠️ Двигатель работает: заглушите его, оставив зажигание включённым, и снова примите положение.	⚠️ Motor en marcha: apágalo dejando el contacto puesto y vuelve a tomar la posición.
+🧪 {}	🧪 {}	🧪 {}	🧪 {}	🧪 {}
+{} bloc(s), {} mesure(s) OBD, {} trame(s) du bus	{} block(s), {} OBD reading(s), {} bus frame(s)	{} Block/Blöcke, {} OBD-Messwert(e), {} Bus-Frame(s)	блоков {}, измерений OBD {}, кадров шины {}	{} bloque(s), {} medida(s) OBD, {} trama(s) del bus
+✔ {} : relevé	✔ {}: read	✔ {}: ausgelesen	✔ {}: считано	✔ {}: leído
+🔍 Aucune piste pour l'instant	🔍 No lead yet	🔍 Noch kein Hinweis	🔍 Подсказок пока нет	🔍 Ninguna pista por ahora
+🎯 {} piste(s)	🎯 {} lead(s)	🎯 {} Hinweis(e)	🎯 подсказок: {}	🎯 {} pista(s)
+la meilleure : {}	the best: {}	der beste: {}	лучшая: {}	la mejor: {}
+💾 atelier/{} : {} relevés, {} piste(s)	💾 atelier/{}: {} readings, {} lead(s)	💾 atelier/{}: {} Auslesungen, {} Hinweis(e)	💾 atelier/{}: считываний {}, подсказок {}	💾 atelier/{}: {} lecturas, {} pista(s)
+Lecture {}/2	Reading {}/2	Auslesen {}/2	Считывание {}/2	Lectura {}/2
+gardez la position	hold the position	halte die Stellung	удерживайте положение	mantén la posición
+Écoute du bus 0x{}	Listening to bus 0x{}	Bus 0x{} wird mitgehört	Прослушивание шины 0x{}	Escuchando el bus 0x{}
+Atelier terminé : les pistes sont dans les résultats (touchez « Partager les résultats » pour le détail).	Workshop finished: the leads are in the results (tap “Share results” for the details).	Labor beendet: die Hinweise stehen in den Ergebnissen (tippe auf „Ergebnisse teilen“ für die Details).	Лаборатория завершена: подсказки — в результатах (подробности — по кнопке «Поделиться результатами»).	Laboratorio terminado: las pistas están en los resultados (toca «Compartir resultados» para el detalle).
+Atelier arrêté avant le premier relevé.	Workshop stopped before the first reading.	Labor vor dem ersten Auslesen abgebrochen.	Лаборатория остановлена до первого считывания.	Laboratorio detenido antes de la primera lectura.
+Atelier arrêté : les pistes déjà trouvées sont dans les résultats.	Workshop stopped: the leads found so far are in the results.	Labor abgebrochen: die bisher gefundenen Hinweise stehen in den Ergebnissen.	Лаборатория остановлена: уже найденные подсказки — в результатах.	Laboratorio detenido: las pistas ya encontradas están en los resultados.
+Atelier : {}	Workshop: {}	Labor: {}	Лаборатория: {}	Laboratorio: {}
+🧪 Atelier : trouver une commande	🧪 Workshop: find a control	🧪 Labor: eine Bedienung finden	🧪 Лаборатория: найти орган управления	🧪 Laboratorio: encontrar un mando
+Voiture à l'arrêt : choisissez une commande (pédale, volant, portière, clignotant…), puis mettez-la dans chaque position quand CarDeck vous le demande. Il relève les blocs des calculateurs, les mesures OBD et les trames du bus, et cherche les octets qui suivent la commande.	Car stationary: pick a control (pedal, steering wheel, door, indicator…), then put it in each position when CarDeck asks. It reads the ECU blocks, the OBD readings and the bus frames, and looks for the bytes that follow the control.	Auto im Stand: wähle eine Bedienung (Pedal, Lenkrad, Tür, Blinker…) und bring sie in jede Stellung, wenn CarDeck dich darum bittet. Es liest die Blöcke der Steuergeräte, die OBD-Messwerte und die Bus-Frames aus und sucht die Bytes, die der Bedienung folgen.	Машина стоит: выберите орган управления (педаль, руль, дверь, поворотник…) и ставьте его в каждое положение, когда CarDeck попросит. Приложение считывает блоки данных ЭБУ, измерения OBD и кадры шины и ищет байты, которые следуют за органом управления.	Coche parado: elige un mando (pedal, volante, puerta, intermitente…) y ponlo en cada posición cuando CarDeck te lo pida. Lee los bloques de las centralitas, las medidas OBD y las tramas del bus, y busca los bytes que siguen al mando.
+Choisir une commande	Choose a control	Bedienung wählen	Выбрать орган управления	Elegir un mando
+Lancez d'abord un balayage à l'arrêt : il trouve ce que l'atelier relève.	First run a stationary scan: it finds what the workshop reads.	Starte zuerst einen Scan im Stand: er findet, was das Labor ausliest.	Сначала выполните сканирование на стоянке: оно найдёт то, что считывает лаборатория.	Primero haz un escaneo parado: encuentra lo que lee el laboratorio.
+Quelle commande ?	Which control?	Welche Bedienung?	Какой орган управления?	¿Qué mando?
+Voiture à l'arrêt, contact mis. L'atelier s'arrête si elle se met à rouler.	Car stationary, ignition on. The workshop stops if the car starts moving.	Auto im Stand, Zündung an. Das Labor stoppt, wenn das Auto losfährt.	Машина стоит, зажигание включено. Лаборатория остановится, если машина поедет.	Coche parado, contacto puesto. El laboratorio se detiene si el coche empieza a moverse.
+Étape {}/{}	Step {}/{}	Schritt {}/{}	Шаг {}/{}	Paso {}/{}
+C'est fait : relever	Done: read	Erledigt: auslesen	Готово: считать	Hecho: leer
+Gardez la position jusqu'à la fin du relevé.	Hold the position until the reading is over.	Halte die Stellung, bis das Auslesen fertig ist.	Удерживайте положение до конца считывания.	Mantén la posición hasta el final de la lectura.
+Arrêter l'atelier	Stop the workshop	Labor beenden	Остановить лабораторию	Detener el laboratorio
+{} positions relevées	{} positions read	{} Stellungen ausgelesen	Считано положений: {}	{} posiciones leídas
+Aucune piste pour l'instant : rien de ce qui a été lu ne suit la commande. Faites un tour de plus, ou relancez un balayage à l'arrêt si elle passe par un calculateur pas encore trouvé.	No lead yet: nothing that was read follows the control. Do one more round, or run a stationary scan again if it goes through an ECU not found yet.	Noch kein Hinweis: nichts Ausgelesenes folgt der Bedienung. Mach noch eine Runde oder starte erneut einen Scan im Stand, falls sie über ein noch nicht gefundenes Steuergerät läuft.	Подсказок пока нет: ничто из считанного не следует за органом управления. Сделайте ещё один круг или снова выполните сканирование на стоянке, если он связан с ещё не найденным блоком.	Ninguna pista por ahora: nada de lo leído sigue al mando. Haz una vuelta más o vuelve a hacer un escaneo parado si pasa por una centralita aún no encontrada.
+Et {} autre(s) dans les résultats.	And {} more in the results.	Und {} weitere in den Ergebnissen.	И ещё {} в результатах.	Y {} más en los resultados.
+Un tour de plus confirme les bonnes pistes et écarte les coïncidences.	One more round confirms the right leads and rules out coincidences.	Eine weitere Runde bestätigt die richtigen Hinweise und schließt Zufälle aus.	Ещё один круг подтвердит верные подсказки и отсеет совпадения.	Una vuelta más confirma las pistas buenas y descarta las coincidencias.
+Encore un tour	One more round	Noch eine Runde	Ещё круг	Otra vuelta
+Terminer	Finish	Beenden	Завершить	Terminar
+Ateliers de décodage	Decoding workshops	Dekodierlabore	Сеансы расшифровки	Laboratorios de decodificación
+Pistes des ateliers	Workshop leads	Hinweise aus dem Labor	Подсказки лаборатории	Pistas del laboratorio
+Aucune piste	No lead	Kein Hinweis	Подсказок нет	Ninguna pista

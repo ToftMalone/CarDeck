@@ -38,7 +38,7 @@ private fun bmwFrame(rx: String, payload: String): String {
  * Voiture factice façon Swift : calculateurs à +0x10 (sauf le moteur), KWP et UDS. Calculateurs « BMWxx » : adressage BMW
  * (demandes sur 6F1, adresse réglée par AT CEA). [bus] : trames vues pendant l'écoute (ATMA).
  */
-private class FakeCar(private val ecus: Map<String, FakeEcu>, private val broadcast: Map<String, String>, private val bus: String = "") : ObdTransport {
+private class FakeCar(private val ecus: Map<String, FakeEcu>, private val broadcast: Map<String, String>, var bus: String = "") : ObdTransport {
     override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
     override suspend fun open() {}
     val sent = mutableListOf<String>()
@@ -140,6 +140,54 @@ private class NoUi : ExplorerListener {
     override fun step(index: Int, total: Int, name: String) { steps += name }
     override fun detail(text: String?, progress: Float?) {}
     override fun line(text: String) { lines += text }
+}
+
+/** Atelier : l'utilisateur prend chaque position demandée ([take]) ; aux résultats, « Encore un tour » [more] fois, puis « Terminer ». */
+private class Hands(val take: (WorkshopPrompt) -> Unit, var more: Int = 0) : ExplorerListener {
+    val prompts = mutableListOf<WorkshopPrompt>()
+    val lines = mutableListOf<String>()
+    override fun step(index: Int, total: Int, name: String) {}
+    override fun detail(text: String?, progress: Float?) {}
+    override fun line(text: String) { lines += text }
+    override suspend fun await(p: WorkshopPrompt): WorkshopAction {
+        prompts += p
+        if (p.findings != null) return if (more-- > 0) WorkshopAction.More else WorkshopAction.Finish
+        take(p)
+        return WorkshopAction.Ready
+    }
+}
+
+/**
+ * Voiture à l'arrêt pour l'atelier : bloc 21 01 du moteur = compteur de requêtes, mesure qui bouge, indicateurs (pédale de frein
+ * au bit 2 de l'octet 2), constante ; trame 0x3A0 du bus avec la pédale de frein au bit 7 de l'octet 0.
+ */
+private class BrakeCar {
+    var pressed = false
+    private var n = 0
+    val obd = HashMap(mapOf("0100" to "41 00 BE 3F A8 13", "010D" to "41 0D 00", "010C" to "41 0C 00 00", "0104" to "41 04 80", "0105" to "41 05 5A"))
+    val car = FakeCar(
+        mapOf(
+            "7E0" to FakeEcu("7E8", mapOf("1081" to "50 81")) { r ->
+                if (r != "2101") null
+                else { val c = n++; "61 01 %02X %02X %02X 55".format(c and 0xFF, 100 + (c + 1) % 5, 0x20 or if (pressed) 0x04 else 0) }
+            },
+        ),
+        obd,
+    )
+
+    fun take(st: Int) {
+        pressed = st == 1
+        car.bus = if (pressed) "3A0 80 11\r3A0 80 12\r" else "3A0 00 11\r3A0 00 12\r"
+    }
+
+    /** Découvertes d'un balayage à l'arrêt : le bloc du moteur, deux mesures OBD, la trame du bus. */
+    fun data() = ExplorerData().apply {
+        ecus["7E0"] = Ecu("7E0", Bus.Can11, 0x7E0, 0x7E8, "kwp")
+        answers["7E0:2101"] = Resp("610100652055", "x", "x")
+        answers["OBD:0104"] = Resp("410480", "x", "x")
+        answers["OBD:0105"] = Resp("41055A", "x", "x")
+        bus[0x3A0] = BusId(10, 10.0, "0011")
+    }
 }
 
 class ExplorerTest {
@@ -323,6 +371,100 @@ class ExplorerTest {
         // (une commande vide = l'espace qui arrête l'écoute du bus)
         val svc = car.sent.filter { !it.startsWith("AT") && it.isNotBlank() }.map { it.take(2) }.toSet()
         assertTrue("Services : $svc", svc.all { it in setOf("01", "10", "21") })
+        dir.deleteRecursively()
+    }
+
+    @Test fun atelierPedaleDeFrein(): Unit = runBlocking {
+        val b = BrakeCar()
+        val e = Elm327(b.car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("atelier").toFile()
+        val data = b.data()
+        val hands = Hands({ b.take(it.state) }, more = 1)
+        val ex = Explorer(e, data, dir, hands)
+        ex.workshopBusMs = 30
+        assertTrue(ex.prepare())
+        val msg = ex.workshop(Workshop.scenario("frein")!!, "test", "Swift")
+        assertTrue(msg, msg.startsWith("Atelier terminé"))
+
+        // Deux tours de quatre positions (repos, pédale, repos, pédale), un résultat après chacun.
+        assertEquals(listOf(0, 1, 0, 1, 0, 1, 0, 1), hands.prompts.filter { it.findings == null }.map { it.state })
+        assertEquals(2, hands.prompts.count { it.findings != null })
+        val run = data.workshops.single()
+        assertEquals(16, run.readings)
+        val best = run.candidates.first()
+        assertEquals("7E0:2101", best.key)
+        assertEquals(Workshop.Kind.Bit, best.kind)
+        assertEquals(2, best.byte)
+        assertEquals(2, best.bit)
+        assertEquals(7, best.switches)
+        assertEquals("très probable", Workshop.confidence(best))
+        val bus = run.candidates.single { it.key == "bus:3A0" }
+        assertEquals(7, bus.bit)
+        assertEquals(listOf("0", "1"), bus.values)
+        // Le compteur de requêtes et la mesure qui bouge ne sont pas des pistes.
+        assertEquals(2, run.candidates.size)
+        // Les mesures OBD qui n'ont pas bougé au premier tour ne sont plus relues au second.
+        assertEquals(8, b.car.sent.count { it.startsWith("0104") && it.length <= 5 })
+
+        // Pistes et relevés écrits, gardés pour le rapport et relus à l'identique.
+        val folder = File(dir, "atelier/${run.folder}")
+        assertTrue(File(folder, "RESULTATS.md").readText().contains("octet 2, bit 2 (masque 0x04)"))
+        assertTrue(File(folder, "releves.csv").readLines().size > 16)
+        assertTrue(File(dir, "RAPPORT.md").readText().contains("Atelier de décodage"))
+        assertEquals(run, ExplorerData.load(File(dir, "decouvertes.json")).workshops.single())
+        // Lecture seule : sessions par défaut, blocs, mesures OBD et écoute du bus.
+        val svc = b.car.sent.filter { !it.startsWith("AT") && it.isNotBlank() }.map { it.take(2) }.toSet()
+        assertTrue("Services : $svc", svc.all { it in setOf("01", "10", "21") })
+        assertTrue(b.car.sent.filter { it.startsWith("10") }.all { it.startsWith("1081") })
+        dir.deleteRecursively()
+    }
+
+    @Test fun atelierSeulementALArret(): Unit = runBlocking {
+        val b = BrakeCar()
+        b.obd["010D"] = "41 0D 1E"
+        val e = Elm327(b.car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("atelier").toFile()
+        val data = b.data()
+        val hands = Hands({ b.take(it.state) })
+        val ex = Explorer(e, data, dir, hands)
+        assertTrue(ex.prepare())
+        assertEquals(Explorer.WORKSHOP_MOVING, ex.workshop(Workshop.scenario("frein")!!, "test", "Swift"))
+        assertTrue(hands.prompts.isEmpty())
+        assertTrue(data.workshops.isEmpty())
+        assertTrue(!File(dir, "atelier").exists())
+
+        // La voiture démarre pendant l'atelier : il s'arrête, les relevés déjà faits sont gardés.
+        b.obd["010D"] = "41 0D 00"
+        val hands2 = Hands({ p -> if (p.step == 3) b.obd["010D"] = "41 0D 0C" else b.take(p.state) })
+        val ex2 = Explorer(e, data, dir, hands2)
+        ex2.workshopBusMs = 30
+        assertEquals(Explorer.WORKSHOP_MOVING, ex2.workshop(Workshop.scenario("frein")!!, "test", "Swift"))
+        assertEquals(4, data.workshops.single().readings)
+
+        // Sans rien à relever (pas encore de balayage à l'arrêt) : rien n'est demandé.
+        val empty = Explorer(e, ExplorerData(), dir, Hands({}))
+        assertTrue(empty.workshop(Workshop.scenario("frein")!!, "test", "Swift").startsWith("Rien à lire"))
+        dir.deleteRecursively()
+    }
+
+    @Test fun atelierAccelerateurMoteurCoupe(): Unit = runBlocking {
+        val b = BrakeCar()
+        b.obd["010C"] = "41 0C 0C 80" // 800 tr/min
+        val e = Elm327(b.car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("atelier").toFile()
+        val hands = Hands({ p -> if (p.warning != null) b.obd["010C"] = "41 0C 00 00"; b.take(p.state) })
+        val ex = Explorer(e, b.data(), dir, hands)
+        ex.workshopBusMs = 30
+        assertTrue(ex.prepare())
+        ex.workshop(Workshop.scenario("accelerateur")!!, "test", "Swift")
+        // Moteur tournant : la première position est redemandée, avec l'avertissement.
+        val asked = hands.prompts.filter { it.findings == null }
+        assertEquals(listOf(0, 0, 1, 0, 1), asked.map { it.state })
+        assertEquals(1, asked.count { it.warning != null })
+        assertTrue(asked[1].warning!!.startsWith("Moteur tournant"))
         dir.deleteRecursively()
     }
 
