@@ -34,8 +34,6 @@ class ExplorerData {
     val knocks = ArrayList<String>()
     /** Pistes de décodage de chaque enregistrement en roulant (voir [DriveDecode]), par dossier route/<date>/. */
     val driveClues = TreeMap<String, List<DriveDecode.Clue>>()
-    /** Ateliers de décodage faits à l'arrêt (voir [Workshop]), dans l'ordre. */
-    val workshops = ArrayList<WorkshopRun>()
 
     /** Enregistre une réponse ; renvoie « ok », « refus! » (refus qui dit que l'identifiant existe) ou l'état. */
     fun note(ecu: String, req: String, a: Answer, now: String = stamp()): String {
@@ -180,19 +178,6 @@ class ExplorerData {
             }
         }
 
-        if (workshops.isNotEmpty()) {
-            a(); a("## Atelier de décodage (à l'arrêt)"); a()
-            a("Chaque commande tenue dans ses positions, tout relevé à chaque fois : les bits et octets qui suivent la position, et elle seule. " +
-                "**Ce sont des pistes** : le détail et les relevés bruts sont dans atelier/<dossier>/.")
-            val names = names()
-            for (w in workshops) {
-                val sc = Workshop.scenario(w.scenario) ?: WorkshopScenario(w.scenario, "", w.label, "", w.states, "")
-                a(); a("### ${w.label} — `atelier/${w.folder}` (${w.readings} relevés)"); a()
-                if (w.candidates.isEmpty()) a("Aucune piste pour l'instant.")
-                else sb.append(Workshop.table(sc.copy(states = w.states), w.candidates.take(6), names))
-            }
-        }
-
         val texts = answers.mapNotNull { (k, v) ->
             val req = k.substringAfter(':')
             val body = Explore.bytes(v.hex).drop(Explore.echoSize(req)).toIntArray()
@@ -264,7 +249,6 @@ class ExplorerData {
             a("- Calculateur ${e.key} : $n/${Explore.UDS_TOTAL} identifiants UDS testés" + if (n < Explore.UDS_TOTAL) ". Relancez le balayage à l'arrêt pour continuer." else " ✅")
         }
         a("- Décodage : lancez l'enregistrement en roulant, les pistes de décodage s'affinent à chaque trajet.")
-        a("- Commandes (pédales, volant, portières, feux…) : l'atelier de décodage, voiture à l'arrêt, les cherche une par une.")
         return sb.toString()
     }
 
@@ -304,18 +288,6 @@ class ExplorerData {
         put("defauts", JSONObject().also { o -> faults.forEach { (k, m) -> o.put(k, JSONObject(m as Map<*, *>)) } })
         put("historique", JSONArray().also { arr ->
             history.forEach { h -> arr.put(JSONObject().put("t", h.t).put("moment", h.moment).put("refs", JSONObject(h.refs as Map<*, *>)).put("blocs", JSONObject(h.blocks as Map<*, *>))) }
-        })
-        put("ateliers", JSONArray().also { arr ->
-            workshops.forEach { w ->
-                arr.put(JSONObject().put("dossier", w.folder).put("commande", w.scenario).put("nom", w.label).put("positions", JSONArray(w.states))
-                    .put("releves", w.readings).put("pistes", JSONArray().also { pa ->
-                        w.candidates.forEach { c ->
-                            pa.put(JSONObject().put("source", c.key).put("type", c.kind.name).put("octet", c.byte).put("bit", c.bit ?: JSONObject.NULL)
-                                .put("avec", c.pairWith ?: JSONObject.NULL).put("signe", c.signed).put("valeurs", JSONArray(c.values))
-                                .put("releves", c.readings).put("changements", c.switches).put("nettete", c.clarity))
-                        }
-                    }))
-            }
         })
         put("roulages", JSONArray(drives))
         put("cliquetis", JSONArray(knocks))
@@ -363,24 +335,6 @@ class ExplorerData {
                     val refs = h.getJSONObject("refs").let { r -> r.keys().asSequence().associateWith { r.getDouble(it) } }
                     val blocs = h.getJSONObject("blocs").let { r -> r.keys().asSequence().associateWith { r.getString(it) } }
                     d.history += Snapshot(h.optString("t"), h.optString("moment"), refs, blocs)
-                }
-            }
-            o.optJSONArray("ateliers")?.let { arr ->
-                for (i in 0 until arr.length()) runCatching {
-                    val w = arr.getJSONObject(i)
-                    fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }
-                    val pistes = w.getJSONArray("pistes")
-                    d.workshops += WorkshopRun(
-                        w.getString("dossier"), w.getString("commande"), w.getString("nom"), strings(w.getJSONArray("positions")), w.getInt("releves"),
-                        (0 until pistes.length()).map { j ->
-                            val c = pistes.getJSONObject(j)
-                            Workshop.Candidate(
-                                c.getString("source"), Workshop.Kind.valueOf(c.getString("type")), c.getInt("octet"),
-                                if (c.isNull("bit")) null else c.getInt("bit"), if (c.isNull("avec")) null else c.getInt("avec"), c.getBoolean("signe"),
-                                strings(c.getJSONArray("valeurs")), c.getInt("releves"), c.getInt("changements"), c.getDouble("nettete"),
-                            )
-                        },
-                    )
                 }
             }
             o.optJSONArray("roulages")?.let { arr -> for (i in 0 until arr.length()) d.drives += arr.getString(i) }

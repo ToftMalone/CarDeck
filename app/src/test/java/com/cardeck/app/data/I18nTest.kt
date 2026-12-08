@@ -1,7 +1,5 @@
 package com.cardeck.app.data
 
-import com.cardeck.app.explorer.Explorer
-import com.cardeck.app.explorer.Workshop
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,34 +58,6 @@ class I18nTest {
             I18n.lang = l
             (DriveEventType.entries.map { it.label } + TrackMetric.entries.flatMap { listOf(it.label, it.unit) }.filter { it.any(Char::isLetter) })
                 .forEach { assertTrue("${l.code} : $it", tr(it) != it || it in setOf("km/h", "L/100 km")) }
-        }
-    }
-
-    @Test
-    fun atelierDeDecodage() {
-        assertEquals("Workshop: Brake pedal", en("Atelier : Pédale de frein"))
-        assertEquals("Step 2/4", en("Étape 2/4"))
-        assertEquals("byte 2, bit 2 (mask 0x04)", en("octet 2, bit 2 (masque 0x04)"))
-        assertEquals("bytes 0 and 1 (16 bits, high byte at 0), signed", en("octets 0 et 1 (16 bits, poids fort en 0), signé"))
-        assertEquals("Bus frame 0x3A0", en("Trame du bus 0x3A0"))
-        assertEquals("ECU 7E0, block 21 01", en("Calculateur 7E0, bloc 21 01"))
-        assertEquals("Reading 1/2 · 7E0:2101 · hold the position", en("Lecture 1/2 · 7E0:2101 · gardez la position"))
-        assertEquals("🧪 Brake pedal · 12 block(s), 8 OBD reading(s), 40 bus frame(s)", en("🧪 Pédale de frein · 12 bloc(s), 8 mesure(s) OBD, 40 trame(s) du bus"))
-        assertEquals("🎯 2 lead(s) · the best: Bus frame 0x3A0 · byte 0, bit 7 (mask 0x80)", en("🎯 2 piste(s) · la meilleure : Trame du bus 0x3A0 · octet 0, bit 7 (masque 0x80)"))
-        assertEquals("✔ Brake pedal pressed: read", en("✔ Pédale de frein enfoncée : relevé"))
-        assertEquals("steady at 0", en("fixe à 0"))
-        I18n.lang = Lang.Ru
-        assertEquals("Лаборатория: Педаль тормоза", tr("Atelier : Pédale de frein"))
-        assertEquals("🎯 подсказок: 2", tr("🎯 2 piste(s)"))
-        I18n.lang = Lang.De
-        assertEquals("Lenkrad nach links gedreht", tr("Volant tourné à gauche"))
-        // Commandes, groupes, positions et consignes : tous traduits.
-        val same = setOf("Position 1", "Position 2", "Confort")
-        for (l in listOf(Lang.En, Lang.De, Lang.Ru, Lang.Es)) {
-            I18n.lang = l
-            Workshop.SCENARIOS.flatMap { listOf(it.label, it.group, it.hint) + it.states }.toSet()
-                .forEach { assertTrue("${l.code} : $it", tr(it) != it || it in same) }
-            listOf("très probable", "probable", "à confirmer", "clignote", Explorer.WORKSHOP_MOVING).forEach { assertTrue("${l.code} : $it", tr(it) != it || it == "probable") }
         }
     }
 
