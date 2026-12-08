@@ -190,6 +190,16 @@ Roue avant gauche	Front left wheel	Rad vorne links	Переднее левое �
 Roue avant droite	Front right wheel	Rad vorne rechts	Переднее правое колесо	Rueda delantera derecha
 Roue arrière gauche	Rear left wheel	Rad hinten links	Заднее левое колесо	Rueda trasera izquierda
 Roue arrière droite	Rear right wheel	Rad hinten rechts	Заднее правое колесо	Rueda trasera derecha
+Roue 1	Wheel 1	Rad 1	Колесо 1	Rueda 1
+Roue 2	Wheel 2	Rad 2	Колесо 2	Rueda 2
+Roue 3	Wheel 3	Rad 3	Колесо 3	Rueda 3
+Roue 4	Wheel 4	Rad 4	Колесо 4	Rueda 4
+Rapport engagé	Gear engaged	Eingelegter Gang	Включённая передача	Marcha engranada
+Temps depuis le démarrage	Time since start	Zeit seit Motorstart	Время с запуска	Tiempo desde el arranque
+Pédale d'accélérateur	Accelerator pedal	Gaspedal	Педаль газа	Pedal del acelerador
+Consommation instantanée	Instantaneous consumption	Momentanverbrauch	Мгновенный расход	Consumo instantáneo
+{} V	{} V	{} V	{} В	{} V
+{} L/h	{} L/h	{} l/h	{} л/ч	{} L/h
 kwp 3 octets	kwp 3 bytes	kwp 3 Bytes	kwp 3 байта	kwp 3 bytes
 aucun format accepté	no format accepted	kein Format akzeptiert	ни один формат не принят	ningún formato aceptado
 🟢 OUVERT en {} → {}	🟢 OPEN in {} → {}	🟢 OFFEN in {} → {}	🟢 ОТКРЫТО в {} → {}	🟢 ABIERTO en {} → {}

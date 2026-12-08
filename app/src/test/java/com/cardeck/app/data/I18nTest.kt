@@ -89,6 +89,12 @@ class I18nTest {
         assertEquals("📐 Oil temp.: 116,3 °C", en("📐 Temp. huile : 116,3 °C"))
         assertEquals("📐 Front left wheel: 15 km/h (OBD: 15 km/h)", en("📐 Roue avant gauche : 15 km/h (OBD : 15 km/h)"))
         assertEquals("📐 Engine speed: 779 rpm (bus 0x316)", en("📐 Régime : 779 tr/min (bus 0x316)"))
+        assertEquals("📐 Gear engaged: 3", en("📐 Rapport engagé : 3"))
+        assertEquals("📐 Instantaneous consumption: 3,69 L/h (bus 0x545)", en("📐 Consommation instantanée : 3,69 L/h (bus 0x545)"))
+        assertEquals("📐 Accelerator pedal: 25 % (bus 0x329)", en("📐 Pédale d'accélérateur : 25 % (bus 0x329)"))
+        assertEquals("📐 Wheel 2: 50,1 km/h (bus 0x580)", en("📐 Roue 2 : 50,1 km/h (bus 0x580)"))
+        assertEquals("📐 Ignition advance: 9,4 ° (bus 0x260)", en("📐 Avance à l'allumage : 9,4 ° (bus 0x260)"))
+        assertEquals("📐 Time since start: 202 s (OBD: 203 s)", en("📐 Temps depuis le démarrage : 202 s (OBD : 203 s)"))
         I18n.lang = Lang.Ru
         assertEquals("📐 Обороты: 567 об/мин (OBD: 567 об/мин)", tr("📐 Régime : 567 tr/min (OBD : 567 tr/min)"))
         assertEquals("📐 Заднее правое колесо: 15 км/ч (OBD: 15 км/ч)", tr("📐 Roue arrière droite : 15 km/h (OBD : 15 km/h)"))
