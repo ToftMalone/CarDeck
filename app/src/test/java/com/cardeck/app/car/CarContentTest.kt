@@ -1,7 +1,13 @@
 package com.cardeck.app.car
 
+import com.cardeck.app.data.DtcScan
+import com.cardeck.app.data.DtcStatus
+import com.cardeck.app.data.FoundCode
 import com.cardeck.app.data.I18n
 import com.cardeck.app.data.Lang
+import com.cardeck.app.data.PerfKind
+import com.cardeck.app.data.PerfRun
+import com.cardeck.app.data.PerfTimer
 import com.cardeck.app.data.VehicleProfile
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,12 +35,78 @@ class CarContentTest {
     private fun state(vehicle: VehicleProfile? = car, connected: Boolean = true, supported: Set<Int>? = sup, v: Map<String, Double> = values, status: String? = null) =
         CarContent.State(vehicle, connected, supported, v, status)
 
+    private val boards = listOf(CarContent.DASH, CarContent.SPORT, CarContent.DATA)
+
     @Test
-    fun rubriquesDeLAccueil() {
-        val tabs = CarContent.tabs()
-        assertEquals(3, tabs.size)
-        assertTrue(tabs.all { it.browsable && it.icon != null })
-        tabs.forEach { assertTrue(it.id, !CarContent.children(it.id, state()).isNullOrEmpty()) }
+    fun cartesDeLAccueil() {
+        // Les cartes du téléphone, sans les trajets, plus le choix du véhicule.
+        val home = CarContent.home(state(), 2)
+        assertEquals(listOf("Tableau de bord", "Données OBD2", "Diagnostic", "Performances", "Explorateur", "Véhicule"), home.map { it.title })
+        assertTrue(home.all { it.browsable && it.icon != null })
+        assertEquals("2 défaut(s)", home[2].text)
+        assertEquals("Ma Swift", home.last().text)
+        assertEquals("Aucun défaut", CarContent.home(state(), 0)[2].text)
+        assertNull(CarContent.home(state(), null)[2].text)
+        // Mêmes cartes, mêmes titres, quel que soit l'état : seuls les textes bougent.
+        for (s in listOf(state(vehicle = null), state(connected = false), state(supported = null))) {
+            assertEquals(home.map { it.id to it.title }, CarContent.home(s, null).map { it.id to it.title })
+        }
+        assertEquals("Boîtier non connecté", CarContent.home(state(connected = false), null)[0].text)
+        boards.forEach { assertTrue(it, !CarContent.children(it, state()).isNullOrEmpty()) }
+        assertTrue(CarContent.needsData(CarContent.DASH) && !CarContent.needsData(CarContent.DIAG) && !CarContent.needsData(CarContent.VEHICLES))
+    }
+
+    @Test
+    fun diagnostic() {
+        val steps = listOf("Préparation du boîtier", "Codes mémorisés", "Codes en attente")
+        assertEquals("Aucun diagnostic pour l'instant", CarContent.diagLast(null))
+        val codes = listOf(FoundCode("P0300", DtcStatus.Stored, "Moteur"), FoundCode("P0171", DtcStatus.Pending, "Moteur"))
+        val scan = DtcScan(1, 1, System.currentTimeMillis(), 1, codes, null, null)
+        assertTrue(CarContent.diagLast(scan), CarContent.diagLast(scan).startsWith("2 défaut(s) · aujourd'hui à "))
+        assertTrue(CarContent.diagLast(scan.copy(codes = emptyList())).startsWith("Aucun défaut · "))
+        assertEquals("2/3 · Codes mémorisés", CarContent.diagRun(true, 1, steps, connected = true, moving = false))
+        assertEquals("3/3 · Codes en attente", CarContent.diagRun(true, 7, steps, connected = true, moving = false))
+        assertEquals("Boîtier non connecté", CarContent.diagRun(false, 0, steps, connected = false, moving = false))
+        assertEquals("Disponible uniquement à l'arrêt", CarContent.diagRun(false, 0, steps, connected = true, moving = true))
+        assertNull(CarContent.diagRun(false, 0, steps, connected = true, moving = false))
+        assertTrue(CarContent.codeTitle(codes[0], "Suzuki").startsWith("P0300 · "))
+        assertTrue(CarContent.codeText(codes[1], "Suzuki").startsWith("En attente · "))
+        val detail = CarContent.codeDetail(codes[0], "Suzuki")
+        assertTrue(detail, detail.contains("Mémorisé") && detail.contains("\n\n"))
+        I18n.lang = Lang.En
+        assertTrue(CarContent.diagLast(scan), CarContent.diagLast(scan).startsWith("2 fault(s) · today at "))
+        assertFalse(CarContent.codeDetail(codes[0], "Suzuki") == detail)
+    }
+
+    @Test
+    fun performances() {
+        val k = PerfKind.ZeroTo100
+        assertEquals(CarContent.NO_VALUE, CarContent.perfBest(k, emptyList()))
+        val runs = listOf(PerfRun(1, 1, k, 0, 8420, 101.0, 10.0), PerfRun(2, 1, k, 0, 7950, 101.0, 10.0), PerfRun(3, 1, PerfKind.Brake100To0, 0, 3100, null, 10.0, 38.44))
+        assertEquals("7,95 s", CarContent.perfBest(k, runs))
+        assertEquals("38,4 m · 3,10 s", CarContent.perfBest(PerfKind.Brake100To0, runs))
+        assertEquals(CarContent.NO_VALUE, CarContent.perfBest(PerfKind.Quarter400, runs))
+        assertEquals("Arrêtez-vous complètement pour lancer un essai", CarContent.perfState(k, PerfTimer.State(), 0))
+        assertEquals("Prêt : accélérez à fond, le chrono part à 80 km/h", CarContent.perfState(PerfKind.From80To120, PerfTimer.State(PerfTimer.Phase.Ready), 0))
+        assertEquals("Dépassez 100 km/h pour lancer un essai", CarContent.perfState(PerfKind.Brake100To0, PerfTimer.State(), 0))
+        assertEquals("Chrono en cours… 3,25 s", CarContent.perfState(k, PerfTimer.State(PerfTimer.Phase.Running), 3250))
+        assertEquals(CarContent.NO_VALUE, CarContent.perfLast(k, null))
+        assertEquals("8,42 s", CarContent.perfLast(k, PerfTimer.Outcome.Done(8420, 101.0, 10.0)))
+        assertTrue(CarContent.perfLast(k, PerfTimer.Outcome.Failed("vitesse retombée")).startsWith("Essai abandonné : "))
+        I18n.lang = Lang.En
+        assertEquals("Slow down below 50 km/h to start a run", CarContent.perfState(PerfKind.From50To90, PerfTimer.State(), 0))
+        assertEquals("Timing… 3.25 s", CarContent.perfState(k, PerfTimer.State(PerfTimer.Phase.Running), 3250))
+    }
+
+    @Test
+    fun explorateur() {
+        assertEquals("Aucune exploration en cours", CarContent.explorerState(false, null, 0, 0, "", null))
+        assertEquals("Balayage à l'arrêt · 3/12 · Préparation du boîtier", CarContent.explorerState(true, "Balayage à l'arrêt", 3, 12, "Préparation du boîtier", null))
+        assertEquals("Exploration en cours…", CarContent.explorerState(true, null, 0, 0, "", null))
+        assertEquals("Exploration terminée", CarContent.explorerState(false, "Balayage à l'arrêt", 12, 12, "x", "Exploration terminée"))
+        I18n.lang = Lang.De
+        assertNotEquals("Aucune exploration en cours", CarContent.explorerState(false, null, 0, 0, "", null))
+        assertNotEquals("Exploration terminée", CarContent.explorerState(false, null, 0, 0, "", "Exploration terminée"))
     }
 
     @Test
@@ -44,7 +116,7 @@ class CarContentTest {
         assertEquals("Lecture des données disponibles…", CarContent.blocked(state(supported = null))!!.first)
         assertNull(CarContent.blocked(state()))
         for (s in listOf(state(vehicle = null), state(connected = false), state(supported = null))) {
-            for (tab in CarContent.tabs()) assertNull(CarContent.children(tab.id, s))
+            for (b in boards) assertNull(CarContent.children(b, s))
             assertTrue(CarContent.status(s).contains(" · "))
         }
         assertEquals("Trajet en cours · 3,2 km", CarContent.status(state(status = "Trajet en cours · 3,2 km")))
@@ -105,9 +177,9 @@ class CarContentTest {
     fun textesTraduits() {
         fun texts(): List<String> {
             val s = state()
-            val nodes = CarContent.tabs() + CarContent.tabs().flatMap { CarContent.children(it.id, s)!! }
+            val nodes = CarContent.home(s, 2) + boards.flatMap { CarContent.children(it, s)!! }
             val blocked = listOf(state(vehicle = null), state(connected = false), state(supported = null)).flatMap { CarContent.blocked(it)!!.toList() }
-            return nodes.map { it.title } + blocked + CarContent.status(s)
+            return nodes.map { it.title } + blocked + CarContent.status(s) + CarContent.faults(0) + CarContent.faults(3) + CarContent.diagLast(null)
         }
         I18n.lang = Lang.Fr
         val fr = texts()

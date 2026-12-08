@@ -1745,3 +1745,16 @@ Aucun véhicule	No vehicle	Kein Fahrzeug	Нет автомобиля	Ningún veh
 Ajoutez un véhicule dans CarDeck, sur le téléphone.	Add a vehicle in CarDeck, on the phone.	Füge in CarDeck auf dem Handy ein Fahrzeug hinzu.	Добавьте автомобиль в CarDeck на телефоне.	Añade un vehículo en CarDeck, en el teléfono.
 Ouvrez CarDeck sur le téléphone.	Open CarDeck on the phone.	Öffne CarDeck auf dem Handy.	Откройте CarDeck на телефоне.	Abre CarDeck en el teléfono.
 Mettez le contact.	Switch the ignition on.	Schalte die Zündung ein.	Включите зажигание.	Pon el contacto.
+{} défaut(s)	{} fault(s)	{} Fehler	Неисправностей: {}	{} avería(s)
+Aucun défaut	No fault	Kein Fehler	Неисправностей нет	Ninguna avería
+Aucun diagnostic pour l'instant	No diagnosis yet	Noch keine Diagnose	Диагностика ещё не проводилась	Aún no hay ningún diagnóstico
+Disponible uniquement à l'arrêt	Only available when stationary	Nur im Stand verfügbar	Доступно только на стоянке	Disponible solo con el coche parado
+Codes défaut	Fault codes	Fehlercodes	Коды неисправностей	Códigos de avería
+Dernier diagnostic	Last diagnosis	Letzte Diagnose	Последняя диагностика	Último diagnóstico
+Lancer un diagnostic	Start a diagnosis	Diagnose starten	Запустить диагностику	Iniciar un diagnóstico
+État	Status	Status	Состояние	Estado
+Meilleur essai	Best run	Bester Versuch	Лучший заезд	Mejor intento
+Aucune exploration en cours	No exploration running	Keine Erkundung aktiv	Исследование не запущено	Ninguna exploración en curso
+Arrêter l'exploration	Stop the exploration	Erkundung stoppen	Остановить исследование	Detener la exploración
+aujourd'hui à {}	today at {}	heute um {}	сегодня в {}	hoy a las {}
+hier à {}	yesterday at {}	gestern um {}	вчера в {}	ayer a las {}
