@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.PauseCircle
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.TravelExplore
@@ -56,13 +57,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Résumé des découvertes enregistrées pour un véhicule. */
-private class Summary(val ecus: Int, val can11: Int, val can29: Int, val k: Int, val answers: Int, val blocks: Int, val bus: Int, val snaps: Int, val drives: Int, val clues: Int, val uds: List<Pair<String, Int>>, val names: Map<String, String>)
+private class Summary(val ecus: Int, val can11: Int, val can29: Int, val k: Int, val answers: Int, val blocks: Int, val bus: Int, val snaps: Int, val drives: Int, val clues: Int, val uds: List<Pair<String, Int>>, val names: Map<String, String>, val resume: String?)
 
 private fun summarize(d: ExplorerData) = Summary(
     d.ecus.size, d.ecus.values.count { it.bus == Bus.Can11 }, d.ecus.values.count { it.bus == Bus.Can29 }, d.ecus.values.count { it.bus == Bus.K },
     d.answers.size, d.dataBlocks().size, d.bus.size, d.history.size, d.drives.size, d.mergedDriveClues().size,
     d.sweep22().map { it.key to (d.progress["22:${it.key}"] ?: 0) },
-    d.names(),
+    d.names(), d.flags["reprise"]?.let { n -> com.cardeck.app.data.tr("Balayage interrompu à l'étape $n") + d.flags["reprise_etape"]?.let { " · " + com.cardeck.app.data.tr(it) }.orEmpty() },
 )
 
 /** Explorateur : balayage à l'arrêt ou enregistrement en roulant, choisi selon l'état de la voiture au lancement. */
@@ -114,6 +115,15 @@ fun ExplorerScreen(vm: AppViewModel) {
                 ex.done?.let { msg ->
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sc).padding(14.dp)) { T(msg, 14, c.osc, lineHeight = 20) }
                 }
+                summary?.resume?.let { step ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.tc).padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Ico(Icons.Rounded.PauseCircle, 20, c.otc)
+                        T(step + ". " + com.cardeck.app.data.tr("Le prochain lancement reprendra exactement là, même après avoir fermé l'application. « Tout effacer » repart de zéro."), 13, c.otc, lineHeight = 18)
+                    }
+                }
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(88.dp).clip(CircleShape).background(c.pc), contentAlignment = Alignment.Center) { Ico(Icons.Rounded.TravelExplore, 44, c.opc) }
                     T("🅿️ À l'arrêt : balayage complet", 15, weight = 600, modifier = Modifier.padding(top = 16.dp))
@@ -129,7 +139,7 @@ fun ExplorerScreen(vm: AppViewModel) {
                         13, c.onv, align = TextAlign.Center, lineHeight = 18, modifier = Modifier.padding(top = 4.dp),
                     )
                     Box(Modifier.padding(top = 20.dp)) {
-                        FilledBtn("Lancer l'exploration", { vm.startExplore() }, enabled = connected)
+                        FilledBtn(if (summary?.resume != null) "Reprendre l'exploration" else "Lancer l'exploration", { vm.startExplore() }, enabled = connected)
                     }
                     if (!connected) T("Connectez d'abord le boîtier OBD2.", 12, c.onv, modifier = Modifier.padding(top = 6.dp))
                 }

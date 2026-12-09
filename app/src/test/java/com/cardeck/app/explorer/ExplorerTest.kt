@@ -242,6 +242,34 @@ class ExplorerTest {
             ),
         )
 
+    @Test fun repriseApresArret(): Unit = runBlocking {
+        val car = swift()
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("reprise").toFile()
+        val data = ExplorerData()
+        data.flags["bus"] = "0"
+        data.flags["k"] = "0"
+        // Arrêt pendant la recherche des calculateurs (adresse 0x700), après les étapes sans reprise propre.
+        data.progress["can11"] = 0x700
+        data.flags["reprise"] = "2/13"
+        data.flags["faites"] = "Codes défaut avant le balayage"
+        data.save(File(dir, "decouvertes.json"))
+        // Application fermée puis relancée : tout est relu depuis le fichier.
+        val back = ExplorerData.load(File(dir, "decouvertes.json"))
+        val ui = NoUi()
+        val ex = Explorer(e, back, dir, ui)
+        assertTrue(ex.prepare())
+        ex.stationary("test", "Swift")
+        assertTrue(ui.lines.contains("↩️ Reprise du balayage interrompu (étape 2/13)"))
+        assertTrue(ui.lines.contains("✔ Déjà fait : Codes défaut avant le balayage"))
+        assertTrue(ui.lines.any { it.startsWith("↩️ Reprise à l'adresse 0x700") })
+        // Les adresses d'avant l'arrêt ne sont pas réinterrogées (le moteur 7E0 n'est pas retrouvé par la recherche).
+        assertTrue(car.sent.none { it == "ATSH600" || it == "ATSH6FF" })
+        assertNull(back.flags["reprise"])
+        dir.deleteRecursively()
+    }
+
     @Test fun balayageALArretVoitureFactice(): Unit = runBlocking {
         val car = swift()
         val e = Elm327(car)
@@ -268,6 +296,9 @@ class ExplorerTest {
         assertEquals("SDM SUZUKI", data.names()["793"])
         // Balayage 22 xxxx complet (plus de tranches), et les KWP2000 qui ne connaissent pas le service 22 sont écartés.
         assertEquals(Explore.UDS_TOTAL, data.progress["22:793"])
+        // Balayage allé jusqu'au bout : plus de point de reprise.
+        assertNull(data.flags["reprise"])
+        assertNull(data.flags["faites"])
         assertEquals("non", data.flags["s22:7E0"])
         assertEquals(listOf("793"), data.sweep22().map { it.key })
         assertTrue(data.faultChanges().isEmpty())

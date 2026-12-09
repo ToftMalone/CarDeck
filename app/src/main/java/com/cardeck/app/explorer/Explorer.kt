@@ -350,13 +350,27 @@ class Explorer(
     }
 
     /** Déroule les étapes ; une liaison perdue remet le boîtier à zéro et passe à l'étape suivante. Rapport écrit à la fin. */
+    /**
+     * Déroule les étapes ; une liaison perdue remet le boîtier à zéro et passe à l'étape suivante. Rapport écrit à la fin.
+     * Reprise : l'étape en cours est notée (« reprise ») et enregistrée avant de la commencer, pour survivre même à
+     * l'application fermée. Les étapes qui ne reprennent pas d'elles-mêmes ([ONCE]) sont notées faites et sautées au
+     * lancement suivant ; tout est remis à zéro quand le balayage va jusqu'au bout.
+     */
     private suspend fun runSteps(steps: List<Pair<String, suspend () -> Unit>>, version: String, vehicle: String) {
+        val done = data.flags["faites"]?.split("|")?.filter { it.isNotEmpty() }?.toMutableSet() ?: mutableSetOf()
+        data.flags["reprise"]?.let { ui.line("↩️ Reprise du balayage interrompu (étape $it)") }
+        var complete = false
         try {
             for ((i, s) in steps.withIndex()) {
                 ui.step(i + 1, steps.size, s.first)
                 ui.detail(null)
+                data.flags["reprise"] = "${i + 1}/${steps.size}"
+                data.flags["reprise_etape"] = s.first
+                save(true)
+                if (s.first in ONCE && s.first in done) { ui.line("✔ Déjà fait : ${s.first}"); continue }
                 try {
                     s.second()
+                    if (s.first in ONCE) { done += s.first; data.flags["faites"] = done.joinToString("|") }
                 } catch (c: CancellationException) {
                     throw c
                 } catch (x: IOException) {
@@ -364,10 +378,17 @@ class Explorer(
                     if (!runCatching { prepare() }.getOrDefault(false)) { ui.line("❌ Le boîtier ou la voiture ne répond plus : relancez, l'exploration reprendra ici."); break }
                 }
                 save(true)
+                if (i == steps.lastIndex) complete = true
             }
         } finally {
+            if (complete) { data.flags.remove("reprise"); data.flags.remove("reprise_etape"); data.flags.remove("faites") }
             withContext(NonCancellable) { finish(version, vehicle) }
         }
+    }
+
+    private companion object {
+        /** Étapes sans reprise propre : faites une fois par balayage, même interrompu plusieurs fois. */
+        val ONCE = setOf("Codes défaut avant le balayage", "Mesures OBD standard", "Relevé des blocs (début)")
     }
 
     /** Écrit les découvertes et le rapport. */
