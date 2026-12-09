@@ -22,6 +22,7 @@ import com.cardeck.app.ui.Palette
 import com.cardeck.app.ui.ThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -553,10 +554,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return out
     }
 
+    /** Efface les découvertes (exploration en cours arrêtée d'abord, son enregistrement final compris) : tout repart de zéro. */
     fun clearExplorer(vehicleId: Long) {
-        explorerDir(vehicleId).deleteRecursively()
-        explorer.reset()
-        explorer.refresh++
+        val job = explorerJob
+        viewModelScope.launch {
+            job?.cancelAndJoin()
+            withContext(Dispatchers.IO) { explorerDir(vehicleId).deleteRecursively() }
+            explorer.reset()
+            explorer.refresh++
+            showSnack("Découvertes effacées : le prochain balayage repartira de zéro")
+        }
     }
 
     /** Calculateurs qui avaient des codes au dernier scan (ils seront effacés un par un). */

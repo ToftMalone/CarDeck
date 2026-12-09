@@ -57,13 +57,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Résumé des découvertes enregistrées pour un véhicule. */
-private class Summary(val ecus: Int, val can11: Int, val can29: Int, val k: Int, val answers: Int, val blocks: Int, val bus: Int, val snaps: Int, val drives: Int, val clues: Int, val uds: List<Pair<String, Int>>, val names: Map<String, String>, val resume: String?)
+private class Summary(val ecus: Int, val can11: Int, val can29: Int, val k: Int, val answers: Int, val blocks: Int, val bus: Int, val snaps: Int, val drives: Int, val clues: Int, val uds: List<Pair<String, Int>>, val names: Map<String, String>, val resume: String?, val anything: Boolean)
 
 private fun summarize(d: ExplorerData) = Summary(
     d.ecus.size, d.ecus.values.count { it.bus == Bus.Can11 }, d.ecus.values.count { it.bus == Bus.Can29 }, d.ecus.values.count { it.bus == Bus.K },
     d.answers.size, d.dataBlocks().size, d.bus.size, d.history.size, d.drives.size, d.mergedDriveClues().size,
     d.sweep22().map { it.key to (d.progress["22:${it.key}"] ?: 0) },
     d.names(), d.flags["reprise"]?.let { n -> com.cardeck.app.data.tr("Balayage interrompu à l'étape $n") + d.flags["reprise_etape"]?.let { " · " + com.cardeck.app.data.tr(it) }.orEmpty() },
+    d.ecus.isNotEmpty() || d.answers.isNotEmpty() || d.bus.isNotEmpty() || d.faults.isNotEmpty() || d.drives.isNotEmpty() ||
+        d.history.isNotEmpty() || d.progress.isNotEmpty() || d.flags.keys.any { it != "marque" },
 )
 
 /** Explorateur : balayage à l'arrêt ou enregistrement en roulant, choisi selon l'état de la voiture au lancement. */
@@ -79,8 +81,13 @@ fun ExplorerScreen(vm: AppViewModel) {
     val scroll = rememberScrollState()
     var summary by remember { mutableStateOf<Summary?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
-    LaunchedEffect(v.id, ex.refresh) {
-        summary = withContext(Dispatchers.IO) { summarize(ExplorerData.load(java.io.File(vm.explorerDir(v.id), "decouvertes.json"))) }
+    LaunchedEffect(v.id, ex.refresh, ex.running) {
+        // Relu toutes les 4 s pendant l'exploration : les découvertes (et l'export) suivent le travail en cours.
+        while (true) {
+            summary = withContext(Dispatchers.IO) { summarize(ExplorerData.load(java.io.File(vm.explorerDir(v.id), "decouvertes.json"))) }
+            if (!ex.running) break
+            kotlinx.coroutines.delay(4000)
+        }
     }
     // Écran allumé pendant l'exploration : elle peut durer longtemps.
     val view = LocalView.current
@@ -143,18 +150,20 @@ fun ExplorerScreen(vm: AppViewModel) {
                     }
                     if (!connected) T("Connectez d'abord le boîtier OBD2.", 12, c.onv, modifier = Modifier.padding(top = 6.dp))
                 }
-                summary?.let { s -> Results(s) }
-                if ((summary?.answers ?: 0) > 0 || (summary?.ecus ?: 0) > 0) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        TextBtn("Partager les résultats", {
-                            scope.launch {
-                                val zip = withContext(Dispatchers.IO) { runCatching { vm.explorerZip(v.id) }.getOrNull() }
-                                if (zip != null) shareFile(ctx, zip, "application/zip", "Résultats de l'exploration") else vm.showSnack("Rien à partager pour l'instant")
-                            }
-                        }, Icons.Rounded.Share)
-                        TextBtn("Tout effacer", { confirmClear = true }, Icons.Rounded.DeleteOutline, color = c.e)
-                    }
+            }
+            // Résultats, export et effacement disponibles à tout moment, pendant l'exploration aussi : dès que la moindre chose est trouvée.
+            summary?.let { s -> Results(s) }
+            if (summary?.anything == true) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    TextBtn("Partager les résultats", {
+                        scope.launch {
+                            val zip = withContext(Dispatchers.IO) { runCatching { vm.explorerZip(v.id) }.getOrNull() }
+                            if (zip != null) shareFile(ctx, zip, "application/zip", "Résultats de l'exploration") else vm.showSnack("Rien à partager pour l'instant")
+                        }
+                    }, Icons.Rounded.Share)
+                    TextBtn("Tout effacer", { confirmClear = true }, Icons.Rounded.DeleteOutline, color = c.e)
                 }
+                if (ex.running) T("L'export contient tout ce qui est trouvé jusqu'ici ; l'exploration continue.", 12, c.onv, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -164,7 +173,7 @@ fun ExplorerScreen(vm: AppViewModel) {
             onDismissRequest = { confirmClear = false },
             containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
             title = { T("Effacer les découvertes ?", 22, lineHeight = 28) },
-            text = { T("Calculateurs trouvés, réponses, enregistrements en roulant et rapport de ${v.nickname} seront supprimés. Le prochain balayage repartira de zéro.", 14, c.onv, lineHeight = 20) },
+            text = { T("Calculateurs trouvés, réponses, enregistrements en roulant et rapport de ${v.nickname} seront supprimés. Le prochain balayage repartira de zéro." + if (ex.running) "\n" + com.cardeck.app.data.tr("L'exploration en cours sera arrêtée.") else "", 14, c.onv, lineHeight = 20) },
             confirmButton = { TextButton({ confirmClear = false; vm.clearExplorer(v.id) }) { T("Effacer", 14, c.e, 600) } },
             dismissButton = { TextButton({ confirmClear = false }) { T("Annuler", 14, c.p, 500) } },
         )
