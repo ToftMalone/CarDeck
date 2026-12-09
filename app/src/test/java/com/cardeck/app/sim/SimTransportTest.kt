@@ -90,14 +90,6 @@ class SimTransportTest {
         assertTrue(frames[0x3B9].orEmpty().isNotEmpty())
     }
 
-    @Test fun cliquetisEnCharge() {
-        now += 14_000 // reprise en charge du cycle
-        val st = car.state()
-        assertTrue(st.load > 85)
-        now = 1_000_000L + 40_000 // croisière
-        assertTrue(car.state().knock.all { it == 0 })
-    }
-
     @Test fun arretMoteurCoupe() = runBlocking {
         val e = elm()
         e.init("6"); e.probe()

@@ -308,7 +308,7 @@ class SimTransport(private val car: SimCar = SimCar(), private val latency: Bool
 
         /**
          * Bloc constructeur KWP 21 00 (210 octets) : la plupart figés, quelques-uns vivants. Octet 8 = huile − 40 (comme la
-         * vraie Swift), octets 40 à 43 = retard d'allumage dû au cliquetis par cylindre (degrés × 2).
+         * vraie Swift).
          */
         private fun block2100(): IntArray {
             val st = car.state()
@@ -319,7 +319,6 @@ class SimTransport(private val car: SimCar = SimCar(), private val latency: Bool
             body[5] = SimCar.byte(st.load * 2.55)
             body[8] = SimCar.byte(st.oil + 40)
             body[12] = SimCar.byte(st.intake + 40)
-            for (c in 0..3) body[40 + c] = st.knock[c]
             return intArrayOf(0x61, 0x00) + body
         }
     }

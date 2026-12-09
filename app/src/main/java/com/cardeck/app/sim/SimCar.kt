@@ -35,7 +35,7 @@ class SimCar(private val clock: () -> Long = System::currentTimeMillis) {
     class State(
         val speed: Double, val rpm: Double, val load: Double, val throttle: Double, val map: Double, val advance: Double,
         val coolant: Double, val oil: Double, val intake: Double, val maf: Double, val fuel: Double, val volts: Double,
-        val runtime: Int, val km: Double, val knock: IntArray,
+        val runtime: Int, val km: Double,
     )
 
     /** Vitesse (km/h) et charge (%) du cycle de conduite à l'instant [s] (secondes dans le cycle de 120 s). */
@@ -62,7 +62,7 @@ class SimCar(private val clock: () -> Long = System::currentTimeMillis) {
             val coolant = 60 + 30 * (1 - exp(-elapsed / 240))
             return State(
                 speed = 0.0, rpm = 0.0, load = 0.0, throttle = 0.0, map = 101.0, advance = 0.0, coolant = coolant, oil = coolant - 4,
-                intake = 30.0, maf = 0.0, fuel = (64 - km * 0.12).coerceIn(5.0, 100.0), volts = 12.4, runtime = 0, km = km, knock = IntArray(4),
+                intake = 30.0, maf = 0.0, fuel = (64 - km * 0.12).coerceIn(5.0, 100.0), volts = 12.4, runtime = 0, km = km,
             )
         }
         val s = inLoop % 120.0
@@ -78,18 +78,14 @@ class SimCar(private val clock: () -> Long = System::currentTimeMillis) {
         var gear = when { speed < 15 -> 0; speed < 32 -> 1; speed < 55 -> 2; speed < 80 -> 3; speed < 105 -> 4; else -> 5 }
         if (load > 85 && gear > 1) gear--
         val rpm = if (speed < 1) 820 + sin(elapsed * 3) * 15 else (speed / ratios[gear] * 1000).coerceIn(1300.0, 6200.0)
-        // Cliquetis : en charge à bas et moyen régime, retard par cylindre (octet = degrés × 2).
-        val knocking = load > 85 && rpm < 4200
-        val knock = IntArray(4) { i -> if (!knocking) 0 else ((sin(elapsed * 5.3 + i * 1.7) + 1) * 2.5).roundToInt().coerceIn(0, 6) }
-        val retard = knock.average() / 2
-        val advance = (10 + rpm / 6000 * 22 - load * 0.14 - retard).coerceIn(-5.0, 45.0)
+        val advance = (10 + rpm / 6000 * 22 - load * 0.14).coerceIn(-5.0, 45.0)
         val coolant = 60 + 30 * (1 - exp(-elapsed / 240))
         val oil = coolant - 6 + load * 0.08
         return State(
             speed = speed, rpm = rpm, load = load, throttle = (10 + load * 0.85).coerceIn(0.0, 100.0),
             map = (32 + load * 1.6).coerceAtMost(250.0), advance = advance, coolant = coolant, oil = oil,
             intake = 27 + load * 0.08, maf = 2.5 + rpm / 1000 * load / 100 * 21, fuel = (64 - km * 0.12).coerceIn(5.0, 100.0),
-            volts = 14.1 + sin(elapsed) * 0.05, runtime = elapsed.toInt(), km = km, knock = knock,
+            volts = 14.1 + sin(elapsed) * 0.05, runtime = elapsed.toInt(), km = km,
         )
     }
 

@@ -286,7 +286,7 @@ fun PairScreen(vm: AppViewModel) {
             if (com.cardeck.app.BuildConfig.DEBUG || vehicle?.adapter?.transport == Transport.Simulator) {
                 val simAddr = com.cardeck.app.sim.Sim.ADDRESS
                 Column(Modifier.padding(top = 16.dp)) {
-                    DeviceRow(Icons.Rounded.Science, "Simulateur CarDeck", "Boîtier et voiture simulés · trajets, défauts, cliquetis", connecting && selected == simAddr, connected?.address == simAddr) {
+                    DeviceRow(Icons.Rounded.Science, "Simulateur CarDeck", "Boîtier et voiture simulés · trajets, défauts", connecting && selected == simAddr, connected?.address == simAddr) {
                         connect(com.cardeck.app.sim.Sim.adapter)
                     }
                 }

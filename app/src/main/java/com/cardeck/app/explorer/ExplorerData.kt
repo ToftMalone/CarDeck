@@ -1,5 +1,6 @@
 package com.cardeck.app.explorer
 
+import com.cardeck.app.data.DtcCatalog
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -30,8 +31,6 @@ class ExplorerData {
     val faults = HashMap<String, Map<String, String>>()
     val history = ArrayList<Snapshot>()
     val drives = ArrayList<String>()
-    /** Recherches du cliquetis (dossiers cliquetis/<date>/, chacun avec son ANALYSE.md). */
-    val knocks = ArrayList<String>()
     /** Pistes de décodage de chaque enregistrement en roulant (voir [DriveDecode]), par dossier route/<date>/. */
     val driveClues = TreeMap<String, List<DriveDecode.Clue>>()
 
@@ -213,6 +212,7 @@ class ExplorerData {
                 }
             }
         }
+        faultReport(::a)
         val before = faults["avant"]
         val after = faults["apres"]
         if (before != null && after != null) {
@@ -237,10 +237,6 @@ class ExplorerData {
             a(); a("## Enregistrements en roulant"); a()
             drives.forEach { a("- `route/$it` (obd.csv, diag.csv, bus.csv)") }
         }
-        if (knocks.isNotEmpty()) {
-            a(); a("## Recherches du cliquetis"); a()
-            knocks.forEach { a("- `cliquetis/$it` : candidats dans ANALYSE.md (données brutes : mesures.csv, blocs.csv)") }
-        }
         a(); a("## Ce qu'il reste à faire"); a()
         val uds = ecus.values.filter { it.proto == "uds" && it.bus != Bus.K && it.key !in UDS_SKIPPED }
         if (uds.isEmpty()) a("- Aucun calculateur UDS à balayer.")
@@ -263,6 +259,45 @@ class ExplorerData {
         best.sortedWith(compareBy<Pair<DriveDecode.Clue, Int>> { it.first.time }.thenByDescending { it.second }.thenByDescending { kotlin.math.abs(it.first.r) })
             .forEach { (c, n) -> out[c] = n }
         return out
+    }
+
+    /**
+     * Codes défaut lus (dernière lecture), par source : OBD et chaque calculateur, avec la demande qu'il accepte et, en UDS,
+     * tous les codes qu'il sait enregistrer. Titres tirés de la base des codes (ceux de la marque en priorité).
+     */
+    private fun faultReport(a: (String) -> Unit) {
+        val last = faults["apres"] ?: faults["avant"]
+        if (last == null && flags.keys.none { it.startsWith("dtc:") }) return
+        val brand = flags["marque"]
+        fun title(code: String) = DtcCatalog.info(code.take(5), brand).title
+        a(""); a("## Codes défaut"); a("")
+        a("| Source | Demande acceptée | Codes présents |"); a("|---|---|---|")
+        val found = LinkedHashMap<String, List<String>>()
+        for ((k, hex) in last.orEmpty().filterKeys { it.startsWith("OBD ") }) {
+            val sid = when { "mémorisés" in k -> 0x43; "en attente" in k -> 0x47; else -> 0x4A }
+            val d = Explore.bytes(hex)
+            val codes = Explore.dtcs(intArrayOf(sid) + d, can = d.size % 2 == 1)
+            found[k] = codes
+            a("| $k | OBD standard | ${codes.joinToString { "`$it`" }.ifEmpty { "aucun" }} |")
+        }
+        for (t in ecus.values) {
+            val req = flags["dtc:${t.key}"]
+            val accepted = when (req) { null -> "pas encore essayé"; "-" -> "aucune"; else -> "`${req.chunked(2).joinToString(" ")}`" }
+            val hex = last?.get(t.key)
+            val codes = if (req != null && req != "-" && hex != null) Explore.dtcs(intArrayOf(Explore.bytes(req)[0] + 0x40) + Explore.bytes(hex)) else emptyList()
+            found[t.label] = codes
+            a("| ${t.label} | $accepted | ${if (hex == null) "—" else codes.joinToString { "`$it`" }.ifEmpty { "aucun" }} |")
+        }
+        val present = found.filterValues { it.isNotEmpty() }
+        if (present.isNotEmpty()) {
+            a("")
+            for ((src, codes) in present) codes.forEach { a("- $src · `$it` : ${title(it)}") }
+        }
+        for (t in ecus.values) {
+            val all = flags["dtc0A:${t.key}"]?.takeIf { it != "-" }?.let { Explore.dtcs(Explore.bytes(it)) } ?: continue
+            a(""); a("### Codes que ${t.label} sait enregistrer (${all.size})"); a("")
+            if (all.isEmpty()) a("Liste vide.") else all.forEach { a("- `$it` : ${title(it)}") }
+        }
     }
 
     /** Sources de codes défaut lues avant et après le balayage dont la réponse a changé. */
@@ -290,7 +325,6 @@ class ExplorerData {
             history.forEach { h -> arr.put(JSONObject().put("t", h.t).put("moment", h.moment).put("refs", JSONObject(h.refs as Map<*, *>)).put("blocs", JSONObject(h.blocks as Map<*, *>))) }
         })
         put("roulages", JSONArray(drives))
-        put("cliquetis", JSONArray(knocks))
         put("pistes_roulage", JSONObject().also { o ->
             driveClues.forEach { (folder, list) ->
                 o.put(folder, JSONArray().also { arr ->
@@ -338,7 +372,6 @@ class ExplorerData {
                 }
             }
             o.optJSONArray("roulages")?.let { arr -> for (i in 0 until arr.length()) d.drives += arr.getString(i) }
-            o.optJSONArray("cliquetis")?.let { arr -> for (i in 0 until arr.length()) d.knocks += arr.getString(i) }
             o.optJSONObject("pistes_roulage")?.let { p ->
                 p.keys().forEach { folder ->
                     val arr = p.getJSONArray(folder)

@@ -242,6 +242,40 @@ object Explore {
     }
 
     /** Octets d'écho en tête de réponse (service + identifiant répétés). */
+    /**
+     * Demandes de lecture des codes défaut d'un calculateur : UDS 19 02 (masques d'état du plus large au plus étroit, certains
+     * calculateurs refusant FF), puis KWP2000 18 (tous groupes) et 13. Toutes en lecture seule.
+     */
+    val DTC_REQUESTS = listOf("1902FF", "19020D", "190209", "190208", "1800FF00", "1802FF00", "18000000", "13")
+
+    /** Demandes de [DTC_REQUESTS] dans l'ordre d'essai pour un calculateur [proto] (« kwp » ou « uds ») : les siennes d'abord. */
+    fun dtcRequests(proto: String): List<String> {
+        val (uds, kwp) = DTC_REQUESTS.partition { it.startsWith("19") }
+        return if (proto == "kwp") kwp + uds else uds + kwp
+    }
+
+    /** Code défaut lisible (« P0123 ») à partir de ses deux premiers octets (SAE J2012). */
+    fun dtcName(a: Int, b: Int) = "${"PCBU"[a shr 6]}${(a shr 4) and 3}${"%X".format(a and 0x0F)}${"%02X".format(b)}"
+
+    /**
+     * Codes défaut d'une réponse positive [d], octet de service compris : UDS 59 02 / 59 0A (masque, puis 4 octets par code :
+     * code sur 3 octets et état ; le 3e octet, type de défaut, en suffixe s'il n'est pas nul : « P0123-1C »), KWP2000 58
+     * (nombre, puis code sur 2 octets et état) et 53 (nombre, puis 2 octets), OBD 43 / 47 / 4A (2 octets par code, précédés
+     * du nombre de codes en CAN : [can]).
+     */
+    fun dtcs(d: IntArray, can: Boolean = true): List<String> {
+        if (d.isEmpty()) return emptyList()
+        fun recs(from: Int, size: Int) = generateSequence(from) { it + size }.takeWhile { it + size <= d.size }.filter { d[it] != 0 || d[it + 1] != 0 }.toList()
+        val codes = when (d[0]) {
+            0x59 -> recs(3, 4).map { dtcName(d[it], d[it + 1]) + if (d[it + 2] != 0) "-%02X".format(d[it + 2]) else "" }
+            0x58 -> recs(2, 3).map { dtcName(d[it], d[it + 1]) }
+            0x53 -> recs(2, 2).map { dtcName(d[it], d[it + 1]) }
+            0x43, 0x47, 0x4A -> recs(if (can) 2 else 1, 2).map { dtcName(d[it], d[it + 1]) }
+            else -> emptyList()
+        }
+        return codes.distinct()
+    }
+
     fun echoSize(req: String) = when {
         req.startsWith("22") || req.startsWith("24") -> 3
         req.take(2) in setOf("1A", "21", "41", "49", "46") -> 2

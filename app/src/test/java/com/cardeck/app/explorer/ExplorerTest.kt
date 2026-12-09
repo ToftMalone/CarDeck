@@ -232,7 +232,7 @@ class ExplorerTest {
                     when { r.startsWith("21") -> "7F 21 12"; r.startsWith("1A") -> "7F 1A 12"; r.startsWith("23") -> "7F 23 11"; r.startsWith("18") -> "58 00"; else -> null }
                 },
                 // Airbag UDS à +0x10.
-                "793" to FakeEcu("7A3", mapOf("3E00" to "7E 00", "1001" to "50 01 00 32 01 F4", "22F197" to "62 F1 97 " + text("SDM SUZUKI"), "22F190" to "62 F1 90 " + text("TSMZC33S000123456"), "22F400" to "62 F4 00 12 34", "1902FF" to "59 02 FF")) { r ->
+                "793" to FakeEcu("7A3", mapOf("3E00" to "7E 00", "1001" to "50 01 00 32 01 F4", "22F197" to "62 F1 97 " + text("SDM SUZUKI"), "22F190" to "62 F1 90 " + text("TSMZC33S000123456"), "22F400" to "62 F4 00 12 34", "1902FF" to "59 02 FF 01 23 00 08", "190A" to "59 0A FF 01 23 00 08 C1 21 00 00")) { r ->
                     when { r.startsWith("1081") -> "7F 10 12"; r.startsWith("22") -> "7F 22 31"; r.startsWith("23") -> "7F 23 33"; else -> null }
                 },
             ),
@@ -269,6 +269,11 @@ class ExplorerTest {
         assertEquals(10_000, data.progress["22:793"])
         assertTrue(data.faultChanges().isEmpty())
         assertEquals(setOf("7E0", "776", "793"), data.faults.getValue("apres").keys.filter { !it.startsWith("OBD") }.toSet())
+        // Codes défaut : la demande acceptée par chaque calculateur est retenue ; en UDS, la liste des codes possibles (19 0A).
+        assertEquals("1800FF00", data.flags["dtc:7E0"])
+        assertEquals("1800FF00", data.flags["dtc:776"])
+        assertEquals("1902FF", data.flags["dtc:793"])
+        assertEquals("590AFF01230008C1210000", data.flags["dtc0A:793"])
         assertTrue(data.flags.getValue("s23:793").contains("verrouillé"))
         // Lecture seule : uniquement des services de lecture, jamais 7F1 / 7F9.
         val services = car.sent.filter { !it.startsWith("AT") }.map { it.take(2) }.toSet()
@@ -282,7 +287,13 @@ class ExplorerTest {
         assertTrue(ui.steps.none { it.contains("BMW") || it.contains("Hyundai") })
         assertNull(data.flags["marque"])
         // Découvertes et rapport enregistrés, puis relus à l'identique.
-        assertTrue(File(dir, "RAPPORT.md").readText().contains("| `793` | `7A3` | CAN 11 bits | UDS | **SDM SUZUKI** |"))
+        val report = File(dir, "RAPPORT.md").readText()
+        assertTrue(report.contains("| `793` | `7A3` | CAN 11 bits | UDS | **SDM SUZUKI** |"))
+        assertTrue(report, report.contains("## Codes défaut"))
+        assertTrue(report, report.contains("| `19 02 FF` | `P0123` |"))
+        assertTrue(report, report.contains("· `P0123` : "))
+        assertTrue(report, report.contains("sait enregistrer (2)"))
+        assertTrue(report, report.contains("- `U0121` : "))
         val back = ExplorerData.load(File(dir, "decouvertes.json"))
         assertEquals(data.ecus, back.ecus)
         assertEquals(data.answers.keys, back.answers.keys)
@@ -589,7 +600,7 @@ class ExplorerTest {
         assertTrue(ui.lines.contains("📐 Roue arrière droite : 15 km/h (OBD : 15 km/h)"))
         // Lecture seule, et rien de BMW.
         val services = car.sent.filter { !it.startsWith("AT") }.map { it.take(2) }.toSet()
-        assertTrue("Services : $services", services.all { it in setOf("01", "03", "06", "07", "09", "0A", "10", "18", "19", "1A", "21", "22", "23", "3E") })
+        assertTrue("Services : $services", services.all { it in setOf("01", "03", "06", "07", "09", "0A", "10", "13", "18", "19", "1A", "21", "22", "23", "3E") })
         assertTrue(car.sent.filter { it.startsWith("10") }.all { it.startsWith("1001") || it.startsWith("1081") })
         assertTrue(car.sent.none { it.startsWith("ATCEA") })
         // Rapport : calculateurs reconnus à leur adresse, mesures décodées avec la référence OBD du même relevé.
@@ -635,6 +646,23 @@ class ExplorerTest {
         Explorer(e, data, dir, NoUi(), "Kia").findK()
         assertTrue(slowInits(after).isEmpty())
         dir.deleteRecursively()
+    }
+
+    @Test fun codesDefautDesReponses() {
+        // UDS 59 02 : masque, puis code sur 3 octets et état ; le type de défaut (3e octet) en suffixe.
+        assertEquals(listOf("P0123", "C0120-1C"), Explore.dtcs(Explore.bytes("59 02 FF 01 23 00 08 41 20 1C 09")))
+        // KWP2000 58 : nombre, puis code et état ; 53 : nombre, puis codes.
+        assertEquals(listOf("P0420", "B1A30"), Explore.dtcs(Explore.bytes("58 02 04 20 60 9A 30 20")))
+        assertEquals(listOf("P0300"), Explore.dtcs(Explore.bytes("53 01 03 00")))
+        // OBD : nombre de codes en CAN, paires complétées de zéros sinon.
+        assertEquals(listOf("P0171", "U0100"), Explore.dtcs(Explore.bytes("43 02 01 71 C1 00")))
+        assertEquals(listOf("P0171"), Explore.dtcs(Explore.bytes("43 01 71 00 00 00 00"), can = false))
+        assertTrue(Explore.dtcs(Explore.bytes("58 00")).isEmpty())
+        assertTrue(Explore.dtcs(Explore.bytes("7F 19 11")).isEmpty())
+        // Ordre d'essai : les demandes du protocole du calculateur d'abord.
+        assertEquals("1800FF00", Explore.dtcRequests("kwp").first())
+        assertEquals("1902FF", Explore.dtcRequests("uds").first())
+        assertEquals(Explore.DTC_REQUESTS.toSet(), Explore.dtcRequests("kwp").toSet())
     }
 
     @Test fun decodagesHyundaiKia() {

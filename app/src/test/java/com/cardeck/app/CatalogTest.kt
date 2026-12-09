@@ -51,12 +51,6 @@ class CatalogTest {
     }
 
     @Test
-    fun rechercheDuCliquetisSeulementSurLaSwiftSportZC33S() {
-        assertTrue(SWIFT_SPORT_ZC33S.knockSearch)
-        assertEquals(listOf(SWIFT_SPORT_ZC33S.id), TEMPLATES.filter { it.knockSearch }.map { it.id })
-    }
-
-    @Test
     fun swiftSportDansSuzukiSwift() {
         val swift = CATALOG.first { it.name == "Suzuki" }.models.first { it.name == "Swift" }
         assertTrue(swift.generations.any { g -> SWIFT_SPORT_ZC33S in g.variants })
@@ -293,7 +287,7 @@ class CatalogTest {
     fun modeleInconnu() {
         val t = templateById("n-existe-pas")
         assertEquals(com.cardeck.app.data.UNKNOWN_TEMPLATE, t)
-        assertTrue(t.readOnly && t.pids.isEmpty() && t.ecus.isEmpty() && t.elmInit.isEmpty() && t.codings.isEmpty() && !t.knockSearch)
+        assertTrue(t.readOnly && t.pids.isEmpty() && t.ecus.isEmpty() && t.elmInit.isEmpty() && t.codings.isEmpty())
         assertTrue(TEMPLATES.none { it.id == t.id })
     }
 
