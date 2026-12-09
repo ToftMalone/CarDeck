@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Construction
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.HelpOutline
@@ -318,17 +319,20 @@ private fun VariantRow(t: VehicleTemplate, context: String?, onPick: (VehicleTem
             T(listOf(t.engine, t.power).filter { it.isNotBlank() }.joinToString(" · "), 15, if (t.dedicated) c.osc else c.on, 500, lineHeight = 20)
             T(t.fuel, 12, if (t.dedicated) c.osc else c.onv, lineHeight = 16)
         }
-        if (t.dedicated) DedicatedBadge()
+        if (t.dedicated) DedicatedBadge(t)
         Ico(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 22, c.onv)
     }
 }
 
+/** Badge d'un modèle dédié : « Rétro-ingénié », ou « En cours de rétro-ingénierie » s'il manque encore des données. */
 @Composable
-private fun DedicatedBadge() {
+internal fun DedicatedBadge(t: VehicleTemplate) {
     val c = Cd.c
-    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(c.p).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Ico(Icons.Rounded.Verified, 14, c.op)
-        T("Rétro-ingénié", 11, c.op, 600)
+    val bg = if (t.reverseInProgress) c.tc else c.p
+    val fg = if (t.reverseInProgress) c.otc else c.op
+    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(bg).padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Ico(if (t.reverseInProgress) Icons.Rounded.Construction else Icons.Rounded.Verified, 14, fg)
+        T(if (t.reverseInProgress) "En cours de rétro-ingénierie" else "Rétro-ingénié", 11, fg, 600)
     }
 }
 
@@ -380,7 +384,8 @@ private fun VehicleDetails(vm: AppViewModel, tpl: VehicleTemplate, onChange: () 
                 // Deux phrases traduites séparément (assemblées, elles ne correspondraient à aucune ligne de la table).
                 T(
                     (if (fromVin != null) com.cardeck.app.data.tr("Reconnue grâce au VIN ${fromVin.vin}. ") else "") + com.cardeck.app.data.tr(
-                        if (tpl.dedicated) "Véhicule rétro-ingénié : données constructeur décodées par CarDeck, en plus des données OBD2 standard. ${tpl.protocol}."
+                        if (tpl.reverseInProgress) "Rétro-ingénierie en cours : une partie des données constructeur est déjà décodée par CarDeck, en plus des données OBD2 standard. ${tpl.protocol}."
+                        else if (tpl.dedicated) "Véhicule rétro-ingénié : données constructeur décodées par CarDeck, en plus des données OBD2 standard. ${tpl.protocol}."
                         else "Données OBD2 standard : régime, vitesse, températures, pressions, diagnostic… Le protocole est détecté automatiquement à la connexion.",
                     ),
                     13, c.onv, lineHeight = 18,

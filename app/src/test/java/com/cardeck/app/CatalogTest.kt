@@ -9,6 +9,7 @@ import com.cardeck.app.data.TEMPLATES
 import com.cardeck.app.data.searchCatalog
 import com.cardeck.app.data.templateById
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -271,6 +272,8 @@ class CatalogTest {
         assertEquals(kia, templateById("kia-picanto-ii-1-0-69ch-essence"))
         assertEquals(1, TEMPLATES.count { it.id == kia.id })
         assertTrue(kia.readOnly)
+        assertTrue(kia.reverseInProgress)
+        assertFalse(com.cardeck.app.data.SWIFT_SPORT_ZC33S.reverseInProgress)
         // Mêmes données que la Swift, avec les identifiants lus par le tableau de bord et le calcul de consommation.
         assertEquals(setOf("std5C", "std5E", "std46"), kia.pids.map { it.id }.toSet())
         fun v(id: String, hex: String) = kia.pids.first { it.id == id }.decode(hex.split(" ").map { it.toInt(16) }.toIntArray())

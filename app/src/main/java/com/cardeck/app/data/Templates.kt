@@ -91,6 +91,8 @@ data class VehicleTemplate(
     val dashSport: List<String> = emptyList(),
     /** Calculateurs connus du modèle : le diagnostic les interroge tous, y compris hors du protocole OBD de la voiture. */
     val ecus: List<KnownEcu> = emptyList(),
+    /** Rétro-ingénierie pas terminée : il manque encore des données de la Swift Sport (référence de ce que chaque voiture doit avoir). */
+    val reverseInProgress: Boolean = false,
 ) {
     /** Noms des calculateurs identifiés, par en-tête de réponse. */
     val ecuNames: Map<String, String> get() = ecus.filter { it.name != null }.associate { it.header to it.name!! }
@@ -182,6 +184,8 @@ val CLIO_V_TCE90 = VehicleTemplate(
         KnownEcu(0x744, 0x764), KnownEcu(0x745, 0x765), KnownEcu(0x747, 0x767), KnownEcu(0x74D, 0x76D),
         KnownEcu(0x74E, 0x76E), KnownEcu(0x752, 0x772), KnownEcu(0x7CA, 0x7DA), KnownEcu(0x7DC, 0x7DD),
     ),
+    // Calculateurs relevés, mais aucune donnée de la Swift (huile, carburant, extérieur, kilométrage) encore décodée.
+    reverseInProgress = true,
 )
 
 /**
@@ -222,6 +226,8 @@ val KIA_PICANTO_TA_10 = VehicleTemplate(
         KnownEcu(0x7D2, 0x7DA, name = "Airbags"),
         KnownEcu(0x71A, 0x71B),
     ),
+    // Carburant (% et litres) et kilométrage restent à trouver.
+    reverseInProgress = true,
 )
 
 /** Modèles avec un profil dédié (données constructeur, protocole connu, calculateurs relevés…). */

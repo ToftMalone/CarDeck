@@ -166,8 +166,8 @@ Each launch greets you with a different message.
 | Model | Reverse-engineered |
 |---|---|
 | Suzuki Swift Sport ZC33S (K14C 1.4 BoosterJet, 140 hp) | ✅ Read-only (except clearing the codes you ask for), oil temperature, fuel (% and litres), outside temperature, odometer |
-| Renault Clio V 1.0 TCe 90 hp | ✅ All 15 modules mapped (OBD on 29-bit CAN), queried by the diagnosis; engine and ABS / ESP identified |
-| Kia Picanto II (TA) 1.0, 69 hp | ✅ Read-only, fuel consumption, oil temperature (calculated by the engine), outside temperature; 6 modules mapped for the fault codes |
+| Renault Clio V 1.0 TCe 90 hp | 🚧 Reverse engineering in progress: all 15 modules mapped (OBD on 29-bit CAN), queried by the diagnosis; engine and ABS / ESP identified |
+| Kia Picanto II (TA) 1.0, 69 hp | 🚧 Reverse engineering in progress: read-only, fuel consumption, oil temperature (calculated by the engine), outside temperature; 6 modules mapped for the fault codes |
 
 The list is a starting point: it hasn't been tested on every car, only on the Swift Sport.
 

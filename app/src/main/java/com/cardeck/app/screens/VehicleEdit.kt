@@ -92,6 +92,7 @@ fun EditVehicleScreen(vm: AppViewModel, id: Long) {
                 Column(Modifier.weight(1f)) {
                     T(t.fullName, 16, weight = 500)
                     if (t.specs.isNotBlank()) T(t.specs, 13, c.onv)
+                    if (t.dedicated) Box(Modifier.padding(top = 6.dp)) { DedicatedBadge(t) }
                 }
             }
             Box(Modifier.padding(top = 8.dp)) {
