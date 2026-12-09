@@ -184,8 +184,48 @@ val CLIO_V_TCE90 = VehicleTemplate(
     ),
 )
 
+/**
+ * Kia Picanto TA 1.0 (Kappa 3 cylindres, 69 ch) : relevés de l'explorateur sur trois trajets (décembre 2026).
+ * Le moteur ne donne ni le débit d'air (PID 10), ni l'huile, ni la température extérieure en OBD standard :
+ * ces données de la Swift sont lues ici par rétro-ingénierie. Carburant et kilométrage : pas encore trouvés (combiné 7C6 jamais interrogé).
+ */
+val KIA_PICANTO_TA_10 = VehicleTemplate(
+    id = "kia-picanto-ii-1-0-69ch-essence", // identifiant de la motorisation du catalogue : les profils existants en profitent
+    brand = "Kia",
+    model = "Picanto",
+    code = "II",
+    engine = "1.0",
+    power = "69 ch",
+    fuel = "Essence",
+    defaultFuel = FuelType.E10,
+    protocol = "ISO 15765-4 CAN 11 bits 500 kb/s",
+    elmProtocol = "6",
+    readOnly = true,
+    pids = listOf(
+        // Bloc KWP 21 01 du moteur : octet 34 après l'écho « 61 01 » = huile × 0,75 − 48 (valeur calculée par le calculateur).
+        PidDef(
+            "std5C", "Temp. huile", "°C", Icons.Rounded.DeviceThermostat, request = "2101", header = "7E0",
+            min = 20.0, max = 150.0, slow = true, size = 35, category = "Températures",
+        ) { it[34] * 0.75 - 48 },
+        // EMS14 (0x545, ~100/s) : carburant injecté, 0,128 µl par trame de 10 ms, soit 0,04608 L/h par unité (octets 1-2, petit-boutiste).
+        bus("std5E", "Consommation", "L/h", Icons.Rounded.LocalGasStation, 0x545, "Carburant", 3, 40, max = 30.0, decimals = 1) {
+            (it[1] + it[2] * 256) * 0.04608
+        },
+        // FATC11 (0x350, ~100/s) : température extérieure, octet 3 ÷ 2 − 40.
+        bus("std46", "Temp. extérieure", "°C", Icons.Rounded.Thermostat, 0x350, "Températures", 4, 40, min = -20.0, max = 50.0, slow = true) { it[3] / 2.0 - 40 },
+    ),
+    ecus = listOf(
+        KnownEcu(0x7E0, 0x7E8, name = "Moteur"),
+        KnownEcu(0x7D1, 0x7D9, name = "ABS / ESP"),
+        KnownEcu(0x7D4, 0x7DC, name = "Direction assistée"),
+        KnownEcu(0x7C6, 0x7CE, name = "Combiné d'instruments"),
+        KnownEcu(0x7D2, 0x7DA, name = "Airbags"),
+        KnownEcu(0x71A, 0x71B),
+    ),
+)
+
 /** Modèles avec un profil dédié (données constructeur, protocole connu, calculateurs relevés…). */
-val DEDICATED = listOf(SWIFT_SPORT_ZC33S, CLIO_V_TCE90)
+val DEDICATED = listOf(SWIFT_SPORT_ZC33S, CLIO_V_TCE90, KIA_PICANTO_TA_10)
 
 /** Tous les modèles : profils dédiés et motorisations du catalogue (données OBD2 standard). */
 val TEMPLATES: List<VehicleTemplate> by lazy { DEDICATED + CATALOG_TEMPLATES.filter { t -> DEDICATED.none { it.id == t.id } } }

@@ -264,6 +264,27 @@ class CatalogTest {
     }
 
     @Test
+    fun profilPicantoTa() {
+        val kia = com.cardeck.app.data.KIA_PICANTO_TA_10
+        val gen = CATALOG.first { it.name == "Kia" }.models.first { it.name == "Picanto" }.generations.first { it.name == "II" }
+        assertTrue(kia in gen.variants)
+        assertEquals(kia, templateById("kia-picanto-ii-1-0-69ch-essence"))
+        assertEquals(1, TEMPLATES.count { it.id == kia.id })
+        assertTrue(kia.readOnly)
+        // Mêmes données que la Swift, avec les identifiants lus par le tableau de bord et le calcul de consommation.
+        assertEquals(setOf("std5C", "std5E", "std46"), kia.pids.map { it.id }.toSet())
+        fun v(id: String, hex: String) = kia.pids.first { it.id == id }.decode(hex.split(" ").map { it.toInt(16) }.toIntArray())
+        // Bloc 21 01 : octet 34 = 0xD4 (212) → 111 °C.
+        assertEquals(111.0, v("std5C", (List(34) { "00" } + "D4").joinToString(" ")), 1e-9)
+        // 0x545 : 0x0050 = 80 unités → 3,6864 L/h.
+        assertEquals(3.6864, v("std5E", "00 50 00 8C"), 1e-9)
+        // 0x350 : octet 3 = 0x55 (85) → 2,5 °C.
+        assertEquals(2.5, v("std46", "00 00 00 55"), 1e-9)
+        assertEquals("Combiné d'instruments", kia.ecuNames["7CE"])
+        assertEquals(6, kia.ecus.size)
+    }
+
+    @Test
     fun listeApresEffacement() {
         val f = { c: String, ecu: String, st: com.cardeck.app.data.DtcStatus -> com.cardeck.app.data.FoundCode(c, st, ecu) }
         val S = com.cardeck.app.data.DtcStatus.Stored
