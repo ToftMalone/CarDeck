@@ -484,7 +484,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Lance l'exploration du véhicule actif : enregistrement en roulant si la voiture roule à cet instant,
      * balayage à l'arrêt sinon. Tout en lecture seule.
      */
-    fun startExplore(hunt: Map<String, Double>? = null) {
+    fun startExplore() {
         if (explorer.running) return
         val v = repo.active ?: return
         val dir = explorerDir(v.id)
@@ -503,12 +503,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         if (!ex.prepare()) return@use "Aucun calculateur ne répond : mettez le contact (moteur tournant de préférence)."
                         val name = "${v.nickname} (${v.template.fullName})"
                         val speed = ex.speed()
-                        if (hunt != null) {
-                            if (speed != null && speed >= 3) return@use "La chasse ciblée se fait voiture à l'arrêt, contact mis."
-                            explorer.mode = "Chasse ciblée"
-                            explorer.line("🎯 Chasse ciblée : kilométrage, carburant, température extérieure, huile et codes défaut")
-                            ex.hunt(BuildConfig.VERSION_NAME, name, hunt)
-                        } else if (speed != null && speed >= 3) {
+                        if (speed != null && speed >= 3) {
                             explorer.mode = "Enregistrement en roulant"
                             explorer.line("🚗 La voiture roule (${speed.toInt()} km/h) : enregistrement en roulant")
                             ex.drive(BuildConfig.VERSION_NAME, name)

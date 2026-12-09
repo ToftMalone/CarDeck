@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Share
@@ -48,7 +47,6 @@ import com.cardeck.app.explorer.ExplorerData
 import com.cardeck.app.ui.BackBar
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.FilledBtn
-import com.cardeck.app.ui.Field
 import com.cardeck.app.ui.Ico
 import com.cardeck.app.ui.Radar
 import com.cardeck.app.ui.T
@@ -58,13 +56,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Résumé des découvertes enregistrées pour un véhicule. */
-private class Summary(val ecus: Int, val can11: Int, val can29: Int, val k: Int, val answers: Int, val blocks: Int, val bus: Int, val snaps: Int, val drives: Int, val clues: Int, val uds: List<Pair<String, Int>>, val names: Map<String, String>, val hunts: Int)
+private class Summary(val ecus: Int, val can11: Int, val can29: Int, val k: Int, val answers: Int, val blocks: Int, val bus: Int, val snaps: Int, val drives: Int, val clues: Int, val uds: List<Pair<String, Int>>, val names: Map<String, String>)
 
 private fun summarize(d: ExplorerData) = Summary(
     d.ecus.size, d.ecus.values.count { it.bus == Bus.Can11 }, d.ecus.values.count { it.bus == Bus.Can29 }, d.ecus.values.count { it.bus == Bus.K },
     d.answers.size, d.dataBlocks().size, d.bus.size, d.history.size, d.drives.size, d.mergedDriveClues().size,
     d.sweep22().map { it.key to (d.progress["22:${it.key}"] ?: 0) },
-    d.names(), d.hunts.size,
+    d.names(),
 )
 
 /** Explorateur : balayage à l'arrêt ou enregistrement en roulant, choisi selon l'état de la voiture au lancement. */
@@ -116,7 +114,6 @@ fun ExplorerScreen(vm: AppViewModel) {
                 ex.done?.let { msg ->
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sc).padding(14.dp)) { T(msg, 14, c.osc, lineHeight = 20) }
                 }
-                HuntCard(vm, connected, summary?.hunts ?: 0)
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.size(88.dp).clip(CircleShape).background(c.pc), contentAlignment = Alignment.Center) { Ico(Icons.Rounded.TravelExplore, 44, c.opc) }
                     T("🅿️ À l'arrêt : balayage complet", 15, weight = 600, modifier = Modifier.padding(top = 16.dp))
@@ -169,7 +166,7 @@ private fun Running(vm: AppViewModel) {
     val c = Cd.c
     val ex = vm.explorer
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Radar(160.dp, true, when (ex.mode) { "Enregistrement en roulant" -> Icons.Rounded.DirectionsCar; "Chasse ciblée" -> Icons.Rounded.GpsFixed; else -> Icons.Rounded.Memory })
+        Radar(160.dp, true, if (ex.mode == "Enregistrement en roulant") Icons.Rounded.DirectionsCar else Icons.Rounded.Memory)
         T(ex.mode ?: "Préparation…", 18, weight = 600, modifier = Modifier.padding(top = 12.dp))
         if (ex.stepTotal > 0) T("Étape ${ex.stepIndex}/${ex.stepTotal} · ${ex.stepName}", 14, c.onv, align = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
         else T(ex.stepName, 14, c.onv)
@@ -192,48 +189,6 @@ private fun Running(vm: AppViewModel) {
     }
 }
 
-/** Lit un nombre saisi (virgule ou point, signe moins accepté) ; null si vide ou illisible. */
-private fun number(s: String): Double? = s.trim().replace(',', '.').toDoubleOrNull()
-
-/**
- * Chasse ciblée : l'utilisateur recopie le tableau de bord (kilométrage, jauge, température extérieure), l'explorateur
- * cherche ces valeurs et l'huile dans tout ce que donne la voiture, et lit les codes défaut de tous les calculateurs.
- */
-@Composable
-private fun HuntCard(vm: AppViewModel, connected: Boolean, done: Int) {
-    val c = Cd.c
-    var odo by remember { mutableStateOf("") }
-    var fuel by remember { mutableStateOf("") }
-    var outside by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(c.tc), contentAlignment = Alignment.Center) { Ico(Icons.Rounded.GpsFixed, 24, c.otc) }
-            T("🎯 Chasse ciblée", 16, weight = 600)
-        }
-        T(
-            "Voiture à l'arrêt, contact mis. Recopiez ce qu'affiche le tableau de bord : CarDeck cherche ces valeurs dans tous les calculateurs " +
-                "et sur le bus, cherche seul la température d'huile, et lit les codes défaut de tous les calculateurs. " +
-                "Refaites-la à d'autres moments (après un trajet, après un plein, moteur froid puis chaud) pour confirmer les pistes.",
-            13, c.onv, lineHeight = 18,
-        )
-        Field("Kilométrage affiché (km)", odo, { odo = it.filter { ch -> ch.isDigit() } }, number = true)
-        Field("Jauge de carburant (%)", fuel, { fuel = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' } }, number = true)
-        T("Jauge en barres : 4 barres sur 8 = 50 %.", 12, c.onv, modifier = Modifier.padding(start = 4.dp))
-        Field("Température extérieure (°C)", outside, { outside = it.filter { ch -> ch.isDigit() || ch == ',' || ch == '.' || ch == '-' } }, number = true)
-        if (done > 0) T("$done chasse(s) déjà faite(s) : les pistes sont comparées entre elles.", 12, c.onv)
-        Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)) {
-            FilledBtn("Lancer la chasse ciblée", {
-                vm.startExplore(buildMap {
-                    number(odo)?.let { put("kilometrage", it) }
-                    number(fuel)?.let { put("jauge", it.coerceIn(0.0, 100.0)) }
-                    number(outside)?.let { put("exterieur", it) }
-                })
-            }, enabled = connected)
-        }
-        if (!connected) T("Connectez d'abord le boîtier OBD2.", 12, c.onv, modifier = Modifier.align(Alignment.CenterHorizontally))
-    }
-}
-
 @Composable
 private fun Results(s: Summary) {
     val c = Cd.c
@@ -249,7 +204,6 @@ private fun Results(s: Summary) {
         Line("Instantanés pour la corrélation", "${s.snaps}")
         Line("Enregistrements en roulant", "${s.drives}")
         if (s.drives > 0) Line("Pistes de décodage en roulant", "${s.clues}")
-        if (s.hunts > 0) Line("Chasses ciblées", "${s.hunts}")
         s.uds.forEach { (k, n) -> Line("22 xxxx $k", "$n / ${Explore.UDS_TOTAL}" + if (n >= Explore.UDS_TOTAL) " ✅" else "") }
         if (s.names.isNotEmpty()) {
             T("Identifiés", 13, weight = 600, modifier = Modifier.padding(top = 6.dp))

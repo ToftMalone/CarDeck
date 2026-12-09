@@ -202,7 +202,6 @@ object Explore {
         0x4A to Pid("pedale_e", 1, "%", { it[0] * 100.0 / 255 }),
         0x4C to Pid("papillon_commande", 1, "%", { it[0] * 100.0 / 255 }),
         0x5C to Pid("temp_huile", 1, "°C", { it[0] - 40.0 }),
-        0xA6 to Pid("kilometrage", 4, "km", { ((it[0].toLong() shl 24) or (it[1].toLong() shl 16) or (it[2].toLong() shl 8) or it[3].toLong()) / 10.0 }),
     )
 
     /** Repères relevés à chaque instantané, pour décoder les blocs constructeur par corrélation. */

@@ -46,11 +46,6 @@ and **read-only** (only read services are sent: never clearing, writing, actuato
   **Fault codes from every module**: each module found, on every bus, is sent every known request (UDS `19 02` with several
   status masks, KWP2000 `18` and `13`) until one is accepted; the accepted request is kept, and UDS modules also give the full
   list of codes they can store (`19 0A`). The report lists the codes per module with their meaning;
-- 🎯 **targeted hunt** (stationary): you copy the mileage, fuel gauge and outside temperature shown on the instrument cluster;
-  CarDeck finds the modules, reads the fault codes of all of them, reads every manufacturer block and the bus, then looks for
-  those values (and for the oil temperature on its own, around the coolant temperature) in every byte, with the usual formulas.
-  Each hunt is kept: a lead is only confirmed when it matches over several hunts done at different times. If the car gives one
-  of them in standard OBD, that is what is used;
 - 🚗 **while driving, recording**: OBD values, manufacturer blocks (and new blocks discovered on the way) and bus traffic, timestamped
   together. It stops when you ask or when the ignition is switched off. At the end, every byte (and pair of bytes, in both orders,
   signed or not) of the blocks and bus frames is compared with the OBD values measured at the same moment over the whole drive:
