@@ -256,13 +256,16 @@ class Repo(ctx: Context) {
         }
     }
 
-    /** Enregistre les valeurs moteur lues à l'instant [t]. */
-    fun addSamples(tripId: Long, t: Long, values: List<Pair<String, Double>>) {
-        if (values.isEmpty()) return
+    /** Enregistre en une seule écriture les valeurs moteur lues à plusieurs instants : (instant, valeurs). */
+    fun addSamples(tripId: Long, rows: List<Pair<Long, List<Pair<String, Double>>>>) {
+        if (rows.none { it.second.isNotEmpty() }) return
         db.beginTransaction()
         try {
-            values.forEach { (pid, v) ->
-                db.insert("trip_samples", null, ContentValues().apply { put("trip_id", tripId); put("t", t); put("pid", pid); put("value", v) })
+            db.compileStatement("INSERT INTO trip_samples(trip_id, t, pid, value) VALUES (?, ?, ?, ?)").use { insert ->
+                for ((t, values) in rows) for ((pid, v) in values) {
+                    insert.bindLong(1, tripId); insert.bindLong(2, t); insert.bindString(3, pid); insert.bindDouble(4, v)
+                    insert.executeInsert()
+                }
             }
             db.setTransactionSuccessful()
         } finally {

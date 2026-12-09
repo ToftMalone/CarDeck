@@ -2,6 +2,7 @@ package com.cardeck.app
 
 import android.graphics.Color as AndroidColor
 import android.os.Bundle
+import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.PredictiveBackHandler
@@ -89,6 +90,7 @@ import com.cardeck.app.screens.UpdateDialog
 import com.cardeck.app.screens.WelcomeScreen
 import com.cardeck.app.service.TripService
 import com.cardeck.app.ui.CarDeckTheme
+import com.cardeck.app.ui.RefreshCap
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Ico
 import com.cardeck.app.ui.Motion
@@ -129,8 +131,24 @@ class MainActivity : ComponentActivity() {
                 val style = if (dark) SystemBarStyle.dark(AndroidColor.TRANSPARENT) else SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
+            // Pages en direct (tableau de bord, données OBD2, explorateur) : affichage limité à 60 Hz.
+            LaunchedEffect(Unit) {
+                snapshotFlow { vm.screen.let { it == Screen.Dash || it == Screen.ObdData || it == Screen.Explorer } }
+                    .collect { limitRefreshRate(it) }
+            }
             CarDeckTheme(vm.palette, vm.themeMode) { CarDeckRoot(vm) }
         }
+    }
+
+    /** Demande l'affichage à 60 Hz ([on]) ou laisse Android choisir : voir [RefreshCap]. */
+    private fun limitRefreshRate(on: Boolean) {
+        val d = window.decorView.display ?: return
+        fun Display.Mode.cap() = RefreshCap.Mode(modeId, physicalWidth, physicalHeight, refreshRate)
+        val id = if (on) RefreshCap.pick(d.mode.cap(), d.supportedModes.map { it.cap() }) ?: 0 else 0
+        val lp = window.attributes
+        if (lp.preferredDisplayModeId == id) return
+        lp.preferredDisplayModeId = id
+        window.attributes = lp
     }
 
     override fun onResume() {

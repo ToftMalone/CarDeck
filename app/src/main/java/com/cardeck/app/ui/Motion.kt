@@ -1,6 +1,11 @@
 package com.cardeck.app.ui
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
+import android.os.PowerManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.AnimatedContent
@@ -28,10 +33,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +57,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -79,11 +91,61 @@ class Haptics(private val view: View) {
 
 val LocalHaptics = staticCompositionLocalOf<Haptics> { error("Haptics non fourni") }
 
+// ---------------------------------------------------------------- Économie d'énergie
+
+/**
+ * Mode économie d'énergie d'Android actif : les animations décoratives (formes qui tournent, ondes) restent immobiles, pour
+ * que l'écran ne soit plus redessiné en continu. Les indicateurs d'activité (chargement, radar de recherche, point
+ * « en cours ») bougent toujours : ils montrent que CarDeck travaille.
+ */
+val LocalPowerSave = compositionLocalOf { false }
+
+/** Mode économie d'énergie d'Android, suivi en direct (activé ou coupé pendant que CarDeck est ouverte). */
+@Composable
+fun rememberPowerSave(): Boolean {
+    val ctx = LocalContext.current
+    val pm = remember(ctx) { ctx.getSystemService(PowerManager::class.java) }
+    var on by remember { mutableStateOf(pm?.isPowerSaveMode == true) }
+    DisposableEffect(ctx) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) { on = pm?.isPowerSaveMode == true }
+        }
+        ContextCompat.registerReceiver(ctx, receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+        on = pm?.isPowerSaveMode == true
+        onDispose { runCatching { ctx.unregisterReceiver(receiver) } }
+    }
+    return on
+}
+
+/**
+ * Pages en direct (valeurs qui bougent sans arrêt) : affichage limité à 60 Hz sur les écrans 90 / 120 Hz. Les jauges
+ * restent fluides et le téléphone dessine moitié moins d'images.
+ */
+internal object RefreshCap {
+    const val HZ = 60f
+
+    /** Mode d'affichage : identifiant, définition (pixels) et fréquence. */
+    data class Mode(val id: Int, val width: Int, val height: Int, val hz: Float)
+
+    /**
+     * Mode à demander : 60 Hz à la même définition que [current]. Null (rien à changer) si l'écran ne monte pas au-dessus
+     * de 60 Hz, ou s'il n'a pas de mode à 60 Hz à cette définition : imposer un mode plus rapide empêcherait Android de
+     * ralentir l'écran quand l'image est fixe.
+     */
+    fun pick(current: Mode, modes: List<Mode>): Int? {
+        val same = modes.filter { it.width == current.width && it.height == current.height }
+        if (same.none { it.hz > HZ + 1 }) return null
+        return same.filter { it.hz in HZ - 1..HZ + 1 }.minByOrNull { it.hz }?.id
+    }
+}
+
 // ---------------------------------------------------------------- Animations
 
 /** Rotation linéaire continue, en degrés. */
 @Composable
 fun rememberSpin(periodMs: Int, reverse: Boolean = false): State<Float> {
+    // Mode économie d'énergie : la forme reste immobile.
+    if (LocalPowerSave.current) return remember { mutableFloatStateOf(0f) }
     val t = rememberInfiniteTransition(label = "spin")
     return t.animateFloat(0f, if (reverse) -360f else 360f, infiniteRepeatable(tween(periodMs, easing = LinearEasing)), label = "spin")
 }
@@ -93,6 +155,8 @@ fun Modifier.spinning(angle: State<Float>) = graphicsLayer { rotationZ = angle.v
 /** Anneau qui s'élargit : échelle 0,6 → 2,2, opacité 0,7 → 0. */
 @Composable
 fun PulseRing(color: Color, size: Dp, periodMs: Int = 1600, filled: Boolean = false, modifier: Modifier = Modifier) {
+    // Mode économie d'énergie : pas d'onde (sa place reste réservée).
+    if (LocalPowerSave.current) { Box(modifier.size(size)); return }
     val t = rememberInfiniteTransition(label = "pulse")
     val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(periodMs, easing = Motion.Emphasized)), label = "pulse")
     Box(

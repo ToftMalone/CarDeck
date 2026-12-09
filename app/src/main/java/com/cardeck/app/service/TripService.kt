@@ -106,6 +106,8 @@ class TripService : Service() {
             // Explorateur en cours : il a le boîtier pour lui (le trajet en cours n'est pas clos).
             if (obd.exploring) {
                 idleSince = 0L
+                // Vitesse plus lue par le suivi : le GPS du trajet en cours ne reste pas en pause.
+                recorder?.speedUnknown()
                 status("Exploration en cours…")
                 delay(2000)
                 continue
@@ -182,6 +184,8 @@ class TripService : Service() {
 
     /** Liaison avec le boîtier perdue pendant un trajet : reconnexion, fin du trajet si elle ne revient pas. */
     private fun linkLost() {
+        // Plus de vitesse lue : le GPS reprend s'il était en pause (la voiture roule peut-être).
+        recorder?.speedUnknown()
         val now = System.currentTimeMillis()
         if (lostSince == 0L) lostSince = now
         if (now - lostSince > LINK_LOST_MS) tripOver()

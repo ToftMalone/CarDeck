@@ -93,6 +93,7 @@ Open CarDeck (or let it wake up over Bluetooth, see below): the trip starts **on
 A stalled engine doesn't end it. It ends when the ignition is switched off, when the engine is off and the car stationary for
 1 minute, or when the link to the adapter is lost for 1 minute. CarDeck then goes to sleep, without any notification.
 If you open the app without driving, it also goes to sleep after 5 minutes without a trip, once you leave it.
+To save battery, the GPS pauses after 20 seconds at a standstill (traffic lights, queues) and starts again as soon as the car moves.
 
 For each trip: GPS track on an OpenStreetMap map, distance, durations, speeds, **average fuel consumption**, **trip cost** (at the
 day's fuel price near the destination, from prix-carburants.gouv.fr, so in France only for now; fuel type chosen per vehicle), plus

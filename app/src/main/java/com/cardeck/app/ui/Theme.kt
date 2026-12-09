@@ -293,6 +293,7 @@ fun CarDeckTheme(palette: Palette, mode: ThemeMode, content: @Composable () -> U
         LocalCd provides c,
         LocalAccent provides AccentRoles(c.p, c.op, c.pc, c.opc),
         LocalHaptics provides haptics,
+        LocalPowerSave provides rememberPowerSave(),
     ) {
         MaterialTheme(colorScheme = scheme, typography = CdTypography, shapes = CdShapes) {
             CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.on, content = content)
