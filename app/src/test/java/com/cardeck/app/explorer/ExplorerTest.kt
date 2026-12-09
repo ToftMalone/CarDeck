@@ -242,6 +242,33 @@ class ExplorerTest {
             ),
         )
 
+    @Test fun chasseCibleeVoitureFactice(): Unit = runBlocking {
+        val car = swift()
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("chasse").toFile()
+        val data = ExplorerData()
+        data.flags["bus"] = "0"
+        data.flags["k"] = "0"
+        val ui = NoUi()
+        val ex = Explorer(e, data, dir, ui)
+        assertTrue(ex.prepare())
+        ex.hunt("test", "Swift", mapOf("kilometrage" to 12_345.0, "jauge" to 50.0, "exterieur" to 8.0))
+        // Calculateurs trouvés, codes défaut de tous lus, blocs relevés avec les valeurs du tableau de bord ; pas de balayage 22 xxxx.
+        assertEquals(setOf("7E0", "776", "793"), data.faults.getValue("avant").keys.filter { !it.startsWith("OBD") }.toSet())
+        assertEquals(1, data.hunts.size)
+        val h = data.hunts[0]
+        assertEquals(12_345.0, h.inputs.getValue("kilometrage"), 1e-9)
+        assertEquals(50.0, h.refs.getValue("temp_eau"), 1e-9)
+        assertTrue(h.sources.containsKey("7E0:2100"))
+        assertTrue(ui.steps.none { it.contains("22 xxxx") })
+        assertNull(data.progress["22:793"])
+        assertTrue(ui.lines.any { it.startsWith("🎯 Kilométrage : ") })
+        assertTrue(File(dir, "RAPPORT.md").readText().contains("## Chasse ciblée — 1 chasse(s)"))
+        val services = car.sent.filter { !it.startsWith("AT") }.map { it.take(2) }.toSet()
+        assertTrue("Services : $services", services.all { it in setOf("01", "03", "07", "0A", "10", "18", "19", "1A", "21", "22", "3E") })
+    }
+
     @Test fun balayageALArretVoitureFactice(): Unit = runBlocking {
         val car = swift()
         val e = Elm327(car)
@@ -266,7 +293,10 @@ class ExplorerTest {
         assertTrue(data.answers.containsKey("776:2101"))
         assertTrue(data.answers.containsKey("793:22F400"))
         assertEquals("SDM SUZUKI", data.names()["793"])
-        assertEquals(10_000, data.progress["22:793"])
+        // Balayage 22 xxxx complet (plus de tranches), et les KWP2000 qui ne connaissent pas le service 22 sont écartés.
+        assertEquals(Explore.UDS_TOTAL, data.progress["22:793"])
+        assertEquals("non", data.flags["s22:7E0"])
+        assertEquals(listOf("793"), data.sweep22().map { it.key })
         assertTrue(data.faultChanges().isEmpty())
         assertEquals(setOf("7E0", "776", "793"), data.faults.getValue("apres").keys.filter { !it.startsWith("OBD") }.toSet())
         // Codes défaut : la demande acceptée par chaque calculateur est retenue ; en UDS, la liste des codes possibles (19 0A).
@@ -303,10 +333,10 @@ class ExplorerTest {
         assertEquals(data.can11Seen, back.can11Seen)
         assertEquals(mapOf(0x776 to listOf(0x786), 0x793 to listOf(0x7A3), 0x7E0 to listOf(0x7E8)), back.can11Seen.toMap())
 
-        // Deuxième passage : reprise, rien n'est refait sauf la tranche UDS suivante.
+        // Deuxième passage : reprise, rien n'est refait (balayage 22 xxxx déjà complet).
         val before = car.sent.size
         Explorer(e, back, dir, NoUi()).also { it.prepare() }.stationary("test", "Swift")
-        assertEquals(20_000, back.progress["22:793"])
+        assertEquals(Explore.UDS_TOTAL, back.progress["22:793"])
         assertTrue(car.sent.subList(before, car.sent.size).none { it.startsWith("ATSH6") }) // pas de nouvelle recherche des calculateurs
         dir.deleteRecursively()
     }

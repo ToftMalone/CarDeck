@@ -33,6 +33,8 @@ class ExplorerData {
     val drives = ArrayList<String>()
     /** Pistes de décodage de chaque enregistrement en roulant (voir [DriveDecode]), par dossier route/<date>/. */
     val driveClues = TreeMap<String, List<DriveDecode.Clue>>()
+    /** Chasses ciblées (kilométrage, carburant, extérieur, huile), dans l'ordre. */
+    val hunts = ArrayList<Hunt.Session>()
 
     /** Enregistre une réponse ; renvoie « ok », « refus! » (refus qui dit que l'identifiant existe) ou l'état. */
     fun note(ecu: String, req: String, a: Answer, now: String = stamp()): String {
@@ -59,6 +61,9 @@ class ExplorerData {
         if (c !in ecus || (ecu != null && c != ecu)) null
         else if (req.startsWith("21") || (req.startsWith("22") && !req.startsWith("22F1"))) c to req else null
     }
+
+    /** Calculateurs balayés en 22 xxxx : les UDS, et les KWP2000 qui connaissent aussi ce service. */
+    fun sweep22(): List<Ecu> = ecus.values.filter { it.bus != Bus.K && it.key !in UDS_SKIPPED && (it.proto == "uds" || flags["s22:${it.key}"] == "oui") }
 
     fun addSnapshot(s: Snapshot) {
         history += s
@@ -93,6 +98,7 @@ class ExplorerData {
         a("# Rapport d'exploration — $vehicle")
         a()
         a("Généré le ${SimpleDateFormat("dd/MM/yyyy 'à' HH:mm", Locale.FRANCE).format(Date())} par CarDeck $version, en lecture seule.")
+        huntReport(::a)
         a()
         a("## Calculateurs")
         a()
@@ -238,11 +244,11 @@ class ExplorerData {
             drives.forEach { a("- `route/$it` (obd.csv, diag.csv, bus.csv)") }
         }
         a(); a("## Ce qu'il reste à faire"); a()
-        val uds = ecus.values.filter { it.proto == "uds" && it.bus != Bus.K && it.key !in UDS_SKIPPED }
-        if (uds.isEmpty()) a("- Aucun calculateur UDS à balayer.")
+        val uds = sweep22()
+        if (uds.isEmpty()) a("- Aucun calculateur à balayer en 22 xxxx.")
         for (e in uds) {
             val n = progress["22:${e.key}"] ?: 0
-            a("- Calculateur ${e.key} : $n/${Explore.UDS_TOTAL} identifiants UDS testés" + if (n < Explore.UDS_TOTAL) ". Relancez le balayage à l'arrêt pour continuer." else " ✅")
+            a("- Calculateur ${e.key} : $n/${Explore.UDS_TOTAL} identifiants 22 xxxx testés" + if (n < Explore.UDS_TOTAL) ". Relancez le balayage à l'arrêt pour continuer." else " ✅")
         }
         a("- Décodage : lancez l'enregistrement en roulant, les pistes de décodage s'affinent à chaque trajet.")
         return sb.toString()
@@ -300,6 +306,37 @@ class ExplorerData {
         }
     }
 
+    /**
+     * Chasse ciblée : pour chaque donnée de la Swift Sport, la mesure OBD standard si la voiture la donne, sinon les
+     * pistes trouvées dans les blocs et sur le bus, avec leur valeur à chaque chasse.
+     */
+    private fun huntReport(a: (String) -> Unit) {
+        if (hunts.isEmpty()) return
+        a(""); a("## Chasse ciblée — ${hunts.size} chasse(s)"); a("")
+        a("| Chasse | Kilométrage | Jauge | Extérieur | Liquide (OBD) |"); a("|---|---|---|---|---|")
+        hunts.forEachIndexed { i, h ->
+            a("| ${i + 1} · ${h.t.replace('T', ' ')} | ${Hunt.text(Hunt.Target.Odometer, h.inputs["kilometrage"])} | ${Hunt.text(Hunt.Target.Fuel, h.inputs["jauge"])} | " +
+                "${Hunt.text(Hunt.Target.Outside, h.inputs["exterieur"])} | ${Hunt.text(Hunt.Target.Oil, h.refs["temp_eau"])} |")
+        }
+        for (t in Hunt.Target.values()) {
+            a(""); a("### ${t.label}"); a("")
+            val obdName = Explore.PIDS[t.obdPid]?.name
+            val std = hunts.lastOrNull { obdName != null && it.refs[obdName] != null }
+            if (std != null) { a("✅ Donnée en OBD standard (PID %02X) : ${Hunt.text(t, std.refs[obdName])}.".format(t.obdPid)); continue }
+            if (hunts.none { Hunt.expected(t, it) != null }) { a("Pas cherchée (valeur non saisie)."); continue }
+            val found = Hunt.search(t, hunts)
+            if (found.isEmpty()) { a("Aucune piste."); continue }
+            val best = found.first().hits
+            a("${found.size} piste(s)" + if (found.size > 30) ", les 30 plus sûres :" else " :")
+            a("")
+            a("| Source | Octets | Formule | Valeurs | Concordances |"); a("|---|---|---|---|---|")
+            for (c in found.take(30)) {
+                a("| `${c.source}` | ${c.bytes} | ${c.formula.name} | ${c.values.joinToString(" · ") { Hunt.text(t, it) }} | ${c.hits}/${c.values.size} |")
+            }
+            if (found.count { it.hits == best } > 1) a("").also { a("Plusieurs pistes concordent : refaites une chasse à un autre moment (autre kilométrage, autre niveau, moteur froid / chaud) pour départager.") }
+        }
+    }
+
     /** Sources de codes défaut lues avant et après le balayage dont la réponse a changé. */
     fun faultChanges(): List<String> {
         val before = faults["avant"] ?: return emptyList()
@@ -325,6 +362,13 @@ class ExplorerData {
             history.forEach { h -> arr.put(JSONObject().put("t", h.t).put("moment", h.moment).put("refs", JSONObject(h.refs as Map<*, *>)).put("blocs", JSONObject(h.blocks as Map<*, *>))) }
         })
         put("roulages", JSONArray(drives))
+        put("chasses", JSONArray().also { arr ->
+            hunts.forEach { h ->
+                arr.put(JSONObject().put("t", h.t).put("tableau_de_bord", JSONObject(h.inputs as Map<*, *>)).put("refs", JSONObject(h.refs as Map<*, *>))
+                    .put("sources", JSONObject(h.sources as Map<*, *>))
+                    .put("bougent", JSONObject().also { o -> h.varying.forEach { (k, l) -> o.put(k, l.joinToString(" ")) } }))
+            }
+        })
         put("pistes_roulage", JSONObject().also { o ->
             driveClues.forEach { (folder, list) ->
                 o.put(folder, JSONArray().also { arr ->
@@ -372,6 +416,15 @@ class ExplorerData {
                 }
             }
             o.optJSONArray("roulages")?.let { arr -> for (i in 0 until arr.length()) d.drives += arr.getString(i) }
+            o.optJSONArray("chasses")?.let { arr ->
+                for (i in 0 until arr.length()) runCatching {
+                    val h = arr.getJSONObject(i)
+                    fun nums(x: JSONObject?) = x?.keys()?.asSequence()?.associateWith { x.getDouble(it) }.orEmpty()
+                    val src = h.getJSONObject("sources").let { r -> r.keys().asSequence().associateWith { r.getString(it) } }
+                    val mv = h.optJSONObject("bougent")?.let { r -> r.keys().asSequence().associateWith { k -> r.getString(k).split(" ").mapNotNull { it.toIntOrNull() } } }.orEmpty()
+                    d.hunts += Hunt.Session(h.optString("t"), nums(h.optJSONObject("tableau_de_bord")), nums(h.optJSONObject("refs")), src, mv)
+                }
+            }
             o.optJSONObject("pistes_roulage")?.let { p ->
                 p.keys().forEach { folder ->
                     val arr = p.getJSONArray(folder)

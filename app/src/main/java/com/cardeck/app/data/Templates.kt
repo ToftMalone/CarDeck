@@ -161,34 +161,6 @@ val SWIFT_SPORT_ZC33S = VehicleTemplate(
 )
 
 /**
- * Renault Clio V 1.0 TCe 90 : relevé de l'explorateur (balayage à l'arrêt, novembre 2026). OBD en CAN 29 bits.
- * Identifiés avec certitude : le moteur (18DA15F1, « ECM - EngineControl », Continental) et l'ABS / ESP
- * (18DA2DF1, Bosch, référence Renault 47660…). Les autres calculateurs répondent mais leur rôle n'est pas établi.
- */
-val CLIO_V_TCE90 = VehicleTemplate(
-    id = "renault-clio-v-1-0-tce-90ch-essence", // identifiant de la motorisation du catalogue : les profils existants en profitent
-    brand = "Renault",
-    model = "Clio",
-    code = "V",
-    engine = "1.0 TCe",
-    power = "90 ch",
-    fuel = "Essence",
-    defaultFuel = FuelType.E10,
-    protocol = "OBD2 en CAN 29 bits · protocole détecté automatiquement",
-    pids = emptyList(),
-    ecus = listOf(
-        KnownEcu(0x18DA15F1, 0x18DAF115, wide = true, name = "Moteur"),
-        KnownEcu(0x18DA2DF1, 0x18DAF12D, wide = true, name = "ABS / ESP"),
-        KnownEcu(0x18DAD2F1, 0x18DAF1D2, wide = true),
-        KnownEcu(0x714, 0x734), KnownEcu(0x723, 0x735), KnownEcu(0x742, 0x762), KnownEcu(0x743, 0x763),
-        KnownEcu(0x744, 0x764), KnownEcu(0x745, 0x765), KnownEcu(0x747, 0x767), KnownEcu(0x74D, 0x76D),
-        KnownEcu(0x74E, 0x76E), KnownEcu(0x752, 0x772), KnownEcu(0x7CA, 0x7DA), KnownEcu(0x7DC, 0x7DD),
-    ),
-    // Calculateurs relevés, mais aucune donnée de la Swift (huile, carburant, extérieur, kilométrage) encore décodée.
-    reverseInProgress = true,
-)
-
-/**
  * Kia Picanto TA 1.0 (Kappa 3 cylindres, 69 ch) : relevés de l'explorateur sur trois trajets (décembre 2026).
  * Le moteur ne donne ni le débit d'air (PID 10), ni l'huile, ni la température extérieure en OBD standard :
  * ces données de la Swift sont lues ici par rétro-ingénierie. Carburant et kilométrage : pas encore trouvés (combiné 7C6 jamais interrogé).
@@ -231,7 +203,7 @@ val KIA_PICANTO_TA_10 = VehicleTemplate(
 )
 
 /** Modèles avec un profil dédié (données constructeur, protocole connu, calculateurs relevés…). */
-val DEDICATED = listOf(SWIFT_SPORT_ZC33S, CLIO_V_TCE90, KIA_PICANTO_TA_10)
+val DEDICATED = listOf(SWIFT_SPORT_ZC33S, KIA_PICANTO_TA_10)
 
 /** Tous les modèles : profils dédiés et motorisations du catalogue (données OBD2 standard). */
 val TEMPLATES: List<VehicleTemplate> by lazy { DEDICATED + CATALOG_TEMPLATES.filter { t -> DEDICATED.none { it.id == t.id } } }

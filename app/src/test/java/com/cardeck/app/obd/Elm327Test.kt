@@ -592,7 +592,7 @@ class Elm327Test {
     }
 
     @Test fun calculateursClioV29Bits() = runBlocking {
-        // Voiture OBD en CAN 29 bits (Clio V) : ABS en 18DA2DF1 (réponse en plusieurs trames), calculateur 11 bits 714.
+        // Voiture OBD en CAN 29 bits : ABS en 18DA2DF1 (réponse en plusieurs trames), calculateur 11 bits 714.
         val bus = object : ObdTransport {
             override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
             override suspend fun open() {}
@@ -616,7 +616,14 @@ class Elm327Test {
         }
         val e = Elm327(bus)
         e.init(); e.probe()
-        val clio = com.cardeck.app.data.CLIO_V_TCE90
+        val clio = com.cardeck.app.data.VehicleTemplate(
+            "test-29", "Test", "29 bits", "", "", "", "", protocol = "", pids = emptyList(),
+            ecus = listOf(
+                com.cardeck.app.data.KnownEcu(0x18DA15F1, 0x18DAF115, wide = true, name = "Moteur"),
+                com.cardeck.app.data.KnownEcu(0x18DA2DF1, 0x18DAF12D, wide = true, name = "ABS / ESP"),
+                com.cardeck.app.data.KnownEcu(0x714, 0x734),
+            ),
+        )
         e.ecuNames = clio.ecuNames
         val abs = clio.ecus.first { it.name == "ABS / ESP" }
         val codes = e.ecuDtcs(abs.tx, abs.rx, abs.label, abs.wide)!!

@@ -251,20 +251,6 @@ class CatalogTest {
     }
 
     @Test
-    fun profilClioV() {
-        val clio = com.cardeck.app.data.CLIO_V_TCE90
-        // Même identifiant que la motorisation du catalogue : le profil dédié la remplace, à sa place.
-        val gen = CATALOG.first { it.name == "Renault" }.models.first { it.name == "Clio" }.generations.first { it.name == "V" }
-        assertTrue(clio in gen.variants)
-        assertEquals(gen.variants.size, gen.variants.map { it.id }.toSet().size)
-        assertEquals(clio, templateById("renault-clio-v-1-0-tce-90ch-essence"))
-        assertTrue(clio.dedicated)
-        assertEquals(mapOf("18DAF115" to "Moteur", "18DAF12D" to "ABS / ESP"), clio.ecuNames)
-        assertEquals(15, clio.ecus.size)
-        assertEquals(1, TEMPLATES.count { it.id == clio.id })
-    }
-
-    @Test
     fun profilPicantoTa() {
         val kia = com.cardeck.app.data.KIA_PICANTO_TA_10
         val gen = CATALOG.first { it.name == "Kia" }.models.first { it.name == "Picanto" }.generations.first { it.name == "II" }
@@ -274,6 +260,8 @@ class CatalogTest {
         assertTrue(kia.readOnly)
         assertTrue(kia.reverseInProgress)
         assertFalse(com.cardeck.app.data.SWIFT_SPORT_ZC33S.reverseInProgress)
+        // Clio V retirée (relevé faussé) : motorisation du catalogue, données OBD2 standard seulement.
+        assertFalse(templateById("renault-clio-v-1-0-tce-90ch-essence").dedicated)
         // Mêmes données que la Swift, avec les identifiants lus par le tableau de bord et le calcul de consommation.
         assertEquals(setOf("std5C", "std5E", "std46"), kia.pids.map { it.id }.toSet())
         fun v(id: String, hex: String) = kia.pids.first { it.id == id }.decode(hex.split(" ").map { it.toInt(16) }.toIntArray())

@@ -339,12 +339,84 @@ class Explorer(
             add("Identification des calculateurs" to { identification() })
             add("Relevé des blocs (début)" to { snapshot("début") })
             add("Blocs de données constructeur (KWP)" to { kwpBlocks() })
-            add("Identifiants UDS (tranche de 10 000)" to { udsSweep() })
             add("Lecture mémoire (service 23)" to { memoryRead() })
             add("Cartographie du bus CAN" to { busMap() })
+            // Le plus long en dernier (jusqu'à 65 536 identifiants par calculateur) : tout le reste est déjà relevé s'il est interrompu.
+            add("Identifiants 22 xxxx (balayage complet)" to { udsSweep() })
             add("Relevé des blocs (fin)" to { snapshot("fin") })
             add("Codes défaut après le balayage" to { faults("apres") })
         }
+        runSteps(steps, version, vehicle)
+    }
+
+    /**
+     * Chasse ciblée, voiture à l'arrêt : trouve les calculateurs (une seule fois), lit les codes défaut de tous, balaye les
+     * blocs constructeur et le bus, puis relève tout d'un coup avec les valeurs du tableau de bord ([inputs], par
+     * [Hunt.Target.key]) et cherche le kilométrage, le carburant, la température extérieure et l'huile ([Hunt]).
+     */
+    suspend fun hunt(version: String, vehicle: String, inputs: Map<String, Double>) {
+        val steps = buildList<Pair<String, suspend () -> Unit>> {
+            if (bmw) add("Calculateurs BMW (adressage étendu)" to { findBmw() })
+            add("Calculateurs CAN 11 bits" to { findCan11() })
+            if (hk) add("Calculateurs Hyundai / Kia connus" to { hyundaiKia() })
+            add("Calculateurs CAN 29 bits" to { findCan29() })
+            add("Calculateurs sur la ligne K" to { findK() })
+            add("Codes défaut de tous les calculateurs" to { faults("avant") })
+            add("Blocs de données constructeur (KWP)" to { kwpBlocks() })
+            add("Cartographie du bus CAN" to { busMap() })
+            add("Relevé et recherche" to { huntCapture(inputs) })
+        }
+        runSteps(steps, version, vehicle)
+    }
+
+    /** Relevé de la chasse : repères OBD, tous les blocs connus, trames du bus ; puis les pistes, toutes chasses réunies. */
+    private suspend fun huntCapture(inputs: Map<String, Double>) {
+        val refs = LinkedHashMap<String, Double>()
+        for (pid in listOf(0x05, 0x0F) + Hunt.Target.values().map { it.obdPid }) refs += obdValues(listOf(pid), grouped = false)
+        val sources = java.util.TreeMap<String, String>()
+        val varying = HashMap<String, List<Int>>()
+        val blocks = data.dataBlocks().filter { data.ecus[it.first]?.bus != Bus.K }
+        val opened = HashSet<String>()
+        for ((i, b) in blocks.withIndex()) {
+            val (c, req) = b
+            ui.detail("Blocs · $c:$req · ${i + 1}/${blocks.size}", (i + 1f) / blocks.size)
+            val t = data.ecus.getValue(c)
+            if (opened.add(c)) openSession(t)
+            val a = ask(t, req)
+            if (a.ok) { sources["$c:$req"] = Explore.hex(a.payload); data.note(c, req, a) }
+        }
+        if (e.isCan && e.is11bit && data.bus.isNotEmpty()) {
+            ext(null)
+            setProto(base11)
+            val ranges = data.bus.keys.map { it / 0x10 * 0x10 }.distinct()
+            for ((i, base) in ranges.withIndex()) {
+                ui.detail("Écoute 0x%03X-0x%03X · %d/%d".format(base, base + 15, i + 1, ranges.size), (i + 1f) / ranges.size)
+                val frames = e.monitor(listOf((base until base + 0x10).toList() to busWindowMs))
+                headers = false; aim = null
+                for ((id, list) in frames) {
+                    val key = "bus:%03X".format(id)
+                    sources[key] = Explore.hex(list.last())
+                    val moving = list.last().indices.filter { k -> list.map { it.getOrNull(k) }.toSet().size > 1 }
+                    if (moving.isNotEmpty()) varying[key] = moving
+                }
+            }
+        }
+        val session = Hunt.Session(ExplorerData.stamp(), inputs, refs, sources, varying)
+        data.hunts += session
+        save(true)
+        ui.line("✔ ${sources.size} source(s) relevée(s) · chasse n° ${data.hunts.size}")
+        for (t in Hunt.Target.values()) {
+            val std = Explore.PIDS[t.obdPid]?.name?.let { refs[it] }
+            if (std != null) { ui.line("✅ ${t.label} en OBD standard : ${Hunt.text(t, std)}"); continue }
+            if (Hunt.expected(t, session) == null) continue
+            val found = Hunt.search(t, data.hunts)
+            ui.line("🎯 ${t.label} : ${found.size} piste(s)")
+            for (c in found.take(5)) ui.line("📐 ${c.source} · octet(s) ${c.bytes} · ${c.formula.name} → ${Hunt.text(t, c.values.last())}")
+        }
+    }
+
+    /** Déroule les étapes ; une liaison perdue remet le boîtier à zéro et passe à l'étape suivante. Rapport écrit à la fin. */
+    private suspend fun runSteps(steps: List<Pair<String, suspend () -> Unit>>, version: String, vehicle: String) {
         try {
             for ((i, s) in steps.withIndex()) {
                 ui.step(i + 1, steps.size, s.first)
@@ -463,7 +535,15 @@ class Explorer(
         try {
             for (tx in start..0x7FF) {
                 if (tx != 0x7DF && tx != 0x7F1 && tx != 0x7F9 && tx !in knownRx) {
-                    val rep = probe11(tx, "3E00").ifEmpty { probe11(tx, "1001") }.ifEmpty { probe11(tx, "1081") }
+                    val rep = try {
+                        probe11(tx, "3E00").ifEmpty { probe11(tx, "1001") }.ifEmpty { probe11(tx, "1081") }
+                    } catch (x: IOException) {
+                        // Trafic continu dans la plage écoutée : le boîtier ne finit pas sa réponse. Adresse passée, on continue.
+                        ui.line("⚠️ 0x%03X : pas de fin de réponse, adresse passée".format(tx))
+                        if (!prepare()) throw x
+                        at("ATST19")
+                        emptySet()
+                    }
                     if (rep.isNotEmpty()) {
                         seen[tx] = rep.sorted()
                         knownRx += rep
@@ -536,9 +616,15 @@ class Explorer(
                 ui.detail("Adresses Hyundai / Kia connues · 0x%03X · %d/%d".format(tx, i + 1, list.size), (i + 1f) / list.size)
                 if (data.ecus.values.none { it.bus == Bus.Can11 && it.tx == tx }) {
                     var rep = emptySet<Int>()
-                    for (req in HyundaiKia.PROBES) {
-                        rep = probe11(tx, req)
-                        if (rep.isNotEmpty()) break
+                    try {
+                        for (req in HyundaiKia.PROBES) {
+                            rep = probeHk(tx, req)
+                            if (rep.isNotEmpty()) break
+                        }
+                    } catch (x: IOException) {
+                        // Adresse qui laisse le boîtier sans fin de réponse : on la passe au lieu d'abandonner l'étape.
+                        ui.line("⚠️ 0x%03X : pas de fin de réponse, adresse passée".format(tx))
+                        if (!prepare()) throw x
                     }
                     // Enregistré même si l'exploration est arrêtée pendant la détection de son protocole.
                     if (rep.isNotEmpty()) withContext(NonCancellable) {
@@ -566,6 +652,25 @@ class Explorer(
         data.flags["hk"] = found().toString()
         ui.line("✔ ${found()} calculateur(s) aux adresses Hyundai / Kia")
         showDecoded()
+    }
+
+    /**
+     * Présence d'un calculateur Hyundai / Kia : réponse attendue à l'adresse + 8 seulement. Écouter toute la plage 600-7FF
+     * ne marche pas sur ces voitures : des trames y passent en continu (0x690 sur la Picanto) et le boîtier ne finit jamais
+     * sa réponse.
+     */
+    private suspend fun probeHk(tx: Int, hexReq: String): Set<Int> {
+        ext(null)
+        hdr(true)
+        setProto(base11)
+        val key = "hk:$tx"
+        if (aim != key) {
+            at("ATSH%03X".format(tx)); at("ATCRA%03X".format(tx + 8)); at("ATFCSH%03X".format(tx))
+            aim = key
+        }
+        val req = Explore.bytes(hexReq)
+        val (msgs, _) = Explore.reassemble(lines(hexReq, 3000))
+        return msgs.filter { (id, ms) -> id == tx + 8 && ms.any { Explore.correspond(it, req) } }.keys
     }
 
     /** Mesures Hyundai / Kia déjà décodées ([HyundaiKia.FIELDS]), relues maintenant, à côté des mêmes mesures en OBD standard. */
@@ -891,12 +996,22 @@ class Explorer(
         for (t in list) { ui.line("── ${t.label}"); sweep(t, 0x21, 0x100, 1, "21:${t.key}") }
     }
 
+    /**
+     * Tous les identifiants 22 xxxx, en entier, sur chaque calculateur qui connaît le service 22 : les UDS, et les KWP2000
+     * qui l'acceptent aussi (beaucoup de Hyundai / Kia). Reprise là où il s'est arrêté.
+     */
     private suspend fun udsSweep() {
-        val list = canEcus.filter { it.proto == "uds" && it.key !in ExplorerData.UDS_SKIPPED }
-        if (list.isEmpty()) ui.line("Aucun calculateur UDS à balayer")
+        for (t in canEcus.filter { it.proto == "kwp" && it.key !in ExplorerData.UDS_SKIPPED && data.flags["s22:${it.key}"] == null }) {
+            openSession(t)
+            val knows = listOf("22F190", "220101", "22F187").any { req -> ask(t, req).let { it.ok || (it.nrc != null && it.nrc != 0x11) } }
+            data.flags["s22:${t.key}"] = if (knows) "oui" else "non"
+            if (knows) ui.line("${t.label} (KWP2000) connaît aussi le service 22 : balayage complet")
+        }
+        val list = data.sweep22()
+        if (list.isEmpty()) ui.line("Aucun calculateur ne connaît le service 22")
         for (t in list) {
             ui.line("── ${t.label} : ${data.progress["22:${t.key}"] ?: 0}/${Explore.UDS_TOTAL} déjà testés")
-            sweep(t, 0x22, Explore.UDS_TOTAL, 2, "22:${t.key}", limit = 10_000) { Explore.udsAt(it) }
+            sweep(t, 0x22, Explore.UDS_TOTAL, 2, "22:${t.key}") { Explore.udsAt(it) }
         }
     }
 
