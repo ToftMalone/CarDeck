@@ -40,9 +40,6 @@ data class PidDef(
 ) {
     /** Valeur mise en forme pour l'affichage (état en clair ou nombre à la française), sans l'unité. */
     fun text(v: Double): String = states?.getOrNull(v.toInt()) ?: fr(v, decimals)
-
-    /** Valeur avec son unité (« 92 km/h », « Enfoncée »). */
-    fun withUnit(v: Double): String = if (states != null) text(v) else "${text(v)} $unit".trim()
 }
 
 /**
@@ -85,14 +82,8 @@ data class VehicleTemplate(
     val elmInit: List<String> = emptyList(),
     /** Raison pour laquelle le codage est impossible sur ce modèle (null = pas encore de fonctions, ou codage disponible). */
     val codingImpossible: String? = null,
-    /** Pas encore sélectionnable (affiché « Arrive bientôt »). */
-    val comingSoon: Boolean = false,
-    /** Données du modèle ajoutées au tableau de bord Sport. */
-    val dashSport: List<String> = emptyList(),
     /** Calculateurs connus du modèle : le diagnostic les interroge tous, y compris hors du protocole OBD de la voiture. */
     val ecus: List<KnownEcu> = emptyList(),
-    /** Rétro-ingénierie pas terminée : il manque encore des données de la Swift Sport (référence de ce que chaque voiture doit avoir). */
-    val reverseInProgress: Boolean = false,
 ) {
     /** Noms des calculateurs identifiés, par en-tête de réponse. */
     val ecuNames: Map<String, String> get() = ecus.filter { it.name != null }.associate { it.header to it.name!! }

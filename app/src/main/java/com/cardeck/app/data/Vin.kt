@@ -17,8 +17,6 @@ data class VinInfo(
     /** Année modèle, seulement pour les constructeurs qui la codent au 10e caractère (sinon null). */
     val year: Int?,
     val wmi: String,
-    /** Code du modèle (caractères 4 et suivants), pour les modèles dont il est connu. */
-    val modelCode: String?,
     /** Motorisation identifiée avec certitude par le code du modèle (identifiant de profil). */
     val templateId: String?,
     /** Modèle et génération du catalogue identifiés par le code du modèle (la motorisation reste à choisir). */
@@ -141,7 +139,7 @@ object Vin {
         val hint = m?.first?.let { maker -> MODEL_CODES.firstOrNull { it.maker == maker && rest.startsWith(it.prefix) } }
         val tpl = hint?.let { templateFor(it.brand, it.model, it.generation) }
         val year = if (yearReliable(wmi, m?.first)) modelYear(vin, currentYear) else null
-        return VinInfo(vin, m?.first, m?.second, year, wmi, hint?.prefix, tpl, hint?.model, hint?.generation)
+        return VinInfo(vin, m?.first, m?.second, year, wmi, tpl, hint?.model, hint?.generation)
     }
 
     /** Motorisation unique d'une génération du catalogue, si elle n'en a qu'une (sinon null). */

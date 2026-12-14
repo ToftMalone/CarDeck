@@ -46,7 +46,6 @@ import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 private fun dateFr(t: Long) = if (t == 0L) "" else SimpleDateFormat("d MMMM yyyy", com.cardeck.app.data.I18n.locale).format(Date(t))
 

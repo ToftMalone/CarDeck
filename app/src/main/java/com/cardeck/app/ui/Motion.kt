@@ -85,7 +85,6 @@ class Haptics(private val view: View) {
     fun tick() = perform(HapticFeedbackConstants.CLOCK_TICK)
     fun segment() = perform(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
     fun confirm() = perform(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
-    fun longPress() = perform(HapticFeedbackConstants.LONG_PRESS)
     fun threshold() = perform(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE else HapticFeedbackConstants.CLOCK_TICK)
 }
 

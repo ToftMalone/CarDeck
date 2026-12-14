@@ -11,8 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,7 +25,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.SettingsInputHdmi
@@ -36,40 +33,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.data.DashGauges
 import com.cardeck.app.data.Gauge
 import com.cardeck.app.data.PidDef
-import com.cardeck.app.data.StdPids
 import com.cardeck.app.data.fr
-import com.cardeck.app.ui.BlinkDot
 import com.cardeck.app.ui.Cd
-import com.cardeck.app.ui.CdChip
-import com.cardeck.app.ui.GaugeTile
-import com.cardeck.app.ui.IconChip
-import com.cardeck.app.ui.LiveChart
 import com.cardeck.app.ui.Motion
-import com.cardeck.app.ui.SemiGauge
-import com.cardeck.app.ui.ShapeBadge
-import com.cardeck.app.ui.StatePanel
 import com.cardeck.app.ui.T
-import com.cardeck.app.ui.cookieShape
-import com.cardeck.app.ui.fadeUp
 import com.cardeck.app.ui.gs
-import com.cardeck.app.ui.niceStep
 import com.cardeck.app.ui.rf
 import com.cardeck.app.ui.rise
-import kotlinx.coroutines.delay
 
 /** Fraction d'une valeur entre les bornes de sa donnée. */
 private fun frac(def: PidDef, v: Double?) = v?.let { ((it - def.min) / (def.max - def.min)).toFloat().coerceIn(0f, 1f) }
@@ -125,10 +104,7 @@ fun DashboardScreen(vm: AppViewModel) {
                         sport, label = "dash",
                         transitionSpec = { (fadeIn(tween(400, 90, Motion.Emphasized)) + androidx.compose.animation.slideInVertically(tween(400, 90, Motion.Emphasized)) { it / 30 }) togetherWith fadeOut(tween(90)) },
                     ) { isSport ->
-                        val gauges = DashGauges.gauges(
-                            isSport, values, sup, v.template.pids.map { it.id }.toSet(),
-                            if (isSport) v.template.pids.filter { it.id in v.template.dashSport } else emptyList(),
-                        )
+                        val gauges = DashGauges.gauges(isSport, values, sup, v.template.pids.map { it.id }.toSet())
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             gauges.chunked(2).forEachIndexed { i, row ->
                                 Row(Modifier.height(IntrinsicSize.Min).rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

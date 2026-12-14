@@ -37,8 +37,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -211,21 +209,6 @@ fun Segmented(options: List<Triple<String, ImageVector?, Boolean>>, onSelect: (I
             }
         }
     }
-}
-
-@Composable
-fun CdSwitch(checked: Boolean, onChange: () -> Unit) {
-    val c = Cd.c
-    val acc = Cd.acc
-    val haptics = Cd.haptics
-    Switch(
-        checked = checked,
-        onCheckedChange = { haptics.tick(); onChange() },
-        colors = SwitchDefaults.colors(
-            checkedThumbColor = acc.onAccent, checkedTrackColor = acc.accent, checkedBorderColor = acc.accent,
-            uncheckedThumbColor = c.ol, uncheckedTrackColor = c.sf4, uncheckedBorderColor = c.ol,
-        ),
-    )
 }
 
 /** Bouton pilule de 56 dp, rempli de l'accent. */
@@ -518,22 +501,6 @@ fun TonalBtn(text: String, onClick: () -> Unit, icon: ImageVector? = null, enabl
         val fg = if (enabled) acc.onContainer else c.on.copy(alpha = 0.38f)
         if (icon != null) Ico(icon, 18, fg)
         Text(text, style = rf(14, 20, 600), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/** Bandeau d'erreur (errorContainer). */
-@Composable
-fun ErrorBanner(icon: ImageVector, title: String, message: String) {
-    val c = Cd.c
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.ec).padding(horizontal = 16.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Ico(icon, 24, c.oec)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = rf(15, 20, 600), color = c.oec)
-            Text(message, Modifier.padding(top = 2.dp), style = rf(13, 18), color = c.oec)
-        }
     }
 }
 

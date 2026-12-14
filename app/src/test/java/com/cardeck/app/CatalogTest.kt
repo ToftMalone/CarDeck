@@ -252,7 +252,6 @@ class CatalogTest {
 
     @Test
     fun profilsRetires() {
-        assertFalse(com.cardeck.app.data.SWIFT_SPORT_ZC33S.reverseInProgress)
         // Picanto TA et Clio V : plus de profil dédié, motorisation du catalogue avec les données OBD2 standard seulement.
         for (id in listOf("kia-picanto-ii-1-0-69ch-essence", "renault-clio-v-1-0-tce-90ch-essence")) {
             val t = templateById(id)

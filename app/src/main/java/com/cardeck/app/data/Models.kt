@@ -4,7 +4,6 @@ import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
-import java.util.Locale
 
 /** Formatage à la française : 2 140 / 6,4 */
 fun fr(n: Number, decimals: Int = 0): String {

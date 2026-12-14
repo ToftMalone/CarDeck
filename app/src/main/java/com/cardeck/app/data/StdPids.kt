@@ -31,7 +31,6 @@ object StdPids {
     val CATEGORIES = listOf(ENGINE, VEHICLE, TEMPS, INTAKE, FUEL, LAMBDA, EMISSIONS)
 
     private fun u16(d: IntArray, i: Int = 0) = (d[i] * 256 + d[i + 1]).toDouble()
-    private fun s16(d: IntArray, i: Int = 0) = (d[i] * 256 + d[i + 1]).let { if (it >= 0x8000) it - 0x10000 else it }.toDouble()
     private fun pct(a: Int) = a * 100 / 255.0
     private fun trim(a: Int) = (a - 128) * 100 / 128.0
 

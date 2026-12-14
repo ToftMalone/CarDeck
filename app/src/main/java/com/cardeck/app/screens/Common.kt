@@ -1,15 +1,5 @@
 package com.cardeck.app.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,18 +7,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.data.DtcScan
 import com.cardeck.app.data.VehicleProfile
 import com.cardeck.app.obd.ObdState
 import com.cardeck.app.ui.Cd
-import com.cardeck.app.ui.ConnDot
-import com.cardeck.app.ui.Spinner
-import com.cardeck.app.ui.T
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -69,12 +52,6 @@ fun connStatus(vm: AppViewModel, v: VehicleProfile?): Pair<String, ConnKind> {
 /** Couleur du point d'état de la liaison. */
 @Composable
 fun connDot(kind: ConnKind) = when (kind) { ConnKind.Ok -> Cd.c.g; ConnKind.Busy -> Cd.c.w; ConnKind.Off -> Cd.c.ol }
-
-/** Pastille d'état de la liaison (point qui clignote pendant la connexion et une fois connecté), style All Radio Tools. */
-@Composable
-fun ConnChip(label: String, kind: ConnKind, height: Int = 32, onClick: (() -> Unit)? = null) {
-    com.cardeck.app.ui.StatusChip(label, connDot(kind), blink = kind != ConnKind.Off, onClick = onClick)
-}
 
 /** Partage un fichier de l'application (export, journal) via le menu de partage d'Android. */
 internal fun shareFile(ctx: android.content.Context, file: java.io.File, mime: String, title: String) {

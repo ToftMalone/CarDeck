@@ -292,15 +292,6 @@ object Explore {
         0x7E to ("service indisponible dans cette session" to false), 0x7F to ("service indisponible dans cette session" to false),
     )
 
-    /** Noms des identifiants UDS d'identification (ISO 14229). */
-    val DID_NAMES = mapOf(
-        0xF197 to "nom du système", 0xF187 to "référence pièce constructeur", 0xF188 to "référence logicielle",
-        0xF189 to "version logicielle", 0xF18A to "code fournisseur", 0xF18B to "date de fabrication",
-        0xF18C to "numéro de série", 0xF190 to "VIN", 0xF191 to "référence matérielle",
-        0xF192 to "réf. matérielle fournisseur", 0xF193 to "version matérielle", 0xF194 to "réf. logicielle fournisseur",
-        0xF195 to "version logicielle fournisseur", 0xF199 to "date de programmation", 0xF19E to "nom du fichier ODX",
-    )
-
     val SYSTEM_WORDS = listOf("SDM", "BCM", "EPS", "ABS", "ESP", "ECM", "AIRBAG", "METER", "STEER", "BODY", "TCM", "IMMO", "HVAC", "CLUSTER", "PAS", "ENGINE", "GATEWAY", "RADIO", "PARK")
 
     /** Ordre du balayage UDS (ISO 14229-1) : les zones les plus peuplées d'abord ; F100-F1FF (identification) à part. */

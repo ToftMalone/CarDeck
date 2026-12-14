@@ -11,12 +11,8 @@ data class Gauge(val def: PidDef, val value: Double?, val note: String?)
 
 /** Tableaux de bord Standard et Sport : données lues et valeurs calculées. */
 object DashGauges {
-    /** Données lues pour chaque tableau de bord (identifiants des PIDs standard). */
+    /** Données lues pour le tableau de bord Standard (identifiants des PIDs standard). */
     val STANDARD_IDS = listOf("std0D", "std0C", "std05", "std5C", "std2F", "std10", "std5E")
-    val SPORT_IDS = listOf("std0F", "std0B", "std33", "std0E")
-
-    /** Lus moins souvent (varient peu). */
-    val SLOW_IDS = setOf("std2F", "std33", "std5C")
 
     const val MISSING = "Non fourni par le véhicule"
 
@@ -39,7 +35,7 @@ object DashGauges {
      * [sup] : PIDs déclarés par le véhicule (null = pas encore connus, aucune donnée n'est marquée absente).
      * [provided] : données lues autrement par le modèle (bloc constructeur…), sous l'identifiant du PID standard.
      */
-    fun gauges(sport: Boolean, values: Map<String, Double>, sup: Set<Int>?, provided: Set<String> = emptySet(), extra: List<PidDef> = emptyList()): List<Gauge> {
+    fun gauges(sport: Boolean, values: Map<String, Double>, sup: Set<Int>?, provided: Set<String> = emptySet()): List<Gauge> {
         fun std(id: String) = StdPids.all.first { it.id == id }
         fun has(id: String) = sup == null || id in provided || StdPids.pidNumber(std(id)) in sup
         fun gauge(id: String) = Gauge(std(id), values[id], if (has(id)) null else MISSING)
@@ -63,7 +59,6 @@ object DashGauges {
                 gauge("std0E"),
             )
         }
-        val all = list + extra.map { Gauge(it, values[it.id], null) }
-        return all.map { if (it.value?.isNaN() == true) it.copy(value = null) else it }
+        return list.map { if (it.value?.isNaN() == true) it.copy(value = null) else it }
     }
 }

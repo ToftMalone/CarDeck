@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,7 +27,6 @@ import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Key
@@ -50,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.BuildConfig
@@ -557,7 +554,10 @@ private fun PalettePicker(selected: Palette, onSelect: (Palette) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         options.forEach { p ->
             val scheme = when (p) {
-                Palette.Dynamique -> if (c.dark) androidx.compose.material3.dynamicDarkColorScheme(ctx) else androidx.compose.material3.dynamicLightColorScheme(ctx)
+                // Proposée seulement à partir d'Android 12 (voir options) ; le test de version rassure lint.
+                Palette.Dynamique -> if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    if (c.dark) androidx.compose.material3.dynamicDarkColorScheme(ctx) else androidx.compose.material3.dynamicLightColorScheme(ctx)
+                } else if (c.dark) com.cardeck.app.ui.RoseDark else com.cardeck.app.ui.RoseLight
                 Palette.Rose -> if (c.dark) com.cardeck.app.ui.RoseDark else com.cardeck.app.ui.RoseLight
                 Palette.Neutre -> if (c.dark) com.cardeck.app.ui.NeutralDark else com.cardeck.app.ui.NeutralLight
             }

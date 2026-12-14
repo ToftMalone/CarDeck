@@ -33,9 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.cardeck.app.R
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sin
 
 /**
  * Système de design repris d'All Radio Tools : palettes Material 3 (couleurs du fond d'écran, Rose, Neutre), polices variables
@@ -313,37 +310,4 @@ private fun CdColors.animated(): CdColors {
         on = on.a(), onv = onv.a(), ol = ol.a(), olv = olv.a(), isf = isf.a(), ion = ion.a(), ip = ip.a(),
         e = e.a(), oe = oe.a(), ec = ec.a(), oec = oec.a(), w = w.a(), wc = wc.a(), owc = owc.a(), g = g.a(), gc = gc.a(), ogc = ogc.a(),
     )
-}
-
-/** Convertit une couleur OKLCH en sRGB (avec réduction de chroma si hors gamut, comme les navigateurs). */
-fun oklch(l: Double, c: Double, h: Double): Color {
-    fun toRgb(chroma: Double): DoubleArray {
-        val hr = Math.toRadians(h)
-        val a = chroma * cos(hr)
-        val b = chroma * sin(hr)
-        val l_ = (l + 0.3963377774 * a + 0.2158037573 * b).pow(3)
-        val m_ = (l - 0.1055613458 * a - 0.0638541728 * b).pow(3)
-        val s_ = (l - 0.0894841775 * a - 1.2914855480 * b).pow(3)
-        return doubleArrayOf(
-            4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_,
-            -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
-            -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_,
-        )
-    }
-    fun inGamut(v: DoubleArray) = v.all { it in -0.0005..1.0005 }
-    var rgb = toRgb(c)
-    if (!inGamut(rgb)) {
-        var lo = 0.0
-        var hi = c
-        repeat(18) {
-            val mid = (lo + hi) / 2
-            if (inGamut(toRgb(mid))) lo = mid else hi = mid
-        }
-        rgb = toRgb(lo)
-    }
-    fun enc(x: Double): Float {
-        val v = x.coerceIn(0.0, 1.0)
-        return (if (v <= 0.0031308) 12.92 * v else 1.055 * v.pow(1 / 2.4) - 0.055).toFloat()
-    }
-    return Color(enc(rgb[0]), enc(rgb[1]), enc(rgb[2]))
 }
