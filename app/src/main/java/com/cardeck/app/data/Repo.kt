@@ -33,12 +33,7 @@ private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null,
             """CREATE TABLE vehicles(id INTEGER PRIMARY KEY AUTOINCREMENT, template TEXT NOT NULL, nickname TEXT NOT NULL,
                plate TEXT NOT NULL, year TEXT NOT NULL, vin TEXT, adapter_transport TEXT, adapter_address TEXT, adapter_name TEXT, created INTEGER NOT NULL)""",
         )
-        // Carburant et prix au litre retenus pour le coût du trajet.
-        db.execSQL(
-            """CREATE TABLE trips(id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
-               start INTEGER NOT NULL, end_t INTEGER, distance_km REAL NOT NULL DEFAULT 0, avg_kmh REAL NOT NULL DEFAULT 0, max_kmh REAL NOT NULL DEFAULT 0,
-               from_label TEXT NOT NULL DEFAULT '', to_label TEXT NOT NULL DEFAULT '', fuel_type TEXT, fuel_price REAL, fuel_price_info TEXT)""",
-        )
+        db.execSQL(createTrips("trips"))
         db.execSQL("CREATE TABLE trip_points(trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, speed REAL NOT NULL)")
         db.execSQL("CREATE INDEX trip_points_trip ON trip_points(trip_id)")
         db.execSQL("CREATE TABLE trip_samples(trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, pid TEXT NOT NULL, value REAL NOT NULL)")
@@ -55,6 +50,43 @@ private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null,
                dist_m REAL, ambient_c REAL, intake_c REAL, baro_kpa REAL, fuel TEXT)""",
         )
         db.execSQL("CREATE INDEX perf_runs_vehicle ON perf_runs(vehicle_id)")
+    }
+
+    /** Table des trajets ; carburant et prix au litre retenus pour le coût du trajet. */
+    private fun createTrips(name: String) =
+        """CREATE TABLE $name(id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
+           start INTEGER NOT NULL, end_t INTEGER, distance_km REAL NOT NULL DEFAULT 0, avg_kmh REAL NOT NULL DEFAULT 0, max_kmh REAL NOT NULL DEFAULT 0,
+           from_label TEXT NOT NULL DEFAULT '', to_label TEXT NOT NULL DEFAULT '', fuel_type TEXT, fuel_price REAL, fuel_price_info TEXT)"""
+
+    override fun onOpen(db: SQLiteDatabase) {
+        dropWheelspins(db)
+    }
+
+    /**
+     * Retire l'ancienne colonne « wheelspins » (compteur de patinages, fonction retirée) des bases qui l'ont encore.
+     * Android 8 ne sait pas supprimer une colonne : la table des trajets est recopiée sans elle. Les clés étrangères sont
+     * coupées le temps de la copie, sinon supprimer l'ancienne table emporterait en cascade les points GPS et les mesures.
+     * Hors de onUpgrade, qui tourne dans une transaction où elles ne peuvent pas être coupées.
+     */
+    private fun dropWheelspins(db: SQLiteDatabase) {
+        val cols = db.rawQuery("PRAGMA table_info(trips)", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(1)) } }
+        if ("wheelspins" !in cols) return
+        val keep = cols.filter { it != "wheelspins" }.joinToString(",")
+        db.setForeignKeyConstraintsEnabled(false)
+        try {
+            db.transaction {
+                val seq = rawQuery("SELECT seq FROM sqlite_sequence WHERE name='trips'", null).use { if (it.moveToFirst()) it.getLong(0) else 0L }
+                execSQL("DROP TABLE IF EXISTS trips_new")
+                execSQL(createTrips("trips_new"))
+                execSQL("INSERT INTO trips_new($keep) SELECT $keep FROM trips")
+                execSQL("DROP TABLE trips")
+                execSQL("ALTER TABLE trips_new RENAME TO trips")
+                // Numérotation conservée : un trajet supprimé ne voit pas son numéro réattribué.
+                execSQL("UPDATE sqlite_sequence SET seq=MAX(seq, ?) WHERE name='trips'", arrayOf(seq))
+            }
+        } finally {
+            db.setForeignKeyConstraintsEnabled(true)
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
