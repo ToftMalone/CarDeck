@@ -1,5 +1,6 @@
 package com.cardeck.app.data
 
+import android.annotation.SuppressLint
 import android.content.Context
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -58,6 +59,7 @@ class BackupKeyStore(ctx: Context, private val box: SecretBox = KeystoreBox("car
     fun load(): ByteArray? = sp.getString("cle", null)?.let { box.open(it) }
         ?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }?.takeIf { it.size == BackupKey.SIZE }
 
+    @SuppressLint("UseKtx") // edit {} de core-ktx ne renvoie pas le résultat de commit().
     fun save(key: ByteArray) {
         require(key.size == BackupKey.SIZE) { "Clé invalide" }
         // commit() signale un échec d'écriture par false (sans exception) : il ne doit pas passer inaperçu.

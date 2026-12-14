@@ -153,7 +153,7 @@ fun Modifier.spinning(angle: State<Float>) = graphicsLayer { rotationZ = angle.v
 
 /** Anneau qui s'élargit : échelle 0,6 → 2,2, opacité 0,7 → 0. */
 @Composable
-fun PulseRing(color: Color, size: Dp, periodMs: Int = 1600, filled: Boolean = false, modifier: Modifier = Modifier) {
+fun PulseRing(color: Color, size: Dp, modifier: Modifier = Modifier, periodMs: Int = 1600, filled: Boolean = false) {
     // Mode économie d'énergie : pas d'onde (sa place reste réservée).
     if (LocalPowerSave.current) { Box(modifier.size(size)); return }
     val t = rememberInfiniteTransition(label = "pulse")

@@ -130,7 +130,7 @@ fun HomeScreen(vm: AppViewModel) {
                     Text("CarDeck", style = gs(32, 40, 500, -0.3f), color = c.on, maxLines = 1)
                     Text(vm.greeting, Modifier.padding(top = 4.dp), style = rf(14, 20), color = c.onv)
                 }
-                IconBtn(Icons.Rounded.Settings, { vm.go(Screen.Settings) }, c.onv, c.sf3)
+                IconBtn(Icons.Rounded.Settings, { vm.go(Screen.Settings) }, tint = c.onv, bg = c.sf3)
             }
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (v != null) {
@@ -171,7 +171,7 @@ private fun TripPermissionCard() {
     val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++; TripService.start(ctx) }
     val fgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         tick++
-        if (Perms.locationOk(ctx) && !Perms.backgroundLocationOk(ctx) && Build.VERSION.SDK_INT >= 29) bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        if (Perms.locationOk(ctx) && !Perms.backgroundLocationOk(ctx)) bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         TripService.start(ctx)
     }
     if (ok) return

@@ -126,9 +126,9 @@ All your data (vehicles, trips, diagnoses, settings) can be backed up to a file 
   remembers it; on another device, CarDeck asks for the key file to restore. Without it, the backup is unreadable.
 - 🔓 **No protection**: plain file, no password. Anyone who gets the file can read all your data, GPS tracks included.
 
-A modified or damaged encrypted file is rejected on restore. Backups **encrypted by CarDeck** (CarDeck 0.1 to 0.18, with a key
-shared by every installation) can still be restored, but this protection is no longer offered for new backups. Backups protected by a password or tied to a device (CarDeck 0.2 to 0.7)
-are no longer supported. CarDeck doesn't use Android's automatic backup (Google Drive) for your data.
+A modified or damaged encrypted file is rejected on restore. Backups from CarDeck 0.1 to 0.18 that used an older protection
+(a key built into the app, a password, or tied to a device) are no longer supported. CarDeck doesn't use Android's automatic backup
+(Google Drive) for your data.
 
 #### 🗄️ SMB server (NAS, PC, router)
 **Settings → Backup → SMB server**: enter the server (name or IP address), the **share**, the **folder** (`CarDeck` by default) and your

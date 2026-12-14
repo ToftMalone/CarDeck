@@ -12,23 +12,29 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,13 +45,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,11 +59,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -72,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Texte avec les tailles/poids de la maquette. */
+@Suppress("ModifierParameter") // Taille, couleur et graisse passées dans l'ordre à des centaines d'appels.
 @Composable
 fun T(
     text: String,
@@ -118,19 +121,27 @@ fun Modifier.pressScale(scale: Float) = graphicsLayer { scaleX = scale; scaleY =
 fun Modifier.pressClick(interaction: MutableInteractionSource, enabled: Boolean = true, onClick: () -> Unit) =
     clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), enabled = enabled, onClick = onClick)
 
+@Suppress("ModifierParameter") // Taille et teinte passées dans l'ordre partout.
 @Composable
 fun Ico(icon: ImageVector, size: Int = 24, tint: Color = Cd.c.on, modifier: Modifier = Modifier) {
     Icon(icon, contentDescription = null, tint = tint, modifier = modifier.size(size.dp))
 }
 
 @Composable
-fun IconBtn(icon: ImageVector, onClick: () -> Unit, tint: Color = Cd.c.on, bg: Color = Color.Transparent, modifier: Modifier = Modifier) {
+fun IconBtn(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Cd.c.on, bg: Color = Color.Transparent) {
     val haptics = Cd.haptics
     val (press, scale) = rememberPress()
     Box(
         modifier.size(48.dp).pressScale(scale).clip(CircleShape).background(bg).pressClick(press) { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
     ) { Ico(icon, 24, tint) }
+}
+
+/** La page a défilé au-delà du titre : ne change (et ne recompose) qu'au passage du seuil, pas à chaque pixel. */
+@Composable
+fun ScrollState.scrolledPast(px: Int = 48): Boolean {
+    val past by remember(this, px) { derivedStateOf { value > px } }
+    return past
 }
 
 /** Barre du haut des pages : retour, titre (Google Sans Flex 22) et, une fois la page défilée, une teinte de surface. */
@@ -419,7 +430,7 @@ fun LevelBar(fraction: Float, color: Color, modifier: Modifier = Modifier, heigh
 
 /** Tuile de mesure : libellé (avec icône), grande valeur en chiffres alignés, unité, et sa barre de niveau. */
 @Composable
-fun MetricTile(label: String, value: String, unit: String = "", icon: ImageVector? = null, level: Float? = null, modifier: Modifier = Modifier) {
+fun MetricTile(label: String, value: String, modifier: Modifier = Modifier, unit: String = "", icon: ImageVector? = null, level: Float? = null) {
     val c = Cd.c
     Column(modifier.clip(RoundedCornerShape(20.dp)).background(c.sf1).padding(horizontal = 16.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -487,7 +498,7 @@ fun EmptyStateCard(icon: ImageVector, title: String, message: String, action: (@
 
 /** Bouton pilule tonal (conteneur de l'accent), plus petit que [FilledBtn]. */
 @Composable
-fun TonalBtn(text: String, onClick: () -> Unit, icon: ImageVector? = null, enabled: Boolean = true, modifier: Modifier = Modifier) {
+fun TonalBtn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
     val acc = Cd.acc
     val c = Cd.c
     val haptics = Cd.haptics

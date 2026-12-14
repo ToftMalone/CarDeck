@@ -52,6 +52,7 @@ import com.cardeck.app.ui.Ico
 import com.cardeck.app.ui.Radar
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.scrolledPast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,7 +98,7 @@ fun ExplorerScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        BackBar("Explorateur", scroll.value > 48, { vm.back() })
+        BackBar("Explorateur", scroll.scrolledPast(), { vm.back() })
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             T(
                 "Explorez ${v.nickname} : l'explorateur découvre tous ses calculateurs et tout ce qu'ils acceptent de donner, " +

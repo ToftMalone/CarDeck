@@ -18,17 +18,16 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HourglassEmpty
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.SettingsInputHdmi
-import com.cardeck.app.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,9 +45,11 @@ import com.cardeck.app.data.fr
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Motion
 import com.cardeck.app.ui.T
+import com.cardeck.app.ui.Text
 import com.cardeck.app.ui.gs
 import com.cardeck.app.ui.rf
 import com.cardeck.app.ui.rise
+import com.cardeck.app.ui.scrolledPast
 
 /** Fraction d'une valeur entre les bornes de sa donnée. */
 private fun frac(def: PidDef, v: Double?) = v?.let { ((it - def.min) / (def.max - def.min)).toFloat().coerceIn(0f, 1f) }
@@ -73,7 +74,7 @@ fun DashboardScreen(vm: AppViewModel) {
 
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize()) {
-        com.cardeck.app.ui.PageBar(if (sport) "Tableau Sport" else "Tableau de bord", v.nickname, { vm.back() }, scrolled = scroll.value > 48) {
+        com.cardeck.app.ui.PageBar(if (sport) "Tableau Sport" else "Tableau de bord", v.nickname, { vm.back() }, scrolled = scroll.scrolledPast()) {
             ModeSelector(sport) { vm.updateDashSport(it) }
         }
         Column(

@@ -57,6 +57,7 @@ import com.cardeck.app.ui.T
 import com.cardeck.app.ui.Text
 import com.cardeck.app.ui.gs
 import com.cardeck.app.ui.rise
+import com.cardeck.app.ui.scrolledPast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -166,7 +167,7 @@ fun PerfScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        com.cardeck.app.ui.PageBar("Performances", v.nickname, { vm.back() }, scrolled = scroll.value > 48) {
+        com.cardeck.app.ui.PageBar("Performances", v.nickname, { vm.back() }, scrolled = scroll.scrolledPast()) {
             com.cardeck.app.ui.StatusChip(connLabel, connDot(connKind), blink = connKind != ConnKind.Off)
         }
         Column(

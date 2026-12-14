@@ -1,44 +1,20 @@
 package com.cardeck.app.screens
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.drawable.BitmapDrawable
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.foundation.background
-import com.cardeck.app.ui.Spinner
-import com.cardeck.app.data.FuelType
-import com.cardeck.app.data.FuelPrices
-import com.cardeck.app.data.TripFuel
-import com.cardeck.app.data.TripMerge
-import com.cardeck.app.export.TripExport
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.foundation.border
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.material.icons.rounded.CallMerge
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import com.cardeck.app.ui.TextBtn
-import com.cardeck.app.ui.rise
-import androidx.compose.ui.graphics.graphicsLayer
-import com.cardeck.app.ui.pop
-import androidx.compose.runtime.key
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,53 +35,94 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CallMerge
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowUp
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.LocationOff
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
+import androidx.compose.material.icons.rounded.TurnLeft
+import androidx.compose.material.icons.rounded.TurnRight
 import androidx.compose.material3.AlertDialog
-import kotlin.math.roundToInt
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.layout.layout
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.animation.togetherWith
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.Screen
+import com.cardeck.app.data.DriveEvent
+import com.cardeck.app.data.DriveEventType
+import com.cardeck.app.data.DriveEvents
+import com.cardeck.app.data.FuelPrices
+import com.cardeck.app.data.FuelType
+import com.cardeck.app.data.PidDef
 import com.cardeck.app.data.Sample
 import com.cardeck.app.data.StdPids
-import com.cardeck.app.data.PidDef
-import com.cardeck.app.data.pidById
+import com.cardeck.app.data.TrackColors
+import com.cardeck.app.data.TrackPalettes
 import com.cardeck.app.data.Trip
+import com.cardeck.app.data.TripFuel
+import com.cardeck.app.data.TripMerge
 import com.cardeck.app.data.TripPoint
 import com.cardeck.app.data.dayLabel
 import com.cardeck.app.data.durationLabel
 import com.cardeck.app.data.fr
+import com.cardeck.app.data.pidById
 import com.cardeck.app.data.timeHm
+import com.cardeck.app.export.TripExport
 import com.cardeck.app.ui.BackBar
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.CdChip
@@ -112,8 +130,14 @@ import com.cardeck.app.ui.Ico
 import com.cardeck.app.ui.IconBtn
 import com.cardeck.app.ui.ScreenTitle
 import com.cardeck.app.ui.Skeleton
+import com.cardeck.app.ui.Spinner
 import com.cardeck.app.ui.T
+import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.pop
+import com.cardeck.app.ui.rise
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -126,29 +150,6 @@ import org.osmdroid.views.overlay.TilesOverlay
 import org.osmdroid.views.overlay.advancedpolyline.ColorMapping
 import org.osmdroid.views.overlay.advancedpolyline.MonochromaticPaintList
 import org.osmdroid.views.overlay.advancedpolyline.PolychromaticPaintList
-import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
-import androidx.compose.material.icons.rounded.KeyboardDoubleArrowUp
-import androidx.compose.material.icons.rounded.TurnLeft
-import androidx.compose.material.icons.rounded.TurnRight
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
-import com.cardeck.app.data.DriveEvent
-import com.cardeck.app.data.DriveEventType
-import com.cardeck.app.data.DriveEvents
-import com.cardeck.app.data.TrackColors
-import com.cardeck.app.data.TrackPalettes
 
 internal val TRIP_FILTERS = listOf("all" to "Tous", "today" to "Aujourd'hui", "7" to "7 jours", "30" to "30 jours")
 
@@ -471,7 +472,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                 }
             }
         }
-        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, { vm.back() }, c.on, c.sf3, Modifier.padding(12.dp).shadow(4.dp, CircleShape))
+        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, { vm.back() }, Modifier.padding(12.dp).shadow(4.dp, CircleShape), c.on, c.sf3)
         Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (exporting) Box(Modifier.size(48.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(c.sf3), contentAlignment = Alignment.Center) { Spinner() }
             else IconBtn(Icons.Rounded.Share, {
@@ -487,8 +488,8 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                     exporting = false
                     if (file == null) vm.showSnack("Échec de l'export du trajet") else shareFile(ctx, file, "application/zip", "Exporter le trajet")
                 }
-            }, c.on, c.sf3, Modifier.shadow(4.dp, CircleShape))
-            IconBtn(Icons.Rounded.Delete, { confirmDelete = true }, c.on, c.sf3, Modifier.shadow(4.dp, CircleShape))
+            }, Modifier.shadow(4.dp, CircleShape), c.on, c.sf3)
+            IconBtn(Icons.Rounded.Delete, { confirmDelete = true }, Modifier.shadow(4.dp, CircleShape), c.on, c.sf3)
         }
         // Sous le bouton retour : légende de la consommation.
         if (colors != null && (points?.size ?: 0) >= 2) Box(Modifier.padding(top = 68.dp)) { TrackLegend() }
@@ -667,14 +668,14 @@ private fun FuelCards(vm: AppViewModel, t: Trip, samples: Map<String, List<Sampl
 private fun dot(ctx: Context, sizeDp: Int, fill: Int, border: Int): BitmapDrawable {
     val d = ctx.resources.displayMetrics.density
     val px = (sizeDp * d).toInt()
-    val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val bmp = createBitmap(px, px)
     val cv = Canvas(bmp)
     val p = Paint(Paint.ANTI_ALIAS_FLAG)
     p.color = border
     cv.drawCircle(px / 2f, px / 2f, px / 2f, p)
     p.color = fill
     cv.drawCircle(px / 2f, px / 2f, px / 2f - 3 * d, p)
-    return BitmapDrawable(ctx.resources, bmp)
+    return bmp.toDrawable(ctx.resources)
 }
 
 // ---------------------------------------------------------------- Couleurs du tracé et évènements de conduite
@@ -711,7 +712,7 @@ private fun badge(ctx: Context, icon: Painter, fill: Int, sizeDp: Int): BitmapDr
             with(icon) { draw(Size(iconPx, iconPx), colorFilter = ColorFilter.tint(Color.White)) }
         }
     }
-    return BitmapDrawable(ctx.resources, img.asAndroidBitmap())
+    return img.asAndroidBitmap().toDrawable(ctx.resources)
 }
 
 /** Légende du tracé : consommation basse, dégradé, consommation haute et unité. */
@@ -746,7 +747,7 @@ private fun EventCard(e: DriveEvent, tripStart: Long, onClose: () -> Unit) {
             T(eventDetail(e), 13, c.on, lineHeight = 18)
             T("${timeHm(e.t)} · ${clock(e.t - tripStart)} depuis le départ", 12, c.onv, lineHeight = 16)
         }
-        IconBtn(Icons.Rounded.Close, onClose, c.onv)
+        IconBtn(Icons.Rounded.Close, onClose, tint = c.onv)
     }
 }
 
@@ -854,7 +855,7 @@ private fun TripMap(
     val cursorMarker = remember { Marker(map).apply { setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER); infoWindow = null } }
 
     AndroidView(factory = { map }, modifier = modifier, update = { m ->
-        val density = ctx.resources.displayMetrics.density
+        val density = m.resources.displayMetrics.density
         val sig = "$tripId|${c.dark}|${c.p.toArgb()}|${colors?.contentHashCode()}|${events.size}|${events.firstOrNull()?.t}|${selected?.t}"
         if (sig != staticSig[0]) {
         staticSig[0] = sig
@@ -967,7 +968,7 @@ private fun ReplayBar(t: Trip, replayT: Long?, playing: Boolean, speedX: Int, on
     val total = (t.end - t.start).coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(20.dp)).background(c.sf3).padding(horizontal = 8.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, onPlay, c.p)
+            IconBtn(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, onPlay, tint = c.p)
             Slider(
                 value = ((replayT - t.start).toFloat() / total).coerceIn(0f, 1f), onValueChange = onSeek, modifier = Modifier.weight(1f),
                 colors = SliderDefaults.colors(thumbColor = c.p, activeTrackColor = c.p, inactiveTrackColor = c.sf4),
@@ -975,7 +976,7 @@ private fun ReplayBar(t: Trip, replayT: Long?, playing: Boolean, speedX: Int, on
             Box(Modifier.padding(start = 6.dp).height(32.dp).clip(RoundedCornerShape(8.dp)).background(c.sc).clickable(onClick = onSpeed).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                 T("×$speedX", 13, c.osc, 600)
             }
-            IconBtn(Icons.Rounded.Close, onStop, c.onv)
+            IconBtn(Icons.Rounded.Close, onStop, tint = c.onv)
         }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             T("${timeHm(replayT)} · ${clock(replayT - t.start)}", 12, c.onv)

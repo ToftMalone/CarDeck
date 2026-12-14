@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,20 +21,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SettingsInputHdmi
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Troubleshoot
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Warning
@@ -72,12 +73,12 @@ import com.cardeck.app.ui.Radar
 import com.cardeck.app.ui.ScreenTitle
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
-import androidx.compose.foundation.layout.Spacer
-import com.cardeck.app.ui.rememberSpin
-import com.cardeck.app.ui.spinning
 import com.cardeck.app.ui.groupShape
 import com.cardeck.app.ui.pop
+import com.cardeck.app.ui.rememberSpin
 import com.cardeck.app.ui.rise
+import com.cardeck.app.ui.scrolledPast
+import com.cardeck.app.ui.spinning
 
 private data class SevStyle(val icon: ImageVector, val bg: Color, val fg: Color, val accent: Color)
 
@@ -103,7 +104,7 @@ fun DiagScreen(vm: AppViewModel) {
         else -> "${scan.codes.size} code${if (scan.codes.size > 1) "s" else ""} · scan ${agoLabel(scan.t)}"
     }
     Column(Modifier.fillMaxSize()) {
-        BackBar("Diagnostic", scroll.value > 48, { vm.back() })
+        BackBar("Diagnostic", scroll.scrolledPast(), { vm.back() })
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             ScreenTitle("Diagnostic", sub)
             // Recherche dans la base de codes
@@ -441,7 +442,7 @@ fun DtcDetailScreen(vm: AppViewModel, code: String) {
     val scroll = rememberScrollState()
     val ffLabels = listOf("Régime", "Vitesse", "Temp. moteur", "Charge")
     Column(Modifier.fillMaxSize()) {
-        BackBar(d.code, scroll.value > 48, { vm.back() })
+        BackBar(d.code, scroll.scrolledPast(), { vm.back() })
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

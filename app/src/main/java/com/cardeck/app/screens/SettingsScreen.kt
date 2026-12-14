@@ -25,17 +25,17 @@ import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.UploadFile
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.BuildConfig
 import com.cardeck.app.Screen
@@ -56,9 +57,9 @@ import com.cardeck.app.data.BackupCrypto
 import com.cardeck.app.data.BackupLock
 import com.cardeck.app.data.SmbBackupFile
 import com.cardeck.app.data.SmbServer
-import com.cardeck.app.data.fr
 import com.cardeck.app.data.VehicleProfile
 import com.cardeck.app.data.WakeConfig
+import com.cardeck.app.data.fr
 import com.cardeck.app.ui.BackBar
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Field
@@ -67,8 +68,9 @@ import com.cardeck.app.ui.Palette
 import com.cardeck.app.ui.SectionLabel
 import com.cardeck.app.ui.Segmented
 import com.cardeck.app.ui.T
-import com.cardeck.app.ui.rise
 import com.cardeck.app.ui.ThemeMode
+import com.cardeck.app.ui.rise
+import com.cardeck.app.ui.scrolledPast
 
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
@@ -78,7 +80,7 @@ fun SettingsScreen(vm: AppViewModel) {
     val active = rememberActiveVehicle(vm)
     var toDelete by remember { mutableStateOf<VehicleProfile?>(null) }
     Column(Modifier.fillMaxSize()) {
-        BackBar("Paramètres", scroll.value > 48, { vm.back() })
+        BackBar("Paramètres", scroll.scrolledPast(), { vm.back() })
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             com.cardeck.app.ui.ScreenTitle("Paramètres", "CarDeck ${BuildConfig.VERSION_NAME}")
 
@@ -238,7 +240,7 @@ private fun CheckRow(title: String, sub: String, checked: Boolean, onChange: (Bo
 
 @android.annotation.SuppressLint("BatteryLife")
 private fun batteryIntent(ctx: android.content.Context) =
-    android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:${ctx.packageName}"))
+    android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${ctx.packageName}".toUri())
 
 /** Appareils Bluetooth appairés au téléphone (adresse, nom). */
 @android.annotation.SuppressLint("MissingPermission")
@@ -502,9 +504,7 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
                 T(
                     when (req.header.mode) {
                         BackupCrypto.MODE_PLAIN -> "🔓 Sauvegarde en clair (sans protection)."
-                        BackupCrypto.MODE_APP, BackupCrypto.MODE_APP_TEST -> "🔐 Sauvegarde chiffrée par CarDeck."
-                        BackupCrypto.MODE_KEY -> "🔑 Sauvegarde chiffrée avec une clé personnelle."
-                        else -> "🔐 Sauvegarde de CarDeck 0.1."
+                        else -> "🔑 Sauvegarde chiffrée avec une clé personnelle."
                     },
                     14, c.on, lineHeight = 20,
                 )

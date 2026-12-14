@@ -2,7 +2,7 @@ name: Release
 
 # Publie une release signée à chaque tag de version (v0.1, v0.2…).
 # Secrets requis (Settings → Secrets and variables → Actions → onglet Secrets → Repository secrets) :
-# KEYSTORE_BASE64, KEY_ALIAS, KEY_PASSWORD, STORE_PASSWORD, BACKUP_KEY.
+# KEYSTORE_BASE64, KEY_ALIAS, KEY_PASSWORD, STORE_PASSWORD.
 # Les notes de la version sont lues dans release-notes/<version>.md (journal des nouveautés de l'application).
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
 
@@ -48,10 +48,8 @@ jobs:
       - name: Clé de signature
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
         run: |
           test -n "$KEYSTORE_BASE64" || { echo "Secret KEYSTORE_BASE64 manquant"; exit 1; }
-          test -n "$BACKUP_KEY" || { echo "::error::Secret BACKUP_KEY vide ou introuvable : il doit être un « Repository secret » (pas une variable, ni un secret d'environnement, Codespaces ou Dependabot)"; exit 1; }
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
 
       - name: Tests
@@ -63,7 +61,6 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          BACKUP_KEY: ${{ secrets.BACKUP_KEY }}
           VERSION: ${{ steps.v.outputs.version }}
         run: ./gradlew :app:assembleRelease "-PappVersion=$VERSION" --console=plain
 

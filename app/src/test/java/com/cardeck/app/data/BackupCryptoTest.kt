@@ -11,17 +11,18 @@ import java.io.DataOutputStream
 import kotlin.random.Random
 
 class BackupCryptoTest {
-    private val testKey = BackupCrypto.keyFromSecret("CarDeck test")
-    private val app = BackupLock.App(testKey, test = true)
+    private val mine = ByteArray(32) { (it * 7 + 1).toByte() }
+    private val other = ByteArray(32) { (it * 3 + 5).toByte() }
+    private val personal = BackupLock.Personal(mine)
 
-    private fun seal(data: ByteArray, lock: BackupLock = app): ByteArray {
+    private fun seal(data: ByteArray, lock: BackupLock = personal): ByteArray {
         val out = ByteArrayOutputStream()
         BackupCrypto.encrypt(lock, out).use { it.write(data) }
         return out.toByteArray()
     }
 
-    private fun open(file: ByteArray, legacy: Map<Int, ByteArray> = mapOf(BackupCrypto.KEY_TEST to testKey)) =
-        BackupCrypto.decrypt(ByteArrayInputStream(file), legacy).use { it.readBytes() }
+    private fun open(file: ByteArray, key: ByteArray? = mine) =
+        BackupCrypto.decrypt(ByteArrayInputStream(file), key).use { it.readBytes() }
 
     private fun fails(block: () -> Unit): BackupCrypto.BadBackup? = try { block(); null } catch (e: BackupCrypto.BadBackup) { e }
 
@@ -29,7 +30,7 @@ class BackupCryptoTest {
     private val header = 4 + 1 + 1 + 32 + 4 + 16 + 2
 
     @Test fun allerRetourDeuxModes() {
-        for (lock in listOf(BackupLock.None, app)) {
+        for (lock in listOf(BackupLock.None, personal)) {
             for (size in listOf(0, 1, 65_536, 65_537, 300_000)) {
                 val data = Random(size).nextBytes(size)
                 assertArrayEquals(data, open(seal(data, lock)))
@@ -38,7 +39,7 @@ class BackupCryptoTest {
     }
 
     @Test fun enTete() {
-        assertEquals(BackupCrypto.MODE_APP_TEST, BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1)))).mode)
+        assertEquals(BackupCrypto.MODE_KEY, BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1)))).mode)
         assertEquals(BackupCrypto.MODE_PLAIN, BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1), BackupLock.None))).mode)
         assertEquals(header, seal(ByteArray(0), BackupLock.None).size)
     }
@@ -56,15 +57,21 @@ class BackupCryptoTest {
         assertFalse(file.contentEquals(seal(data)))
     }
 
-    @Test fun anciennesProtectionsRefusees() {
-        // Modes « mot de passe » (2) et « liée à l'appareil » (3) de CarDeck 0.2 à 0.7 : message clair, dès l'en-tête.
-        for (mode in listOf(2, 3)) {
+    @Test fun anciensFormatsRefuses() {
+        // Modes 1 à 4 (clé de l'application, mot de passe, liée à l'appareil) et version 1 : message clair, dès l'en-tête.
+        for (mode in 1..4) {
             val b = ByteArrayOutputStream()
-            DataOutputStream(b).apply { write("CDBK".toByteArray()); writeByte(2); writeByte(mode); write(ByteArray(32)); writeInt(210_000); write(ByteArray(16)); writeShort(0) }
+            DataOutputStream(b).apply { write("CDBK".toByteArray()); writeByte(2); writeByte(mode); write(ByteArray(32)); writeInt(0); write(ByteArray(16)); writeShort(0) }
             val file = b.toByteArray() + ByteArray(100)
-            assertTrue(fails { BackupCrypto.header(ByteArrayInputStream(file)) }!!.message!!.contains("0.2 à 0.7"))
-            assertTrue(fails { open(file) }!!.message!!.contains("plus prises en charge"))
+            assertTrue(fails { BackupCrypto.header(ByteArrayInputStream(file)) }!!.message!!.contains("plus pris en charge"))
+            assertTrue(fails { open(file) }!!.message!!.contains("0.1 à 0.18"))
         }
+        val v1 = "CDBK".toByteArray() + byteArrayOf(1, 1) + ByteArray(132)
+        assertTrue(fails { open(v1) }!!.message!!.contains("plus pris en charge"))
+        // Mode inconnu : sauvegarde d'une version plus récente.
+        val b = ByteArrayOutputStream()
+        DataOutputStream(b).apply { write("CDBK".toByteArray()); writeByte(2); writeByte(9); write(ByteArray(32)); writeInt(0); write(ByteArray(16)); writeShort(0) }
+        assertTrue(fails { open(b.toByteArray()) }!!.message!!.contains("plus récente"))
     }
 
     @Test fun modificationDetectee() {
@@ -87,48 +94,13 @@ class BackupCryptoTest {
         assertEquals("Sauvegarde incomplète", fails { open(file.copyOf(cut)) }?.message)
     }
 
-    @Test fun ancienneSauvegardeRelue() {
-        val key = BackupCrypto.keyFromSecret("clé officielle")
-        val out = ByteArrayOutputStream()
-        BackupCrypto.encryptV1(key, BackupCrypto.KEY_OFFICIAL, out).use { it.write(byteArrayOf(7, 8, 9)) }
-        val file = out.toByteArray()
-        assertEquals(BackupCrypto.MODE_LEGACY, BackupCrypto.header(ByteArrayInputStream(file)).mode)
-        assertArrayEquals(byteArrayOf(7, 8, 9), open(file, legacy = mapOf(BackupCrypto.KEY_OFFICIAL to key)))
-        assertTrue(fails { open(file, legacy = emptyMap()) }!!.message!!.contains("version publiée"))
-        // Une version publiée refuse la clé de test (publique).
-        val t = ByteArrayOutputStream()
-        BackupCrypto.encryptV1(BackupCrypto.keyFromSecret("CarDeck test"), BackupCrypto.KEY_TEST, t).use { it.write(byteArrayOf(1)) }
-        assertTrue(fails { open(t.toByteArray(), legacy = mapOf(BackupCrypto.KEY_OFFICIAL to key)) }!!.message!!.contains("développement"))
-    }
-
-    @Test fun chiffreeParCarDeck() {
-        val official = BackupCrypto.keyFromSecret("clé officielle")
-        val test = BackupCrypto.keyFromSecret("CarDeck test")
-        val data = "Swift Sport · trajet Paris-Lyon".repeat(50).toByteArray()
-        val file = seal(data, BackupLock.App(official, test = false))
-        assertFalse(String(file, Charsets.ISO_8859_1).contains("Swift"))
-        assertEquals(BackupCrypto.MODE_APP, BackupCrypto.header(ByteArrayInputStream(file)).mode)
-        assertArrayEquals(data, open(file, legacy = mapOf(BackupCrypto.KEY_OFFICIAL to official)))
-        // Une version de développement ne relit pas une sauvegarde d'une version publiée, et inversement.
-        assertTrue(fails { open(file, legacy = mapOf(BackupCrypto.KEY_TEST to test)) }!!.message!!.contains("version publiée"))
-        val dev = seal(data, BackupLock.App(test, test = true))
-        assertEquals(BackupCrypto.MODE_APP_TEST, BackupCrypto.header(ByteArrayInputStream(dev)).mode)
-        assertTrue(fails { open(dev, legacy = mapOf(BackupCrypto.KEY_OFFICIAL to official)) }!!.message!!.contains("développement"))
-        // Clé officielle différente (autre édition signée) : refus clair.
-        assertTrue(fails { open(file, legacy = mapOf(BackupCrypto.KEY_OFFICIAL to test)) }!!.message!!.contains("autre édition"))
-    }
-
     @Test fun fichierEtranger() {
         assertEquals("Ce fichier n'est pas une sauvegarde CarDeck", fails { open("PK\u0003\u0004 zip quelconque".toByteArray() + ByteArray(64)) }?.message)
     }
 
     // ------------------------------------------------------------------ clé personnelle (fichier-clé)
 
-    private val mine = ByteArray(32) { (it * 7 + 1).toByte() }
-    private val other = ByteArray(32) { (it * 3 + 5).toByte() }
-
-    private fun openWith(file: ByteArray, key: ByteArray?) =
-        BackupCrypto.decrypt(ByteArrayInputStream(file), mapOf(BackupCrypto.KEY_TEST to testKey), key).use { it.readBytes() }
+    private fun openWith(file: ByteArray, key: ByteArray?) = open(file, key)
 
     @Test fun clePersonnelleAllerRetour() {
         for (size in listOf(0, 1, 65_536, 300_000)) {
@@ -137,12 +109,11 @@ class BackupCryptoTest {
         }
     }
 
-    /** Sans la clé, ou avec une autre (même celle de l'application), la sauvegarde reste fermée, avec un message clair. */
+    /** Sans la clé, ou avec une autre, la sauvegarde reste fermée, avec un message clair. */
     @Test fun clePersonnelleExigee() {
         val file = seal("secret".toByteArray(), BackupLock.Personal(mine))
         assertEquals("Sauvegarde chiffrée avec une clé personnelle : son fichier-clé est nécessaire", fails { openWith(file, null) }?.message)
         assertEquals("Ce fichier-clé n'est pas celui de cette sauvegarde", fails { openWith(file, other) }?.message)
-        assertEquals("Ce fichier-clé n'est pas celui de cette sauvegarde", fails { openWith(file, testKey) }?.message)
         assertFalse(String(file, Charsets.ISO_8859_1).contains("secret"))
     }
 
@@ -152,7 +123,6 @@ class BackupCryptoTest {
         assertEquals(BackupCrypto.MODE_KEY, h.mode)
         assertTrue(h.opensWith(mine))
         assertFalse(h.opensWith(other))
-        assertFalse(BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1)))).opensWith(testKey))
         assertFalse(BackupCrypto.header(ByteArrayInputStream(seal(byteArrayOf(1), BackupLock.None))).opensWith(mine))
     }
 

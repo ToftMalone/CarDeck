@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,9 +28,9 @@ import com.cardeck.app.data.StdPids
 import com.cardeck.app.obd.ObdState
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.T
-import com.cardeck.app.ui.rise
-import androidx.compose.foundation.layout.fillMaxHeight
 import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.rise
+import com.cardeck.app.ui.scrolledPast
 
 /** Liaison OBD2 + toutes les valeurs envoyées par le véhicule. */
 @Composable
@@ -48,7 +49,7 @@ fun ObdDataScreen(vm: AppViewModel) {
 
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize()) {
-        com.cardeck.app.ui.PageBar("Données OBD2", v.nickname + " · " + v.plate.ifBlank { tpl.code }, { vm.back() }, scrolled = scroll.value > 48) {
+        com.cardeck.app.ui.PageBar("Données OBD2", v.nickname + " · " + v.plate.ifBlank { tpl.code }, { vm.back() }, scrolled = scroll.scrolledPast()) {
             com.cardeck.app.ui.StatusChip(connLabel, connDot(connKind), blink = connKind != ConnKind.Off)
         }
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
@@ -118,7 +119,8 @@ internal fun EmptyNote(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
 @Composable
 private fun PidCard(p: PidDef, value: Double?, modifier: Modifier) {
     com.cardeck.app.ui.MetricTile(
-        p.label, value?.let { p.text(it) } ?: "—", p.unit, p.icon,
+        p.label, value?.let { p.text(it) } ?: "—",
+        unit = p.unit, icon = p.icon,
         level = value?.let { ((it - p.min) / (p.max - p.min)).toFloat().coerceIn(0f, 1f) } ?: 0f,
         modifier = modifier,
     )

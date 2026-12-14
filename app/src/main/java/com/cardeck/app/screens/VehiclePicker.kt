@@ -228,7 +228,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
         value = value, onValueChange = onChange, singleLine = true,
         placeholder = { Text("Rechercher : « Clio V 1.0 TCe », « Golf GTI »…") },
         leadingIcon = { Ico(Icons.Rounded.Search, 22, c.onv) },
-        trailingIcon = { if (value.isNotEmpty()) IconBtn(Icons.Rounded.Close, { onChange("") }, c.onv) },
+        trailingIcon = { if (value.isNotEmpty()) IconBtn(Icons.Rounded.Close, { onChange("") }, tint = c.onv) },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         colors = TextFieldDefaults.colors(
@@ -373,7 +373,7 @@ private fun VehicleDetails(vm: AppViewModel, tpl: VehicleTemplate, onChange: () 
                     T(tpl.fullName, 17, c.opc, 600, lineHeight = 22)
                     T(tpl.specs, 13, c.opc)
                 }
-                IconBtn(Icons.Rounded.Edit, onChange, c.opc)
+                IconBtn(Icons.Rounded.Edit, onChange, tint = c.opc)
             }
             val fromVin = vm.vinResult?.takeIf { it.templateId == tpl.id }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp).clip(RoundedCornerShape(20.dp)).background(c.sf1).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

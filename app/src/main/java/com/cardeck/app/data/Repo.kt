@@ -5,13 +5,14 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import androidx.core.database.sqlite.transaction
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /** Version du schéma de la base (sauvegardes comprises). */
 const val DB_VERSION = 10
@@ -32,36 +33,22 @@ private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null,
             """CREATE TABLE vehicles(id INTEGER PRIMARY KEY AUTOINCREMENT, template TEXT NOT NULL, nickname TEXT NOT NULL,
                plate TEXT NOT NULL, year TEXT NOT NULL, vin TEXT, adapter_transport TEXT, adapter_address TEXT, adapter_name TEXT, created INTEGER NOT NULL)""",
         )
+        // Carburant et prix au litre retenus pour le coût du trajet.
         db.execSQL(
             """CREATE TABLE trips(id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
                start INTEGER NOT NULL, end_t INTEGER, distance_km REAL NOT NULL DEFAULT 0, avg_kmh REAL NOT NULL DEFAULT 0, max_kmh REAL NOT NULL DEFAULT 0,
-               from_label TEXT NOT NULL DEFAULT '', to_label TEXT NOT NULL DEFAULT '')""",
+               from_label TEXT NOT NULL DEFAULT '', to_label TEXT NOT NULL DEFAULT '', fuel_type TEXT, fuel_price REAL, fuel_price_info TEXT)""",
         )
         db.execSQL("CREATE TABLE trip_points(trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, lat REAL NOT NULL, lon REAL NOT NULL, speed REAL NOT NULL)")
         db.execSQL("CREATE INDEX trip_points_trip ON trip_points(trip_id)")
+        db.execSQL("CREATE TABLE trip_samples(trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, pid TEXT NOT NULL, value REAL NOT NULL)")
+        db.execSQL("CREATE INDEX trip_samples_trip ON trip_samples(trip_id)")
         db.execSQL(
             """CREATE TABLE scans(id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
                t INTEGER NOT NULL, ecus INTEGER NOT NULL, ff_code TEXT, ff_values TEXT)""",
         )
-        createSampleTables(db)
-        addFuelColumns(db)
-        addWheelspins(db)
-        createPerfTable(db)
         db.execSQL("CREATE TABLE scan_codes(scan_id INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE, code TEXT NOT NULL, status TEXT NOT NULL, ecu TEXT NOT NULL)")
-    }
-
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 3) createSampleTables(db)
-        if (oldVersion < 4) addFuelColumns(db)
-        if (oldVersion < 6) purgeRemovedPids(db)
-        if (oldVersion < 8) addWheelspins(db)
-        if (oldVersion < 9) createPerfTable(db)
-        // Fonction de codage retirée : codages d'origine enregistrés effacés.
-        if (oldVersion < 10) db.execSQL("DROP TABLE IF EXISTS coding_backups")
-    }
-
-    /** Chronos de la page Performances (0 à 100, 80 à 120, 400 m). */
-    private fun createPerfTable(db: SQLiteDatabase) {
+        // Chronos de la page Performances (0 à 100, 80 à 120, 400 m…).
         db.execSQL(
             """CREATE TABLE perf_runs(id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
                kind TEXT NOT NULL, t INTEGER NOT NULL, time_ms INTEGER NOT NULL, trap_kmh REAL, hz REAL NOT NULL DEFAULT 0,
@@ -70,21 +57,20 @@ private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null,
         db.execSQL("CREATE INDEX perf_runs_vehicle ON perf_runs(vehicle_id)")
     }
 
-    /** Ancien compteur de patinages des roues (fonction retirée) : colonne gardée pour les bases existantes, plus utilisée. */
-    private fun addWheelspins(db: SQLiteDatabase) {
-        db.execSQL("ALTER TABLE trips ADD COLUMN wheelspins INTEGER NOT NULL DEFAULT 0")
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Base d'avant CarDeck 0.14 : plus de mise à niveau, elle repart vide.
+        if (oldVersion < 9) { reset(db); return }
+        // Fonction de codage retirée : codages d'origine enregistrés effacés.
+        db.execSQL("DROP TABLE IF EXISTS coding_backups")
     }
 
-    /** Carburant et prix au litre retenus pour le coût du trajet. */
-    private fun addFuelColumns(db: SQLiteDatabase) {
-        db.execSQL("ALTER TABLE trips ADD COLUMN fuel_type TEXT")
-        db.execSQL("ALTER TABLE trips ADD COLUMN fuel_price REAL")
-        db.execSQL("ALTER TABLE trips ADD COLUMN fuel_price_info TEXT")
-    }
-
-    private fun createSampleTables(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE trip_samples(trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, pid TEXT NOT NULL, value REAL NOT NULL)")
-        db.execSQL("CREATE INDEX trip_samples_trip ON trip_samples(trip_id)")
+    /** Efface toutes les tables et recrée le schéma actuel. */
+    private fun reset(db: SQLiteDatabase) {
+        val tables = db.rawQuery("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != 'android_metadata'", null)
+            .use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
+        // Clés étrangères en cascade : chaque suppression emporte les lignes liées, sans erreur.
+        tables.forEach { db.execSQL("DROP TABLE IF EXISTS \"$it\"") }
+        onCreate(db)
     }
 }
 
@@ -231,31 +217,23 @@ class Repo(ctx: Context) {
         db.insertOrThrow("trips", null, ContentValues().apply { put("vehicle_id", vehicleId); put("start", start) })
 
     fun addPoints(tripId: Long, pts: List<TripPoint>) {
-        db.beginTransaction()
-        try {
+        db.transaction {
             pts.forEach { p ->
                 db.insert("trip_points", null, ContentValues().apply { put("trip_id", tripId); put("t", p.t); put("lat", p.lat); put("lon", p.lon); put("speed", p.speedKmh) })
             }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 
     /** Enregistre en une seule écriture les valeurs moteur lues à plusieurs instants : (instant, valeurs). */
     fun addSamples(tripId: Long, rows: List<Pair<Long, List<Pair<String, Double>>>>) {
         if (rows.none { it.second.isNotEmpty() }) return
-        db.beginTransaction()
-        try {
+        db.transaction {
             db.compileStatement("INSERT INTO trip_samples(trip_id, t, pid, value) VALUES (?, ?, ?, ?)").use { insert ->
                 for ((t, values) in rows) for ((pid, v) in values) {
                     insert.bindLong(1, tripId); insert.bindLong(2, t); insert.bindString(3, pid); insert.bindDouble(4, v)
                     insert.executeInsert()
                 }
             }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 
@@ -290,12 +268,8 @@ class Repo(ctx: Context) {
     /** Supprime plusieurs trajets (tracé et données compris) en une seule opération. */
     fun deleteTrips(ids: Collection<Long>) {
         if (ids.isEmpty()) return
-        db.beginTransaction()
-        try {
+        db.transaction {
             ids.forEach { db.delete("trips", "id=?", arrayOf(it.toString())) }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
         bump()
     }
@@ -308,8 +282,7 @@ class Repo(ctx: Context) {
         val plan = TripMerge.plan(ids.mapNotNull { trip(it) }.takeIf { it.size == ids.size }.orEmpty()) ?: return null
         val m = plan.merged
         var newId = 0L
-        db.beginTransaction()
-        try {
+        db.transaction {
             newId = db.insertOrThrow("trips", null, ContentValues().apply {
                 put("vehicle_id", m.vehicleId); put("start", m.start); put("end_t", m.end)
                 put("distance_km", m.distanceKm); put("avg_kmh", m.avgKmh); put("max_kmh", m.maxKmh)
@@ -322,9 +295,6 @@ class Repo(ctx: Context) {
                 db.execSQL("UPDATE trip_samples SET trip_id=?, t=t+? WHERE trip_id=?", args)
             }
             plan.sources.forEach { db.delete("trips", "id=?", arrayOf(it.id.toString())) }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
         bump()
         return m.copy(id = newId)
@@ -393,18 +363,17 @@ class Repo(ctx: Context) {
     // ---- Diagnostics ----
 
     fun saveScan(vehicleId: Long, t: Long, ecus: Int, codes: List<FoundCode>, ffCode: String?, ff: List<String>?): Long {
-        db.beginTransaction()
         try {
-            val id = db.insertOrThrow("scans", null, ContentValues().apply {
-                put("vehicle_id", vehicleId); put("t", t); put("ecus", ecus); put("ff_code", ffCode); put("ff_values", ff?.joinToString("|"))
-            })
-            codes.forEach { fc ->
-                db.insert("scan_codes", null, ContentValues().apply { put("scan_id", id); put("code", fc.code); put("status", fc.status.name); put("ecu", fc.ecu) })
+            return db.transaction {
+                val id = db.insertOrThrow("scans", null, ContentValues().apply {
+                    put("vehicle_id", vehicleId); put("t", t); put("ecus", ecus); put("ff_code", ffCode); put("ff_values", ff?.joinToString("|"))
+                })
+                codes.forEach { fc ->
+                    db.insert("scan_codes", null, ContentValues().apply { put("scan_id", id); put("code", fc.code); put("status", fc.status.name); put("ecu", fc.ecu) })
+                }
+                id
             }
-            db.setTransactionSuccessful()
-            return id
         } finally {
-            db.endTransaction()
             bump()
         }
     }

@@ -40,6 +40,7 @@ import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
 import com.cardeck.app.ui.TonalBtn
 import com.cardeck.app.ui.rise
+import com.cardeck.app.ui.scrolledPast
 
 /**
  * Modification d'un véhicule du garage : nom du profil, immatriculation et année, modèle (même sélecteur que pour un
@@ -65,7 +66,7 @@ fun EditVehicleScreen(vm: AppViewModel, id: Long) {
     val t = v.template
 
     Column(Modifier.fillMaxSize()) {
-        BackBar("Modifier le véhicule", scroll.value > 48, { vm.back() })
+        BackBar("Modifier le véhicule", scroll.scrolledPast(), { vm.back() })
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             T(v.nickname, 14, c.onv, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp))
 
@@ -96,7 +97,7 @@ fun EditVehicleScreen(vm: AppViewModel, id: Long) {
                 }
             }
             Box(Modifier.padding(top = 8.dp)) {
-                TonalBtn("Changer de modèle", { vm.go(Screen.ChangeModel(id)) }, Icons.Rounded.SwapHoriz)
+                TonalBtn("Changer de modèle", { vm.go(Screen.ChangeModel(id)) }, icon = Icons.Rounded.SwapHoriz)
             }
             T(
                 "Les trajets, diagnostics et le boîtier du véhicule sont gardés. Les données propres au modèle suivent le nouveau choix.",
@@ -116,7 +117,7 @@ fun EditVehicleScreen(vm: AppViewModel, id: Long) {
                 }
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TonalBtn(if (a == null) "Associer un boîtier" else "Changer de boîtier", { vm.pairFor(id) }, Icons.Rounded.SettingsInputHdmi)
+                TonalBtn(if (a == null) "Associer un boîtier" else "Changer de boîtier", { vm.pairFor(id) }, icon = Icons.Rounded.SettingsInputHdmi)
                 if (a != null) TextBtn("Dissocier", { confirmUnpair = true }, Icons.Rounded.LinkOff, c.e)
             }
         }

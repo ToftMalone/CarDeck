@@ -38,7 +38,6 @@ Effacement refusé : mettez le contact, moteur arrêté	Clearing refused: switch
 Sauvegarde en cours…	Backing up…	Sicherung läuft…	Резервное копирование…	Haciendo copia de seguridad…
 Fichier inaccessible	File not accessible	Datei nicht zugänglich	Файл недоступен	Archivo inaccesible
 en clair	unencrypted	unverschlüsselt	без шифрования	sin cifrar
-chiffrée par CarDeck	encrypted by CarDeck	von CarDeck verschlüsselt	зашифрована CarDeck	cifrada por CarDeck
 Sauvegarde {} enregistrée · {} véhicule{}, {} trajet{}	Backup {} saved · {} vehicle{}, {} trip{}	Sicherung {1} gespeichert · {2} Fahrzeug(e), {4} Fahrt(en)	Резервная копия {1} сохранена · автомобилей: {2}, поездок: {4}	Copia {1} guardada · {2} vehículo(s), {4} trayecto(s)
 Sauvegarde impossible : {}	Backup failed: {}	Sicherung fehlgeschlagen: {}	Резервное копирование не удалось: {}	Copia de seguridad fallida: {}
 Sauvegarde illisible	Unreadable backup	Sicherung nicht lesbar	Резервная копия не читается	Copia de seguridad ilegible
@@ -199,12 +198,7 @@ Ce fichier n'est pas une sauvegarde CarDeck	This file is not a CarDeck backup	Di
 Sauvegarde d'une version plus récente de CarDeck	Backup from a newer version of CarDeck	Sicherung aus einer neueren CarDeck-Version	Копия из более новой версии CarDeck	Copia de una versión más reciente de CarDeck
 Sauvegarde endommagée	Damaged backup	Beschädigte Sicherung	Повреждённая копия	Copia dañada
 Sauvegarde incomplète	Incomplete backup	Unvollständige Sicherung	Неполная копия	Copia incompleta
-Sauvegarde officielle : à restaurer avec une version publiée de CarDeck	Official backup: restore it with a published version of CarDeck	Offizielle Sicherung: mit einer veröffentlichten CarDeck-Version wiederherstellen	Официальная копия: восстанавливайте опубликованной версией CarDeck	Copia oficial: restáurala con una versión publicada de CarDeck
-Sauvegarde d'une version de développement : refusée par une version publiée de CarDeck	Backup from a development build: refused by a published version of CarDeck	Sicherung aus einer Entwicklungsversion: von einer veröffentlichten CarDeck-Version abgelehnt	Копия из версии для разработки: отклонена опубликованной версией CarDeck	Copia de una versión de desarrollo: rechazada por una versión publicada de CarDeck
-Sauvegarde chiffrée avec une clé inconnue	Backup encrypted with an unknown key	Mit unbekanntem Schlüssel verschlüsselte Sicherung	Копия зашифрована неизвестным ключом	Copia cifrada con una clave desconocida
 Sauvegarde endommagée ou modifiée	Damaged or modified backup	Beschädigte oder veränderte Sicherung	Копия повреждена или изменена	Copia dañada o modificada
-Sauvegarde chiffrée par une version publiée de CarDeck : à restaurer avec une version publiée	Backup encrypted by a published version of CarDeck: restore it with a published version	Von einer veröffentlichten CarDeck-Version verschlüsselte Sicherung: mit einer veröffentlichten Version wiederherstellen	Копия зашифрована опубликованной версией CarDeck: восстанавливайте опубликованной версией	Copia cifrada por una versión publicada de CarDeck: restáurala con una versión publicada
-Sauvegarde chiffrée par une autre édition de CarDeck	Backup encrypted by another edition of CarDeck	Von einer anderen CarDeck-Edition verschlüsselte Sicherung	Копия зашифрована другой редакцией CarDeck	Copia cifrada por otra edición de CarDeck
 service non supporté par le module	service not supported by the module	Dienst vom Modul nicht unterstützt	сервис не поддерживается модулем	servicio no admitido por el módulo
 sous-fonction non supportée	sub-function not supported	Unterfunktion nicht unterstützt	подфункция не поддерживается	subfunción no admitida
 longueur de message incorrecte	incorrect message length	falsche Nachrichtenlänge	неверная длина сообщения	longitud de mensaje incorrecta
@@ -558,8 +552,6 @@ Choisir l'emplacement	Choose the location	Speicherort wählen	Выбрать м�
 Moyen	Medium	Mittel	Средний	Media
 Restaurer cette sauvegarde ?	Restore this backup?	Diese Sicherung wiederherstellen?	Восстановить эту копию?	¿Restaurar esta copia?
 🔓 Sauvegarde en clair (sans protection).	🔓 Unencrypted backup (no protection).	🔓 Unverschlüsselte Sicherung (ohne Schutz).	🔓 Копия без шифрования (без защиты).	🔓 Copia sin cifrar (sin protección).
-🔐 Sauvegarde chiffrée par CarDeck.	🔐 Backup encrypted by CarDeck.	🔐 Von CarDeck verschlüsselte Sicherung.	🔐 Копия зашифрована CarDeck.	🔐 Copia cifrada por CarDeck.
-🔐 Sauvegarde de CarDeck 0.1.	🔐 CarDeck 0.1 backup.	🔐 Sicherung von CarDeck 0.1.	🔐 Копия CarDeck 0.1.	🔐 Copia de CarDeck 0.1.
 Toutes les données actuelles (véhicules, trajets, diagnostics, réglages) seront remplacées par celles de la sauvegarde.	All current data (vehicles, trips, diagnoses, settings) will be replaced by those of the backup.	Alle aktuellen Daten (Fahrzeuge, Fahrten, Diagnosen, Einstellungen) werden durch die der Sicherung ersetzt.	Все текущие данные (автомобили, поездки, диагностики, настройки) будут заменены данными из копии.	Todos los datos actuales (vehículos, trayectos, diagnósticos, ajustes) se sustituirán por los de la copia.
 Tous	All	Alle	Все	Todos
 7 jours	7 days	7 Tage	7 дней	7 días
@@ -1461,7 +1453,7 @@ Tester la connexion	Test the connection	Verbindung testen	Проверить п�
 Oublier	Forget	Vergessen	Забыть	Olvidar
 Sauvegardes du serveur	Server backups	Sicherungen auf dem Server	Копии на сервере	Copias del servidor
 Aucune sauvegarde sur le serveur pour l'instant.	No backup on the server yet.	Noch keine Sicherung auf dem Server.	На сервере пока нет копий.	Aún no hay ninguna copia en el servidor.
-Sauvegarde protégée par un mot de passe ou liée à un appareil (CarDeck 0.2 à 0.7) : ces protections ne sont plus prises en charge	Backup protected by a password or tied to a device (CarDeck 0.2 to 0.7): these protections are no longer supported	Mit Passwort geschützte oder an ein Gerät gebundene Sicherung (CarDeck 0.2 bis 0.7): diese Schutzarten werden nicht mehr unterstützt	Копия защищена паролем или привязана к устройству (CarDeck 0.2–0.7): эти способы защиты больше не поддерживаются	Copia protegida con contraseña o vinculada a un dispositivo (CarDeck 0.2 a 0.7): estas protecciones ya no son compatibles
+Sauvegarde d'une ancienne version de CarDeck (0.1 à 0.18) : ce format n'est plus pris en charge	Backup from an old version of CarDeck (0.1 to 0.18): this format is no longer supported	Sicherung aus einer alten CarDeck-Version (0.1 bis 0.18): dieses Format wird nicht mehr unterstützt	Копия из старой версии CarDeck (0.1–0.18): этот формат больше не поддерживается	Copia de una versión antigua de CarDeck (0.1 a 0.18): este formato ya no es compatible
 Serveur enregistré	Server saved	Server gespeichert	Сервер сохранён	Servidor guardado
 Serveur oublié	Server forgotten	Server vergessen	Сервер забыт	Servidor olvidado
 Connexion réussie. Aucune sauvegarde sur le serveur pour l'instant.	Connection successful. No backup on the server yet.	Verbindung erfolgreich. Noch keine Sicherung auf dem Server.	Подключение успешно. На сервере пока нет копий.	Conexión correcta. Aún no hay ninguna copia en el servidor.

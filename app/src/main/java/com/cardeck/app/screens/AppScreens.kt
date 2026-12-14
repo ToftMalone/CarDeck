@@ -27,10 +27,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.graphics.vector.ImageVector
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.BuildConfig
 import com.cardeck.app.Screen
@@ -44,6 +44,7 @@ import com.cardeck.app.ui.SectionLabel
 import com.cardeck.app.ui.Spinner
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.scrolledPast
 import java.text.SimpleDateFormat
 import java.util.Date
 
@@ -150,7 +151,7 @@ fun ChangelogScreen(vm: AppViewModel) {
     val scroll = rememberScrollState()
     LaunchedEffect(Unit) { if (vm.releases == null) vm.checkUpdate() }
     Column(Modifier.fillMaxSize()) {
-        BackBar("Journal des nouveautés", scroll.value > 48, { vm.back() })
+        BackBar("Journal des nouveautés", scroll.scrolledPast(), { vm.back() })
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             ScreenTitle("Journal des nouveautés", "Version installée : ${BuildConfig.VERSION_NAME}")
             val list = vm.releases
@@ -193,7 +194,7 @@ fun AboutScreen(vm: AppViewModel) {
     val scroll = rememberScrollState()
     val uri = LocalUriHandler.current
     Column(Modifier.fillMaxSize()) {
-        BackBar("À propos", scroll.value > 48, { vm.back() })
+        BackBar("À propos", scroll.scrolledPast(), { vm.back() })
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.cardeck.app.R.drawable.ic_logo), contentDescription = "CarDeck", modifier = Modifier.padding(top = 16.dp).size(72.dp))
             T("CarDeck", 28, weight = 600, modifier = Modifier.padding(top = 12.dp))

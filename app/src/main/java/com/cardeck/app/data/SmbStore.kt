@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -75,15 +76,15 @@ class SmbStore(ctx: Context, private val box: SecretBox = KeystoreBox()) {
     fun passwordLost(): Boolean = sp.getString("password", null)?.let { it.isNotEmpty() && box.open(it) == null } ?: false
 
     fun save(s: SmbServer) {
-        sp.edit()
-            .putString("host", s.host).putInt("port", s.port).putString("share", s.share).putString("folder", s.folder)
-            .putString("user", s.user).putString("domain", s.domain)
-            .putString("password", if (s.password.isEmpty()) "" else box.seal(s.password))
-            .commit()
+        sp.edit {
+            putString("host", s.host); putInt("port", s.port); putString("share", s.share); putString("folder", s.folder)
+            putString("user", s.user); putString("domain", s.domain)
+            putString("password", if (s.password.isEmpty()) "" else box.seal(s.password))
+        }
     }
 
     fun clear() {
-        sp.edit().clear().commit()
+        sp.edit { clear() }
         (box as? KeystoreBox)?.delete()
     }
 }

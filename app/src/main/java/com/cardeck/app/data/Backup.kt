@@ -2,6 +2,8 @@ package com.cardeck.app.data
 
 import android.content.Context
 import android.database.Cursor
+import androidx.core.content.edit
+import androidx.core.database.sqlite.transaction
 import com.cardeck.app.BuildConfig
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -12,7 +14,7 @@ import java.util.zip.GZIPOutputStream
 
 /**
  * Sauvegarde complète de l'application (véhicules, trajets, diagnostics, préférences), protégée au choix de l'utilisateur
- * ([BackupLock]) : en clair ou chiffrée par CarDeck.
+ * ([BackupLock]) : en clair ou chiffrée avec sa clé personnelle.
  */
 object Backup {
     private const val FORMAT = 1
@@ -21,14 +23,6 @@ object Backup {
     private val TABLES = listOf("vehicles", "trips", "trip_points", "trip_samples", "scans", "scan_codes", "perf_runs")
 
     class Summary(val vehicles: Int, val trips: Int)
-
-    /**
-     * Clé de l'application (sauvegardes de CarDeck 0.1 et mode « chiffrée par CarDeck ») : la clé officielle pour les versions
-     * publiées, la clé de test pour les versions de développement. Une version publiée refuse la clé de test, publique dans le dépôt.
-     */
-    private fun legacyKeys(): Map<Int, ByteArray> =
-        if (BuildConfig.BACKUP_KEY.isNotEmpty()) mapOf(BackupCrypto.KEY_OFFICIAL to BuildConfig.BACKUP_KEY.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
-        else mapOf(BackupCrypto.KEY_TEST to BackupCrypto.keyFromSecret("CarDeck test"))
 
     /** En-tête de la sauvegarde (mode de protection), sans rien déchiffrer. */
     fun header(input: InputStream): BackupHeader = input.use { BackupCrypto.header(it) }
@@ -62,7 +56,7 @@ object Backup {
      * Remplace toutes les données par celles de la sauvegarde ; rien n'est modifié si elle est invalide ou endommagée.
      */
     fun read(ctx: Context, repo: Repo, input: InputStream, personal: ByteArray? = null): Summary {
-        val plain = BackupCrypto.decrypt(input, legacyKeys(), personal)
+        val plain = BackupCrypto.decrypt(input, personal)
         // Un fichier en clair n'a pas d'authentification : un fichier qui n'est pas du gzip est signalé simplement.
         val gz = try { GZIPInputStream(plain, 64 * 1024) } catch (_: java.util.zip.ZipException) { throw BackupCrypto.BadBackup("Sauvegarde illisible") }
         val d = DataInputStream(Limited(gz, MAX_CONTENT).buffered(64 * 1024))
@@ -72,8 +66,7 @@ object Backup {
             d.readLong(); d.readUTF()
             val prefs = (0 until count(d, 10_000)).associate { d.readUTF() to readValue(d) }
             val db = repo.sql
-            db.beginTransaction()
-            try {
+            db.transaction {
                 TABLES.asReversed().forEach { db.delete(it, null, null) }
                 repeat(count(d, 64)) {
                     val table = d.readUTF()
@@ -104,23 +97,21 @@ object Backup {
                 purgeRemovedPids(db)
                 // Fin du fichier lue et authentifiée (dernier bloc chiffré, contrôle gzip) avant de valider quoi que ce soit.
                 if (d.read() != -1) throw BackupCrypto.BadBackup("Sauvegarde illisible")
-                db.setTransactionSuccessful()
-            } finally {
-                db.endTransaction()
             }
-            val sp = Prefs(ctx).raw.edit().clear()
-            prefs.forEach { (k, v) ->
-                @Suppress("UNCHECKED_CAST")
-                when (v) {
-                    is Boolean -> sp.putBoolean(k, v)
-                    is Int -> sp.putInt(k, v)
-                    is Long -> sp.putLong(k, v)
-                    is Float -> sp.putFloat(k, v)
-                    is String -> sp.putString(k, v)
-                    is Set<*> -> sp.putStringSet(k, v as Set<String>)
+            Prefs(ctx).raw.edit(commit = true) {
+                clear()
+                prefs.forEach { (k, v) ->
+                    @Suppress("UNCHECKED_CAST")
+                    when (v) {
+                        is Boolean -> putBoolean(k, v)
+                        is Int -> putInt(k, v)
+                        is Long -> putLong(k, v)
+                        is Float -> putFloat(k, v)
+                        is String -> putString(k, v)
+                        is Set<*> -> putStringSet(k, v as Set<String>)
+                    }
                 }
             }
-            sp.commit()
         }
         repo.afterRestore()
         return Summary(repo.vehicles.value.size, count(repo, "trips"))

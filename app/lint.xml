@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- L'icône adaptative doit rester dans mipmap-anydpi-v26 : sans « -v26 », AAPT ne la trouve plus (ic_launcher introuvable). -->
+    <issue id="ObsoleteSdkInt">
+        <ignore path="src/main/res/mipmap-anydpi-v26" />
+    </issue>
+</lint>

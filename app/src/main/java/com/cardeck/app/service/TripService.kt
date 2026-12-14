@@ -1,5 +1,6 @@
 package com.cardeck.app.service
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -64,6 +65,8 @@ class TripService : Service() {
         super.onDestroy()
     }
 
+    // Types de service ignorés par ServiceCompat avant Android 10 : les constantes (entiers recopiés à la compilation) ne posent pas de problème.
+    @SuppressLint("InlinedApi")
     private fun goForeground(text: String): Boolean {
         withLocation = Perms.locationOk(this)
         val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or (if (withLocation) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
