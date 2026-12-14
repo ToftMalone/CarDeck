@@ -55,6 +55,7 @@ class TripService : Service() {
     }
 
     override fun onDestroy() {
+        keepAwake(false)
         live.value = null
         recorder?.finish()
         recorder = null
@@ -105,16 +106,18 @@ class TripService : Service() {
             if (sleeping) { sleep(); return }
             // Explorateur en cours : il a le boîtier pour lui (le trajet en cours n'est pas clos).
             if (obd.exploring) {
-                idleSince = 0L
+                idle.reset()
                 // Vitesse plus lue par le suivi : le GPS du trajet en cours ne reste pas en pause.
                 recorder?.speedUnknown()
                 status("Exploration en cours…")
                 delay(2000)
                 continue
             }
-            // Lancé (ou réveillé) sans rouler : veille après 5 minutes sans trajet, une fois CarDeck quittée.
-            if (recorder != null) idleSince = 0L
-            else if (idleTooLong() && !appVisible()) { sleep(); return }
+            // Lancé (ou réveillé) sans rouler : veille après 5 minutes sans trajet, comptées à partir du moment où CarDeck
+            // est quittée (ou l'écran verrouillé), pas depuis son ouverture.
+            if (recorder != null || appVisible()) idle.reset()
+            else if (idle.expired(System.currentTimeMillis())) { sleep(); return }
+            keepAwake(recorder != null)
             val v = repo.active
             val adapter = v?.adapter
             if (v == null) {
@@ -167,13 +170,30 @@ class TripService : Service() {
     private var engineOffSince = 0L
     private var stoppedSince = 0L
     private var lostSince = 0L
-    private var idleSince = 0L
+    private val idle = IdleTimer(IDLE_MS)
 
-    /** Lancé sans trajet : true après [IDLE_MS]. */
-    private fun idleTooLong(): Boolean {
+    /**
+     * Processeur gardé éveillé pendant un trajet (reconnexion comprise). Sans cela, écran verrouillé, Android endort le
+     * téléphone entre deux lectures : la liaison avec le boîtier se perd, et les délais de fin de trajet (comptés sur
+     * l'heure réelle, qui avance pendant le sommeil) se déclenchent à tort, ce qui clôt le trajet et met CarDeck en veille.
+     */
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private var wakeRenewed = 0L
+
+    private fun keepAwake(on: Boolean) {
+        if (!on) {
+            wakeLock?.takeIf { it.isHeld }?.let { runCatching { it.release() } }
+            return
+        }
         val now = System.currentTimeMillis()
-        if (idleSince == 0L) idleSince = now
-        return now - idleSince > IDLE_MS
+        val lock = wakeLock ?: getSystemService(android.os.PowerManager::class.java)
+            .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "CarDeck:trajet")
+            .apply { setReferenceCounted(false) }
+            .also { wakeLock = it }
+        // Délai de sécurité renouvelé chaque minute : le verrou tombe de lui-même si le service se bloque.
+        if (lock.isHeld && now - wakeRenewed < 60_000L) return
+        runCatching { lock.acquire(WAKE_MS) }
+        wakeRenewed = now
     }
 
     /** CarDeck est affichée (téléphone) : on ne l'arrête pas sous les yeux de l'utilisateur. */
@@ -302,6 +322,7 @@ class TripService : Service() {
      * ou connexion au Bluetooth choisi pour le véhicule (voir [Wake]).
      */
     private suspend fun sleep() {
+        keepAwake(false)
         finishing?.awaitDone(30_000)
         cardeck.obd.disconnect()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -326,6 +347,9 @@ class TripService : Service() {
 
         /** Lancé sans rouler : délai avant la veille (une fois CarDeck quittée). */
         private const val IDLE_MS = 5 * 60_000L
+
+        /** Durée de sécurité du verrou d'éveil (renouvelé chaque minute pendant un trajet). */
+        private const val WAKE_MS = 5 * 60_000L
 
         /** Régime à 0 et véhicule immobile : délai avant la fin du trajet. */
         private const val STOPPED_MS = 60_000L
@@ -352,5 +376,17 @@ class TripService : Service() {
             if (Build.VERSION.SDK_INT >= 34 && !Perms.bluetoothOk(ctx) && !Perms.has(ctx, android.Manifest.permission.CHANGE_NETWORK_STATE)) return
             runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, TripService::class.java)) }
         }
+    }
+}
+
+/** Compte le temps passé sans trajet, CarDeck quittée : [expired] après [limitMs] ; [reset] le remet à zéro. */
+internal class IdleTimer(private val limitMs: Long) {
+    private var since: Long? = null
+
+    fun reset() { since = null }
+
+    fun expired(now: Long): Boolean {
+        val start = since ?: now.also { since = it }
+        return now - start > limitMs
     }
 }
