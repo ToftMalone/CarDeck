@@ -134,58 +134,6 @@ class Elm327Test {
         assertEquals(0.0, trim.decode(intArrayOf(128)), 0.01)
     }
 
-    @Test fun udsLectureDid() = runBlocking {
-        val e = elm(mapOf("22B001" to "62 B0 01 12 34 56"))
-        assertEquals(listOf(0x12, 0x34, 0x56), e.readDid(0xB001).toList())
-    }
-
-    @Test fun udsLectureDidMultiTrame() = runBlocking {
-        val e = elm(mapOf("22B002" to "00B\r0: 62 B0 02 01 02 03\r1: 04 05 06 07 08 AA AA"))
-        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7, 8), e.readDid(0xB002).toList())
-    }
-
-    @Test fun udsReponseNegative() = runBlocking {
-        val e = elm(mapOf("2EB00101" to "7F 2E 33"))
-        try { e.writeDid(0xB001, intArrayOf(1)); org.junit.Assert.fail() } catch (x: UdsError) { assertTrue(x.message!!.contains("sécurisé")) }
-    }
-
-    @Test fun udsReponseEnAttente() = runBlocking {
-        val e = elm(mapOf("1003" to "7F 10 78\r50 03 00 32 01 F4"))
-        e.extendedSession()
-    }
-
-    @Test fun udsEcritureLongueIsoTp() = runBlocking {
-        val fake = FakeElm(base + mapOf(
-            "100A2EB001010203" to "30 00 00 00 00 00 00 00",
-            "2104050607000000" to "03 6E B0 01",
-        ))
-        val e = Elm327(fake)
-        e.writeDid(0xB001, intArrayOf(1, 2, 3, 4, 5, 6, 7))
-        assertTrue(fake.sent.containsAll(listOf("ATCAF0", "100A2EB001010203", "2104050607000000", "ATCAF1")))
-    }
-
-    @Test fun udsEcritureLongueTailleDeBloc() = runBlocking {
-        // 11 octets de données : 2 trames consécutives ; le module impose un bloc de 1 trame
-        // (BS = 1) et renvoie un contrôle de flux après la première.
-        val fake = FakeElm(base + mapOf(
-            "100E2EB001010203" to "30 01 00 00 00 00 00 00",
-            "210405060708090A" to "30 01 00 00 00 00 00 00",
-            "220B000000000000" to "03 6E B0 01",
-        ))
-        val e = Elm327(fake)
-        e.writeDid(0xB001, intArrayOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11))
-        val i = fake.sent.indexOf("210405060708090A")
-        assertTrue(i > 0)
-        // Attente courte pendant l'envoi, longue (ATSTFF) juste avant la dernière trame.
-        assertTrue(fake.sent.subList(0, i).contains("ATST32"))
-        assertEquals("ATSTFF", fake.sent[fake.sent.indexOf("220B000000000000") - 1])
-    }
-
-    @Test fun udsEcritureLongueModuleOccupe() = runBlocking {
-        val fake = FakeElm(base + mapOf("100A2EB001010203" to "31 00 00 00 00 00 00 00"))
-        try { Elm327(fake).writeDid(0xB001, intArrayOf(1, 2, 3, 4, 5, 6, 7)); org.junit.Assert.fail() } catch (x: UdsError) { assertTrue(x.message!!.contains("occupé")) }
-    }
-
     @Test fun pid01PlusieursCalculateurs() {
         val e = elm(emptyMap())
         val a = e.pid01Answers("41 01 00 07 65 00\n41 01 00 00 00 00", 0x01)
@@ -241,14 +189,6 @@ class Elm327Test {
             override fun close() {}
         }
         try { Elm327(flood).raw("0100"); org.junit.Assert.fail() } catch (x: java.io.IOException) { assertTrue(x.message!!.contains("anormalement")) }
-    }
-
-    @Test fun codageApplique() {
-        val d = com.cardeck.app.data.CodingDef("t", "Confort", "Test", "", "BCM", "750", "758", 0xB001, 1, 0x0C,
-            listOf(com.cardeck.app.data.CodingOption("A", 0x00), com.cardeck.app.data.CodingOption("B", 0x04)))
-        val data = intArrayOf(0xFF, 0xF3, 0x00)
-        assertEquals(0x00, d.valueIn(data))
-        assertEquals(listOf(0xFF, 0xF7, 0x00), d.applyTo(data, 0x04).toList())
     }
 
     @Test fun categoriesPids() {

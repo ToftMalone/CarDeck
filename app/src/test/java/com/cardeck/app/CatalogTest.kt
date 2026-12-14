@@ -284,7 +284,7 @@ class CatalogTest {
     fun modeleInconnu() {
         val t = templateById("n-existe-pas")
         assertEquals(com.cardeck.app.data.UNKNOWN_TEMPLATE, t)
-        assertTrue(t.readOnly && t.pids.isEmpty() && t.ecus.isEmpty() && t.elmInit.isEmpty() && t.codings.isEmpty())
+        assertTrue(t.pids.isEmpty() && t.ecus.isEmpty() && t.elmInit.isEmpty())
         assertTrue(TEMPLATES.none { it.id == t.id })
     }
 

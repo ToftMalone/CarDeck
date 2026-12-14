@@ -18,3 +18,23 @@ object ClearedCodes {
         }
     }
 }
+
+/** Libellé des codes de réponse négative UDS (ISO 14229). */
+fun nrcLabel(nrc: Int): String = when (nrc) {
+    0x10 -> "refus général"
+    0x11 -> "service non supporté par le module"
+    0x12 -> "sous-fonction non supportée"
+    0x13 -> "longueur de message incorrecte"
+    0x21 -> "module occupé, réessayez"
+    0x22 -> "conditions non remplies (contact mis, moteur arrêté ?)"
+    0x24 -> "séquence de requêtes incorrecte"
+    0x31 -> "identifiant ou valeur hors plage"
+    0x33 -> "accès sécurisé refusé"
+    0x35 -> "clé de sécurité invalide"
+    0x36 -> "trop de tentatives de sécurité"
+    0x37 -> "délai de sécurité non écoulé"
+    0x72 -> "échec de l'écriture en mémoire"
+    0x7E -> "sous-fonction non supportée dans cette session"
+    0x7F -> "service non supporté dans cette session"
+    else -> "refus du module (code 0x%02X)".format(nrc)
+}

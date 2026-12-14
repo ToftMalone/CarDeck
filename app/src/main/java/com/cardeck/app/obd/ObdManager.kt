@@ -87,11 +87,10 @@ class ObdManager(private val ctx: Context) {
         try {
             t.open()
             val e = Elm327(t)
-            // Réglages du modèle du véhicule actif : protocole connu, lecture seule.
+            // Réglages du modèle du véhicule actif (protocole connu). Lecture seule pour toutes les voitures : liste blanche des
+            // services de lecture, plus l'effacement des codes défaut demandé par l'utilisateur.
             val tpl = runCatching { ctx.cardeck.repo.active?.template }.getOrNull()
-            // Liste blanche de lecture pour tout modèle sans fonction de codage (et sans véhicule actif) : seuls les modèles
-            // qui codent peuvent écrire, et seulement par l'écran de codage.
-            e.readOnly = tpl == null || tpl.readOnly || tpl.codings.isEmpty()
+            e.readOnly = true
             e.ecuNames = tpl?.ecuNames.orEmpty()
             e.init(tpl?.elmProtocol, tpl?.elmInit.orEmpty())
             transport = t

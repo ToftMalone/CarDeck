@@ -14,7 +14,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Version du schéma de la base (sauvegardes comprises). */
-const val DB_VERSION = 9
+const val DB_VERSION = 10
 
 /** Efface les mesures de données que CarDeck ne lit plus (celles absentes des catalogues actuels). */
 fun purgeRemovedPids(db: SQLiteDatabase) {
@@ -43,8 +43,6 @@ private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null,
             """CREATE TABLE scans(id INTEGER PRIMARY KEY AUTOINCREMENT, vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE,
                t INTEGER NOT NULL, ecus INTEGER NOT NULL, ff_code TEXT, ff_values TEXT)""",
         )
-        createCodingTables(db)
-        addCodingVin(db)
         createSampleTables(db)
         addFuelColumns(db)
         addWheelspins(db)
@@ -53,13 +51,13 @@ private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null,
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) createCodingTables(db)
         if (oldVersion < 3) createSampleTables(db)
         if (oldVersion < 4) addFuelColumns(db)
         if (oldVersion < 6) purgeRemovedPids(db)
-        if (oldVersion < 7) addCodingVin(db)
         if (oldVersion < 8) addWheelspins(db)
         if (oldVersion < 9) createPerfTable(db)
+        // Fonction de codage retirée : codages d'origine enregistrés effacés.
+        if (oldVersion < 10) db.execSQL("DROP TABLE IF EXISTS coding_backups")
     }
 
     /** Chronos de la page Performances (0 à 100, 80 à 120, 400 m). */
@@ -77,11 +75,6 @@ private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null,
         db.execSQL("ALTER TABLE trips ADD COLUMN wheelspins INTEGER NOT NULL DEFAULT 0")
     }
 
-    /** VIN de la voiture sur laquelle le codage d'origine a été lu (restauration refusée sur une autre voiture). */
-    private fun addCodingVin(db: SQLiteDatabase) {
-        db.execSQL("ALTER TABLE coding_backups ADD COLUMN vin TEXT")
-    }
-
     /** Carburant et prix au litre retenus pour le coût du trajet. */
     private fun addFuelColumns(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE trips ADD COLUMN fuel_type TEXT")
@@ -92,13 +85,6 @@ private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null,
     private fun createSampleTables(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE trip_samples(trip_id INTEGER NOT NULL REFERENCES trips(id) ON DELETE CASCADE, t INTEGER NOT NULL, pid TEXT NOT NULL, value REAL NOT NULL)")
         db.execSQL("CREATE INDEX trip_samples_trip ON trip_samples(trip_id)")
-    }
-
-    private fun createCodingTables(db: SQLiteDatabase) {
-        db.execSQL(
-            """CREATE TABLE coding_backups(vehicle_id INTEGER NOT NULL REFERENCES vehicles(id) ON DELETE CASCADE, tx TEXT NOT NULL, rx TEXT,
-               did INTEGER NOT NULL, module TEXT NOT NULL, data TEXT NOT NULL, t INTEGER NOT NULL, PRIMARY KEY(vehicle_id, tx, did))""",
-        )
     }
 }
 
@@ -402,29 +388,6 @@ class Repo(ctx: Context) {
             val hours = (end - start) / 3_600_000.0
             finishTrip(id, end, dist, if (hours > 0) dist / hours else 0.0, pts.maxOf { it.speedKmh }, "Position inconnue", "Position inconnue")
         }
-    }
-
-    // ---- Codage ----
-
-    /** Enregistre le codage d'origine d'un bloc, uniquement s'il n'a pas déjà été sauvegardé. */
-    fun saveCodingBackupIfAbsent(b: CodingBackup) {
-        db.insertWithOnConflict("coding_backups", null, ContentValues().apply {
-            put("vehicle_id", b.vehicleId); put("tx", b.txHeader.uppercase()); put("rx", b.rxHeader); put("did", b.did)
-            put("module", b.module); put("data", b.data.toHex()); put("t", b.t); put("vin", b.vin)
-        }, SQLiteDatabase.CONFLICT_IGNORE)
-        bump()
-    }
-
-    fun codingBackups(vehicleId: Long): List<CodingBackup> =
-        db.rawQuery("SELECT * FROM coding_backups WHERE vehicle_id=? ORDER BY t", arrayOf(vehicleId.toString())).use { c ->
-            buildList {
-                while (c.moveToNext()) add(CodingBackup(vehicleId, c.str("tx")!!, c.str("rx"), c.getInt(c.getColumnIndexOrThrow("did")), c.str("module")!!, hexToInts(c.str("data")!!), c.long("t"), c.str("vin")))
-            }
-        }
-
-    fun deleteCodingBackups(vehicleId: Long) {
-        db.delete("coding_backups", "vehicle_id=?", arrayOf(vehicleId.toString()))
-        bump()
     }
 
     // ---- Diagnostics ----

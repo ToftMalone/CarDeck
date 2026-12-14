@@ -35,22 +35,6 @@ Codes effacés : 	Codes cleared: 	Codes gelöscht: 	Коды стёрты: 	Cód
 Refusé par 	Refused by 	Abgelehnt von 	Отказано: 	Rechazado por 
 Effacement refusé : mettez le contact, moteur arrêté	Clearing refused: switch the ignition on, engine off	Löschen abgelehnt: Zündung ein, Motor aus	Стирание отклонено: включите зажигание, двигатель заглушен	Borrado rechazado: da el contacto, con el motor apagado
  · contact mis, moteur arrêté	 · ignition on, engine off	 · Zündung ein, Motor aus	 · зажигание включено, двигатель заглушен	 · contacto puesto, motor apagado
-Lecture du codage…	Reading the coding…	Codierung wird gelesen…	Чтение кодирования…	Leyendo la codificación…
-Erreur de lecture	Read error	Lesefehler	Ошибка чтения	Error de lectura
-{} : le codage a changé depuis sa lecture, rien n'a été écrit. Relisez le codage avant de réessayer.	{}: the coding has changed since it was read, nothing was written. Read the coding again before retrying.	{}: die Codierung hat sich seit dem Lesen geändert, nichts wurde geschrieben. Codierung vor einem neuen Versuch erneut lesen.	{}: кодирование изменилось после чтения, ничего не записано. Перечитайте кодирование перед повтором.	{}: la codificación ha cambiado desde su lectura, no se ha escrito nada. Vuelve a leerla antes de reintentar.
-{} : la relecture ne correspond pas à l'écriture	{}: the read-back does not match what was written	{}: das Zurücklesen stimmt nicht mit dem Geschriebenen überein	{}: контрольное чтение не совпадает с записью	{}: la relectura no coincide con lo escrito
-Coupez le moteur (en laissant le contact mis) avant de coder.	Switch the engine off (leaving the ignition on) before coding.	Motor abstellen (Zündung eingeschaltet lassen), bevor codiert wird.	Заглушите двигатель (оставив зажигание включённым) перед кодированием.	Apaga el motor (dejando el contacto puesto) antes de codificar.
-Tension batterie trop faible ({} V) : branchez un chargeur avant de coder.	Battery voltage too low ({} V): connect a charger before coding.	Batteriespannung zu niedrig ({} V): vor dem Codieren ein Ladegerät anschließen.	Слишком низкое напряжение АКБ ({} В): подключите зарядное устройство перед кодированием.	Tensión de batería demasiado baja ({} V): conecta un cargador antes de codificar.
-Écriture du codage…	Writing the coding…	Codierung wird geschrieben…	Запись кодирования…	Escribiendo la codificación…
-VIN illisible : sans lui, CarDeck ne pourrait pas garantir la restauration du codage d'origine sur cette voiture. Rien n'a été écrit.	VIN unreadable: without it, CarDeck could not guarantee restoring the original coding on this car. Nothing was written.	FIN nicht lesbar: ohne sie kann CarDeck die Wiederherstellung der Originalcodierung nicht garantieren. Nichts wurde geschrieben.	VIN не читается: без него CarDeck не может гарантировать восстановление исходного кодирования. Ничего не записано.	VIN ilegible: sin él, CarDeck no podría garantizar la restauración de la codificación original en este coche. No se ha escrito nada.
-Le codage d'origine enregistré pour ce profil appartient à une autre voiture (VIN différent). Rien n'a été écrit.	The original coding saved for this profile belongs to another car (different VIN). Nothing was written.	Die für dieses Profil gespeicherte Originalcodierung gehört zu einem anderen Auto (andere FIN). Nichts wurde geschrieben.	Исходное кодирование этого профиля относится к другому автомобилю (другой VIN). Ничего не записано.	La codificación original guardada para este perfil pertenece a otro coche (VIN distinto). No se ha escrito nada.
-Liaison avec le boîtier perdue pendant le codage. Relisez le codage avant de réessayer.	Link with the adapter lost during coding. Read the coding again before retrying.	Verbindung zum Adapter während des Codierens verloren. Codierung vor einem neuen Versuch erneut lesen.	Связь с адаптером потеряна во время кодирования. Перечитайте кодирование перед повтором.	Conexión con el adaptador perdida durante la codificación. Vuelve a leerla antes de reintentar.
-Codage appliqué. Coupez puis remettez le contact pour le prendre en compte.	Coding applied. Switch the ignition off and on again for it to take effect.	Codierung übernommen. Zündung aus- und wieder einschalten, damit sie wirksam wird.	Кодирование применено. Выключите и снова включите зажигание.	Codificación aplicada. Quita y vuelve a dar el contacto para que surta efecto.
-Restauration du codage d'origine…	Restoring the original coding…	Originalcodierung wird wiederhergestellt…	Восстановление исходного кодирования…	Restaurando la codificación original…
-VIN illisible : restauration refusée, CarDeck ne peut pas vérifier qu'il s'agit de la même voiture.	VIN unreadable: restore refused, CarDeck cannot check that it is the same car.	FIN nicht lesbar: Wiederherstellung abgelehnt, CarDeck kann nicht prüfen, ob es dasselbe Auto ist.	VIN не читается: восстановление отклонено, CarDeck не может проверить, что это тот же автомобиль.	VIN ilegible: restauración rechazada, CarDeck no puede comprobar que sea el mismo coche.
-Ce codage d'origine n'a pas été lu sur cette voiture (VIN différent ou inconnu) : restauration refusée.	This original coding was not read on this car (different or unknown VIN): restore refused.	Diese Originalcodierung wurde nicht an diesem Auto gelesen (andere oder unbekannte FIN): Wiederherstellung abgelehnt.	Это исходное кодирование считано не с этого автомобиля (другой или неизвестный VIN): восстановление отклонено.	Esta codificación original no se leyó en este coche (VIN distinto o desconocido): restauración rechazada.
-Liaison avec le boîtier perdue pendant la restauration.	Link with the adapter lost during the restore.	Verbindung zum Adapter während der Wiederherstellung verloren.	Связь с адаптером потеряна во время восстановления.	Conexión con el adaptador perdida durante la restauración.
-Codage d'origine restauré. Coupez puis remettez le contact.	Original coding restored. Switch the ignition off and on again.	Originalcodierung wiederhergestellt. Zündung aus- und wieder einschalten.	Исходное кодирование восстановлено. Выключите и снова включите зажигание.	Codificación original restaurada. Quita y vuelve a dar el contacto.
 Sauvegarde en cours…	Backing up…	Sicherung läuft…	Резервное копирование…	Haciendo copia de seguridad…
 Fichier inaccessible	File not accessible	Datei nicht zugänglich	Файл недоступен	Archivo inaccesible
 en clair	unencrypted	unverschlüsselt	без шифрования	sin cifrar
@@ -83,18 +67,6 @@ Boîte de vitesses	Gearbox	Getriebe	Коробка передач	Caja de cambio
 {} km/h	{} km/h	{} km/h	{} км/ч	{} km/h
 Effacement OBD (04) : 	OBD clearing (04): 	OBD-Löschen (04): 	Стирание OBD (04): 	Borrado OBD (04): 
 refusé ou pas de réponse	refused or no answer	abgelehnt oder keine Antwort	отказ или нет ответа	rechazado o sin respuesta
-Le module n'a pas donné de réponse définitive	The module did not give a final answer	Das Modul hat keine endgültige Antwort gegeben	Модуль не дал окончательного ответа	El módulo no dio una respuesta definitiva
-Refus du module : 	Refused by the module: 	Vom Modul abgelehnt: 	Отказ модуля: 	Rechazo del módulo: 
-Réponse inattendue du module	Unexpected answer from the module	Unerwartete Antwort des Moduls	Неожиданный ответ модуля	Respuesta inesperada del módulo
-Le module ne répond pas	The module does not answer	Das Modul antwortet nicht	Модуль не отвечает	El módulo no responde
-Ce module exige un accès sécurisé dont l'algorithme n'est pas encore intégré	This module requires secure access whose algorithm is not integrated yet	Dieses Modul verlangt einen gesicherten Zugang, dessen Algorithmus noch nicht integriert ist	Модуль требует защищённого доступа, алгоритм которого ещё не внедрён	Este módulo exige un acceso seguro cuyo algoritmo aún no está integrado
-Bloc de données trop long	Data block too long	Datenblock zu lang	Блок данных слишком длинный	Bloque de datos demasiado largo
-Le module refuse l'écriture longue	The module refuses the long write	Das Modul lehnt das lange Schreiben ab	Модуль отклоняет длинную запись	El módulo rechaza la escritura larga
-Le module n'a pas autorisé la suite de l'écriture	The module did not allow the rest of the write	Das Modul hat den Rest des Schreibvorgangs nicht erlaubt	Модуль не разрешил продолжение записи	El módulo no autorizó el resto de la escritura
-Pas de confirmation d'écriture du module	No write confirmation from the module	Keine Schreibbestätigung vom Modul	Нет подтверждения записи от модуля	Sin confirmación de escritura del módulo
-Le module est occupé et a suspendu l'écriture longue, réessayez	The module is busy and suspended the long write, try again	Das Modul ist beschäftigt und hat das lange Schreiben unterbrochen, erneut versuchen	Модуль занят и приостановил длинную запись, повторите	El módulo está ocupado y ha suspendido la escritura larga, reinténtalo
-Le module refuse l'écriture longue (dépassement)	The module refuses the long write (overflow)	Das Modul lehnt das lange Schreiben ab (Überlauf)	Модуль отклоняет длинную запись (переполнение)	El módulo rechaza la escritura larga (desbordamiento)
-Réponse inattendue du module pendant l'écriture longue	Unexpected answer from the module during the long write	Unerwartete Antwort des Moduls während des langen Schreibens	Неожиданный ответ модуля во время длинной записи	Respuesta inesperada del módulo durante la escritura larga
 Connexion impossible	Connection failed	Verbindung fehlgeschlagen	Не удалось подключиться	Conexión imposible
 Connexion perdue	Connection lost	Verbindung verloren	Связь потеряна	Conexión perdida
 Bluetooth indisponible sur ce téléphone	Bluetooth not available on this phone	Bluetooth auf diesem Telefon nicht verfügbar	Bluetooth недоступен на этом телефоне	Bluetooth no disponible en este teléfono
@@ -168,32 +140,10 @@ Adresse BMW 0x{} · {} trouvée(s)	BMW address 0x{} · {} found	BMW-Adresse 0x{}
 ✔ Aucun calculateur BMW	✔ No BMW ECU	✔ Kein BMW-Steuergerät	✔ Блоков BMW нет	✔ Ninguna centralita BMW
 ✔ {} calculateur(s) BMW	✔ {} BMW ECU(s)	✔ {} BMW-Steuergerät(e)	✔ Блоков BMW: {}	✔ {} centralita(s) BMW
 Aucun moteur BMW trouvé : étape sans objet	No BMW engine found: step not applicable	Kein BMW-Motor gefunden: Schritt entfällt	Двигатель BMW не найден: шаг пропущен	Ningún motor BMW encontrado: paso no aplicable
-Calculateurs Hyundai / Kia connus	Known Hyundai / Kia ECUs	Bekannte Hyundai/Kia-Steuergeräte	Известные блоки Hyundai / Kia	Centralitas conocidas de Hyundai / Kia
-Adresses Hyundai / Kia connues	Known Hyundai / Kia addresses	Bekannte Hyundai/Kia-Adressen	Известные адреса Hyundai / Kia	Direcciones conocidas de Hyundai / Kia
-Adresse connue Hyundai / Kia	Known Hyundai / Kia address	Bekannte Hyundai/Kia-Adresse	Известный адрес Hyundai / Kia	Dirección conocida de Hyundai / Kia
 Airbags	Airbags	Airbags	Подушки безопасности	Airbags
 Combiné d'instruments	Instrument cluster	Kombiinstrument	Щиток приборов	Cuadro de instrumentos
-Habitacle	Body control (cabin)	Innenraum (Karosserie)	Салон (кузов)	Habitáculo
-blocs et identifiants connus Hyundai / Kia	known Hyundai / Kia blocks and identifiers	bekannte Hyundai/Kia-Blöcke und -Kennungen	известные блоки и идентификаторы Hyundai / Kia	bloques e identificadores conocidos de Hyundai / Kia
-✔ {} calculateur(s) aux adresses Hyundai / Kia	✔ {} ECU(s) at Hyundai / Kia addresses	✔ {} Steuergerät(e) an Hyundai/Kia-Adressen	✔ Блоков по адресам Hyundai / Kia: {}	✔ {} centralita(s) en las direcciones de Hyundai / Kia
-📐 {} : {} (OBD : {})	📐 {}: {} (OBD: {})	📐 {}: {} (OBD: {})	📐 {}: {} (OBD: {})	📐 {}: {} (OBD: {})
-📐 {} : {} (bus 0x{})	📐 {}: {} (bus 0x{})	📐 {}: {} (Bus 0x{})	📐 {}: {} (шина 0x{})	📐 {}: {} (bus 0x{})
-📐 {} : {}	📐 {}: {}	📐 {}: {}	📐 {}: {}	📐 {}: {}
 {} tr/min	{} rpm	{} U/min	{} об/мин	{} rpm
 {} °C	{} °C	{} °C	{} °C	{} °C
-Régime de ralenti visé	Target idle speed	Soll-Leerlaufdrehzahl	Заданные обороты холостого хода	Régimen de ralentí objetivo
-Roue avant gauche	Front left wheel	Rad vorne links	Переднее левое колесо	Rueda delantera izquierda
-Roue avant droite	Front right wheel	Rad vorne rechts	Переднее правое колесо	Rueda delantera derecha
-Roue arrière gauche	Rear left wheel	Rad hinten links	Заднее левое колесо	Rueda trasera izquierda
-Roue arrière droite	Rear right wheel	Rad hinten rechts	Заднее правое колесо	Rueda trasera derecha
-Roue 1	Wheel 1	Rad 1	Колесо 1	Rueda 1
-Roue 2	Wheel 2	Rad 2	Колесо 2	Rueda 2
-Roue 3	Wheel 3	Rad 3	Колесо 3	Rueda 3
-Roue 4	Wheel 4	Rad 4	Колесо 4	Rueda 4
-Rapport engagé	Gear engaged	Eingelegter Gang	Включённая передача	Marcha engranada
-Temps depuis le démarrage	Time since start	Zeit seit Motorstart	Время с запуска	Tiempo desde el arranque
-Pédale d'accélérateur	Accelerator pedal	Gaspedal	Педаль газа	Pedal del acelerador
-Consommation instantanée	Instantaneous consumption	Momentanverbrauch	Мгновенный расход	Consumo instantáneo
 {} V	{} V	{} V	{} В	{} V
 {} L/h	{} L/h	{} l/h	{} л/ч	{} L/h
 kwp 3 octets	kwp 3 bytes	kwp 3 Bytes	kwp 3 байта	kwp 3 bytes
@@ -364,7 +314,6 @@ Calculateur 	ECU 	Steuergerät 	Блок 	Centralita
 Compteurs	Counters	Zähler	Счётчики	Contadores
 Carburant (litres, estimé)	Fuel (litres, estimated)	Kraftstoff (Liter, geschätzt)	Топливо (литры, оценка)	Combustible (litros, estimado)
 Essence	Petrol	Benzin	Бензин	Gasolina
-Le BCM (calculateur d'habitacle : vitres, verrouillage, clé) et le combiné d'instruments ne répondent à aucune demande de diagnostic, ni sur le CAN ni sur la ligne K (balayage complet du 19/10). Sans eux, impossible de lire ou modifier une option comme l'ouverture des vitres à la clé. Leurs informations restent lisibles de façon passive, sur le bus.	The BCM (cabin ECU: windows, locking, key) and the instrument cluster do not answer any diagnostic request, neither on CAN nor on the K-line (full scan of 19/10). Without them, an option such as opening the windows with the key cannot be read or changed. Their information remains readable passively, on the bus.	Das BCM (Innenraum-Steuergerät: Fenster, Verriegelung, Schlüssel) und das Kombiinstrument antworten auf keine Diagnoseanfrage, weder auf CAN noch auf der K-Leitung (vollständiger Scan vom 19.10.). Ohne sie lässt sich eine Option wie das Öffnen der Fenster per Schlüssel weder lesen noch ändern. Ihre Informationen bleiben passiv auf dem Bus lesbar.	BCM (блок салона: стёкла, замки, ключ) и щиток приборов не отвечают ни на один диагностический запрос ни по CAN, ни по K-линии (полное сканирование 19.10). Без них нельзя прочитать или изменить такую опцию, как открывание стёкол ключом. Их данные остаются доступными пассивно, на шине.	El BCM (centralita del habitáculo: ventanillas, cierre, llave) y el cuadro de instrumentos no responden a ninguna petición de diagnóstico, ni por CAN ni por la línea K (escaneo completo del 19/10). Sin ellos no se puede leer ni modificar una opción como abrir las ventanillas con la llave. Su información sigue siendo legible de forma pasiva, en el bus.
 moyenne des prix des trajets fusionnés	average price of the merged trips	Durchschnittspreis der zusammengeführten Fahrten	средняя цена объединённых поездок	precio medio de los trayectos fusionados
 GitHub a répondu {}	GitHub answered {}	GitHub hat {} geantwortet	GitHub ответил {}	GitHub ha respondido {}
 Cette version ne contient pas d'APK	This version contains no APK	Diese Version enthält keine APK	Эта версия не содержит APK	Esta versión no contiene APK
@@ -412,31 +361,10 @@ Pas de notes pour cette version.	No notes for this version.	Keine Hinweise zu di
 Code source et versions	Source code and versions	Quellcode und Versionen	Исходный код и версии	Código fuente y versiones
 Les versions publiées	Published versions	Veröffentlichte Versionen	Опубликованные версии	Versiones publicadas
 Cartes © contributeurs OpenStreetMap (osmdroid). Codes défaut OBD2 génériques SAE J2012, titres anglais en partie issus de dtc-database (licence MIT). Polices Google Sans Flex et Roboto Flex (SIL Open Font License 1.1). CarDeck lit les données du véhicule ; utilisez-la à l'arrêt, jamais en tenant le téléphone en conduisant.	Maps © OpenStreetMap contributors (osmdroid). Generic OBD2 fault codes SAE J2012, English titles partly from dtc-database (MIT licence). Google Sans Flex and Roboto Flex fonts (SIL Open Font License 1.1). CarDeck reads the vehicle's data; use it when stopped, never while holding the phone and driving.	Karten © OpenStreetMap-Mitwirkende (osmdroid). Generische OBD2-Fehlercodes SAE J2012, englische Titel teilweise aus dtc-database (MIT-Lizenz). Schriften Google Sans Flex und Roboto Flex (SIL Open Font License 1.1). CarDeck liest die Fahrzeugdaten; benutze es im Stand, nie mit dem Telefon in der Hand während der Fahrt.	Карты © участники OpenStreetMap (osmdroid). Общие коды неисправностей OBD2 SAE J2012, английские названия частично из dtc-database (лицензия MIT). Шрифты Google Sans Flex и Roboto Flex (SIL Open Font License 1.1). CarDeck читает данные автомобиля; пользуйтесь им на стоянке, никогда не держите телефон за рулём.	Mapas © colaboradores de OpenStreetMap (osmdroid). Códigos de avería OBD2 genéricos SAE J2012, títulos en inglés en parte de dtc-database (licencia MIT). Fuentes Google Sans Flex y Roboto Flex (SIL Open Font License 1.1). CarDeck lee los datos del vehículo; úsalo parado, nunca con el teléfono en la mano mientras conduces.
-Codage	Coding	Codierung	Кодирование	Codificación
-Le codage n'est pas possible	Coding is not possible	Codierung nicht möglich	Кодирование невозможно	La codificación no es posible
-Fonctions de codage à venir	Coding functions coming soon	Codierfunktionen folgen	Функции кодирования скоро появятся	Funciones de codificación próximamente
-Les fonctions de codage de la {} seront ajoutées avec les données du modèle (calculateurs, identifiants et valeurs).	Coding functions for the {} will be added with the model data (ECUs, identifiers and values).	Die Codierfunktionen für {} werden mit den Modelldaten (Steuergeräte, Kennungen und Werte) ergänzt.	Функции кодирования для {} будут добавлены вместе с данными модели (блоки, идентификаторы и значения).	Las funciones de codificación del {} se añadirán con los datos del modelo (centralitas, identificadores y valores).
-Ne coupez pas le contact et ne débranchez pas le boîtier.	Do not switch the ignition off or unplug the adapter.	Zündung nicht ausschalten und Adapter nicht abziehen.	Не выключайте зажигание и не отключайте адаптер.	No quites el contacto ni desconectes el adaptador.
-Connectez le boîtier OBD2 pour lire le codage.	Connect the OBD2 adapter to read the coding.	OBD2-Adapter verbinden, um die Codierung zu lesen.	Подключите OBD2-адаптер, чтобы прочитать кодирование.	Conecta el adaptador OBD2 para leer la codificación.
-Mettez le contact (moteur arrêté) puis lisez le codage actuel de la voiture.	Switch the ignition on (engine off), then read the car's current coding.	Zündung einschalten (Motor aus), dann die aktuelle Codierung des Autos lesen.	Включите зажигание (двигатель заглушен) и прочитайте текущее кодирование.	Da el contacto (motor apagado) y lee la codificación actual del coche.
-Codage lu. Choisissez les nouvelles valeurs puis appliquez.	Coding read. Choose the new values, then apply.	Codierung gelesen. Neue Werte wählen und übernehmen.	Кодирование прочитано. Выберите новые значения и примените.	Codificación leída. Elige los nuevos valores y aplica.
-Lire le codage	Read the coding	Codierung lesen	Прочитать кодирование	Leer la codificación
-Relire le codage	Read the coding again	Codierung erneut lesen	Перечитать кодирование	Volver a leer la codificación
 Se connecter au boîtier	Connect to the adapter	Mit dem Adapter verbinden	Подключиться к адаптеру	Conectar al adaptador
 Sauvegardes	Backups	Sicherungen	Резервные копии	Copias de seguridad
-Codage d'origine sauvegardé avant la première modification :	Original coding saved before the first change:	Originalcodierung vor der ersten Änderung gesichert:	Исходное кодирование сохранено до первого изменения:	Codificación original guardada antes del primer cambio:
-Restaurer le codage d'origine	Restore the original coding	Originalcodierung wiederherstellen	Восстановить исходное кодирование	Restaurar la codificación original
-Appliquer {} modification{}	Apply {} change{}	{1} Änderung(en) übernehmen	Применить изменения: {1}	Aplicar {1} cambio(s)
-Écrire le codage ?	Write the coding?	Codierung schreiben?	Записать кодирование?	¿Escribir la codificación?
-Module{} concerné{} : {}.\n\nLe codage d'origine est sauvegardé automatiquement et pourra être restauré. Contact mis, moteur arrêté, batterie chargée ; ne coupez pas le contact pendant l'écriture.	Module(s) concerned: {3}.\n\nThe original coding is saved automatically and can be restored. Ignition on, engine off, battery charged; do not switch the ignition off during the write.	Betroffene(s) Modul(e): {3}.\n\nDie Originalcodierung wird automatisch gesichert und kann wiederhergestellt werden. Zündung an, Motor aus, Batterie geladen; Zündung während des Schreibens nicht ausschalten.	Затронутые модули: {3}.\n\nИсходное кодирование сохраняется автоматически и может быть восстановлено. Зажигание включено, двигатель заглушен, АКБ заряжена; не выключайте зажигание во время записи.	Módulo(s) afectado(s): {3}.\n\nLa codificación original se guarda automáticamente y podrá restaurarse. Contacto puesto, motor apagado, batería cargada; no quites el contacto durante la escritura.
-Écrire	Write	Schreiben	Записать	Escribir
 Annuler	Cancel	Abbrechen	Отмена	Cancelar
-Restaurer le codage d'origine ?	Restore the original coding?	Originalcodierung wiederherstellen?	Восстановить исходное кодирование?	¿Restaurar la codificación original?
-Toutes les modifications de codage faites avec CarDeck sur ce véhicule seront annulées.	All coding changes made with CarDeck on this vehicle will be undone.	Alle mit CarDeck an diesem Fahrzeug vorgenommenen Codieränderungen werden rückgängig gemacht.	Все изменения кодирования, сделанные CarDeck на этом автомобиле, будут отменены.	Se desharán todos los cambios de codificación hechos con CarDeck en este vehículo.
 Restaurer	Restore	Wiederherstellen	Восстановить	Restaurar
-Valeur actuelle : non lue	Current value: not read	Aktueller Wert: nicht gelesen	Текущее значение: не прочитано	Valor actual: no leído
-Valeur actuelle : 0x{} (non répertoriée)	Current value: 0x{} (not listed)	Aktueller Wert: 0x{} (nicht aufgeführt)	Текущее значение: 0x{} (нет в списке)	Valor actual: 0x{} (no registrado)
- (actuel)	 (current)	 (aktuell)	 (текущее)	 (actual)
 Aucun boîtier	No adapter	Kein Adapter	Нет адаптера	Sin adaptador
 Connecté	Connected	Verbunden	Подключено	Conectado
 Hors ligne	Offline	Offline	Не в сети	Desconectado
@@ -496,7 +424,7 @@ Codes OBD classiques (moteur, voyant, données figées) · quelques secondes	Sta
   Nouveau scan	  New scan	  Neuer Scan	  Новое сканирование	  Nuevo escaneo
   Effacement…	  Clearing…	  Löschen…	  Стирание…	  Borrando…
   Effacer les défauts	  Clear the faults	  Fehler löschen	  Стереть неисправности	  Borrar las averías
-{} : lecture seule, sauf l'effacement des codes défaut quand vous le demandez.	{}: read-only, except clearing fault codes when you ask for it.	{}: nur lesen, außer dem Löschen der Fehlercodes auf deinen Wunsch.	{}: только чтение, кроме стирания кодов по вашему запросу.	{}: solo lectura, salvo el borrado de los códigos de avería cuando lo pidas.
+Lecture seule : rien n'est écrit dans la voiture, sauf l'effacement des codes défaut quand vous le demandez.	Read-only: nothing is written to the car, except clearing fault codes when you ask for it.	Nur lesen: Es wird nichts ins Auto geschrieben, außer dem Löschen der Fehlercodes auf Ihren Wunsch.	Только чтение: в автомобиль ничего не записывается, кроме стирания кодов неисправностей по вашему запросу.	Solo lectura: no se escribe nada en el coche, salvo el borrado de los códigos de avería cuando lo pida.
 Scanner	Scan	Scannen	Сканировать	Escanear
 Temp. moteur	Engine temp.	Motortemp.	Темп. двигателя	Temp. del motor
 Charge	Load	Last	Нагрузка	Carga
@@ -1533,7 +1461,6 @@ Tester la connexion	Test the connection	Verbindung testen	Проверить п�
 Oublier	Forget	Vergessen	Забыть	Olvidar
 Sauvegardes du serveur	Server backups	Sicherungen auf dem Server	Копии на сервере	Copias del servidor
 Aucune sauvegarde sur le serveur pour l'instant.	No backup on the server yet.	Noch keine Sicherung auf dem Server.	На сервере пока нет копий.	Aún no hay ninguna copia en el servidor.
-Les codages d'origine ne sont pas repris depuis ce fichier.	Original codings are not restored from this file.	Originalcodierungen werden aus dieser Datei nicht übernommen.	Исходные кодирования из этого файла не восстанавливаются.	Las codificaciones originales no se recuperan desde este archivo.
 Sauvegarde protégée par un mot de passe ou liée à un appareil (CarDeck 0.2 à 0.7) : ces protections ne sont plus prises en charge	Backup protected by a password or tied to a device (CarDeck 0.2 to 0.7): these protections are no longer supported	Mit Passwort geschützte oder an ein Gerät gebundene Sicherung (CarDeck 0.2 bis 0.7): diese Schutzarten werden nicht mehr unterstützt	Копия защищена паролем или привязана к устройству (CarDeck 0.2–0.7): эти способы защиты больше не поддерживаются	Copia protegida con contraseña o vinculada a un dispositivo (CarDeck 0.2 a 0.7): estas protecciones ya no son compatibles
 Serveur enregistré	Server saved	Server gespeichert	Сервер сохранён	Servidor guardado
 Serveur oublié	Server forgotten	Server vergessen	Сервер забыт	Servidor olvidado

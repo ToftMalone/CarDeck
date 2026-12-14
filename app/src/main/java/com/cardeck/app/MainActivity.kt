@@ -59,7 +59,6 @@ import androidx.compose.ui.util.lerp
 import com.cardeck.app.screens.AboutScreen
 import com.cardeck.app.screens.AddVehicleScreen
 import com.cardeck.app.screens.ChangelogScreen
-import com.cardeck.app.screens.CodingScreen
 import com.cardeck.app.screens.DashboardScreen
 import com.cardeck.app.screens.DiagScreen
 import com.cardeck.app.screens.DtcDetailScreen
@@ -145,7 +144,7 @@ fun sectionOf(s: Screen): Section? = when (s) {
     Screen.ObdData -> Section.Obd
     Screen.Explorer -> Section.Explorer
     Screen.Perf -> Section.Perf
-    Screen.Diag, is Screen.Dtc, Screen.Coding -> Section.Diag
+    Screen.Diag, is Screen.Dtc -> Section.Diag
     Screen.Trips, is Screen.Trip -> Section.Trips
     Screen.Settings, Screen.Changelog, Screen.About, is Screen.EditVehicle -> Section.Settings
     is Screen.ChangeModel -> Section.Adapter
@@ -340,7 +339,6 @@ private fun ScreenContent(vm: AppViewModel, screen: Screen) {
         Screen.Trips -> TripsScreen(vm)
         is Screen.Trip -> TripDetailScreen(vm, screen.id)
         Screen.Settings -> SettingsScreen(vm)
-        Screen.Coding -> CodingScreen(vm)
         Screen.ObdData -> ObdDataScreen(vm)
         Screen.Changelog -> ChangelogScreen(vm)
         Screen.About -> AboutScreen(vm)

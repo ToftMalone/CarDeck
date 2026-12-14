@@ -70,18 +70,10 @@ data class VehicleTemplate(
     val protocol: String,
     /** PIDs spécifiques au véhicule, affichés au tableau de bord. */
     val pids: List<PidDef>,
-    /** Réglages de codage disponibles pour ce modèle. */
-    val codings: List<CodingDef> = emptyList(),
-    /** Calcul de la clé SecurityAccess (niveau, graine) → clé, si un module l'exige. */
-    val securityKey: ((Int, IntArray) -> IntArray)? = null,
     /** Protocole imposé à l'ELM327 (ATSP), connu pour ce modèle : évite la recherche automatique. */
     val elmProtocol: String? = null,
-    /** Lecture seule : seuls les services de lecture sont envoyés, plus l'effacement des codes défaut quand l'utilisateur le demande (jamais d'écriture). */
-    val readOnly: Boolean = false,
     /** Commandes AT propres au modèle, envoyées après l'initialisation (contrôle de flux…). */
     val elmInit: List<String> = emptyList(),
-    /** Raison pour laquelle le codage est impossible sur ce modèle (null = pas encore de fonctions, ou codage disponible). */
-    val codingImpossible: String? = null,
     /** Calculateurs connus du modèle : le diagnostic les interroge tous, y compris hors du protocole OBD de la voiture. */
     val ecus: List<KnownEcu> = emptyList(),
 ) {
@@ -132,11 +124,6 @@ val SWIFT_SPORT_ZC33S = VehicleTemplate(
     defaultFuel = FuelType.SP98,
     protocol = "ISO 15765-4 CAN 11 bits 500 kb/s",
     elmProtocol = "6",
-    // Rétro-ingénierie ZC33S : lecture seule (liste blanche des services de lecture), sauf l'effacement des codes défaut demandé.
-    readOnly = true,
-    codingImpossible = "Le BCM (calculateur d'habitacle : vitres, verrouillage, clé) et le combiné d'instruments ne répondent à aucune demande " +
-        "de diagnostic, ni sur le CAN ni sur la ligne K (balayage complet du 19/10). Sans eux, impossible de lire ou modifier une option " +
-        "comme l'ouverture des vitres à la clé. Leurs informations restent lisibles de façon passive, sur le bus.",
     // Contrôle de flux vers le moteur, 5 ms entre trames : sans cela les longs blocs saturent le Bluetooth (BUFFER FULL).
     elmInit = listOf("ATFCSH7E0", "ATFCSD300005", "ATFCSM1"),
     pids = listOf(
@@ -147,8 +134,6 @@ val SWIFT_SPORT_ZC33S = VehicleTemplate(
             min = 20.0, max = 150.0, slow = true, size = 9, category = "Températures",
         ) { it[8] - 40.0 },
     ) + SWIFT_BUS,
-    // Fonctions de codage Swift Sport à intégrer (données à fournir).
-    codings = emptyList(),
 )
 
 /** Modèles avec un profil dédié (données constructeur, protocole connu, calculateurs relevés…). */
@@ -168,7 +153,7 @@ fun pidById(id: String): PidDef? = DEDICATED.flatMap { it.pids }.find { it.id ==
  */
 val UNKNOWN_TEMPLATE = VehicleTemplate(
     id = "modele-inconnu", brand = "Modèle inconnu", model = "", code = "", engine = "", power = "", fuel = "",
-    protocol = "OBD2 · protocole détecté automatiquement", pids = emptyList(), readOnly = true,
+    protocol = "OBD2 · protocole détecté automatiquement", pids = emptyList(),
 )
 
 fun templateById(id: String): VehicleTemplate = byId[id] ?: UNKNOWN_TEMPLATE

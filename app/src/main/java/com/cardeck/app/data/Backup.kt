@@ -12,8 +12,7 @@ import java.util.zip.GZIPOutputStream
 
 /**
  * Sauvegarde complète de l'application (véhicules, trajets, diagnostics, préférences), protégée au choix de l'utilisateur
- * ([BackupLock]) : en clair ou chiffrée par CarDeck. Les codages d'origine n'y figurent pas : réécrits tels quels dans la
- * voiture, ils ne doivent venir que de la voiture elle-même (un fichier peut avoir été fabriqué par un tiers).
+ * ([BackupLock]) : en clair ou chiffrée par CarDeck.
  */
 object Backup {
     private const val FORMAT = 1
@@ -61,7 +60,6 @@ object Backup {
 
     /**
      * Remplace toutes les données par celles de la sauvegarde ; rien n'est modifié si elle est invalide ou endommagée.
-     * Les codages d'origine enregistrés sont effacés avec les véhicules, et jamais repris d'un fichier (voir [Backup]).
      */
     fun read(ctx: Context, repo: Repo, input: InputStream, personal: ByteArray? = null): Summary {
         val plain = BackupCrypto.decrypt(input, legacyKeys(), personal)
@@ -76,13 +74,11 @@ object Backup {
             val db = repo.sql
             db.beginTransaction()
             try {
-                db.delete("coding_backups", null, null)
                 TABLES.asReversed().forEach { db.delete(it, null, null) }
                 repeat(count(d, 64)) {
                     val table = d.readUTF()
                     val cols = (0 until count(d, 256)).map { d.readUTF() }
-                    // Colonnes inconnues de ce schéma (sauvegarde plus ancienne ou table retirée) : ignorées, comme les
-                    // codages d'origine des sauvegardes de CarDeck 0.2 à 0.7.
+                    // Colonnes et tables inconnues de ce schéma (sauvegarde plus ancienne, table retirée) : ignorées.
                     val known = if (table in TABLES) db.rawQuery("PRAGMA table_info($table)", null).use { c -> buildSet { while (c.moveToNext()) add(c.getString(1)) } } else emptySet()
                     val keep = cols.indices.filter { cols[it] in known }
                     val stmt = if (keep.isEmpty()) null else db.compileStatement(

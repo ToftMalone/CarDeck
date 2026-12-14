@@ -375,8 +375,8 @@ private fun DiagActions(vm: AppViewModel, v: com.cardeck.app.data.VehicleProfile
                 T(if (vm.clearing) "  Effacement…" else "  Effacer les défauts", 14, c.oe, 500)
             }
         }
-        // Modèle en lecture seule : rien n'est écrit dans la voiture, à part l'effacement des codes demandé ici.
-        if (v.template.readOnly) T("${v.template.model} : lecture seule, sauf l'effacement des codes défaut quand vous le demandez.", 12, c.onv, lineHeight = 16)
+        // Lecture seule pour toutes les voitures : rien n'est écrit, à part l'effacement des codes demandé ici.
+        T("Lecture seule : rien n'est écrit dans la voiture, sauf l'effacement des codes défaut quand vous le demandez.", 12, c.onv, lineHeight = 16)
         if (!connected) ConnectAction(vm, v.adapter != null)
     }
 }

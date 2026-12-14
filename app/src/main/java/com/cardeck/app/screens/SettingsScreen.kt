@@ -510,7 +510,6 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
                 )
                 if (req.needsKey) T("Ce téléphone n'a pas la clé de cette sauvegarde : choisissez son fichier-clé pour continuer.", 14, c.on, lineHeight = 20)
                 T("Toutes les données actuelles (véhicules, trajets, diagnostics, réglages) seront remplacées par celles de la sauvegarde.", 14, c.onv, lineHeight = 20)
-                T("Les codages d'origine ne sont pas repris depuis ce fichier.", 12, c.onv, lineHeight = 16)
                 vm.backupBusy?.let { T(it, 13, c.p) }
             }
         },

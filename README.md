@@ -128,9 +128,7 @@ All your data (vehicles, trips, diagnoses, settings) can be backed up to a file 
 
 A modified or damaged encrypted file is rejected on restore. Backups **encrypted by CarDeck** (CarDeck 0.1 to 0.18, with a key
 shared by every installation) can still be restored, but this protection is no longer offered for new backups. Backups protected by a password or tied to a device (CarDeck 0.2 to 0.7)
-are no longer supported. **Original codings** are never backed up or restored from a file: they are written back to the car as they
-are, so they must only come from the car itself (a file could have been forged by someone else). CarDeck doesn't use Android's
-automatic backup (Google Drive) for your data.
+are no longer supported. CarDeck doesn't use Android's automatic backup (Google Drive) for your data.
 
 #### 🗄️ SMB server (NAS, PC, router)
 **Settings → Backup → SMB server**: enter the server (name or IP address), the **share**, the **folder** (`CarDeck` by default) and your
@@ -184,13 +182,11 @@ CarDeck works with an **ELM327** adapter over **classic Bluetooth**, **Bluetooth
 
 ## Respect for your car and your data
 
-- 🔒 On every car without coding features (the Swift Sport included), CarDeck is **read-only**: it looks, it writes nothing to the car,
-  apart from clearing fault codes when you ask (no coding, no writing, no unlocking).
+- 🔒 On every car, CarDeck is **read-only**: it looks, it writes nothing to the car, apart from clearing fault codes when you ask
+  (no coding, no writing, no unlocking).
 - 📍 Trips and diagnoses stay **on your phone**. The only things that leave it: the fuel price request (with the trip's arrival
   position, rounded to the kilometre), OpenStreetMap tiles and the update check.
 - 🔐 Your backups are **encrypted with your own key**, or plain if you want, in a file or on your own SMB server.
-- 🛡️ On cars that support coding, the **original coding** is saved with the car's serial number (VIN): CarDeck refuses to write it
-  back to another car, and reads each setting again right before writing it.
 - 🔄 Updates are offered at launch and can be installed from **Settings → App**, where you'll also find the changelog.
 
 ## Install
