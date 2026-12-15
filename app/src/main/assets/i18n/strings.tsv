@@ -545,7 +545,6 @@ Remplace toutes les données actuelles	Replaces all current data	Ersetzt alle ak
 Protéger la sauvegarde	Protect the backup	Sicherung schützen	Защита копии	Proteger la copia
 Sans protection	No protection	Ohne Schutz	Без защиты	Sin protección
 Mot de passe	Password	Passwort	Пароль	Contraseña
-Choisir l'emplacement	Choose the location	Speicherort wählen	Выбрать место	Elegir la ubicación
 Moyen	Medium	Mittel	Средний	Media
 Restaurer cette sauvegarde ?	Restore this backup?	Diese Sicherung wiederherstellen?	Восстановить эту копию?	¿Restaurar esta copia?
 🔓 Sauvegarde en clair (sans protection).	🔓 Unencrypted backup (no protection).	🔓 Unverschlüsselte Sicherung (ohne Schutz).	🔓 Копия без шифрования (без защиты).	🔓 Copia sin cifrar (sin protección).
@@ -1430,13 +1429,31 @@ admission {} °C	intake {} °C	Ansaugluft {} °C	впуск {} °C	admisión {} 
 {} m	{} m	{} m	{} м	{} m
 Rétro-ingénié	Reverse-engineered	Reverse-Engineered	Реверс-инжиниринг выполнен	Ingeniería inversa hecha
 Véhicule rétro-ingénié : données constructeur décodées par CarDeck, en plus des données OBD2 standard. {}.	Reverse-engineered vehicle: manufacturer data decoded by CarDeck, in addition to standard OBD2 data. {}.	Reverse-Engineered-Fahrzeug: von CarDeck entschlüsselte Herstellerdaten zusätzlich zu den Standard-OBD2-Daten. {}.	Автомобиль с выполненным реверс-инжинирингом: данные производителя, расшифрованные CarDeck, в дополнение к стандартным данным OBD2. {}.	Vehículo con ingeniería inversa hecha: datos del fabricante descifrados por CarDeck, además de los datos OBD2 estándar. {}.
-Véhicules, trajets, diagnostics et réglages, dans un fichier	Vehicles, trips, diagnoses and settings, in a file	Fahrzeuge, Fahrten, Diagnosen und Einstellungen in einer Datei	Автомобили, поездки, диагностики и настройки в одном файле	Vehículos, trayectos, diagnósticos y ajustes, en un archivo
 Serveur SMB	SMB server	SMB-Server	SMB-сервер	Servidor SMB
-Sauvegarder sur un NAS ou un PC du réseau (partage Windows / Samba)	Back up to a NAS or a PC on the network (Windows / Samba share)	Auf einem NAS oder PC im Netzwerk sichern (Windows- / Samba-Freigabe)	Копировать на NAS или ПК в сети (общая папка Windows / Samba)	Copia en un NAS o un PC de la red (recurso compartido Windows / Samba)
-Sauvegarder sur le serveur	Back up to the server	Auf dem Server sichern	Сохранить на сервер	Guardar en el servidor
-Restaurer depuis le serveur	Restore from the server	Vom Server wiederherstellen	Восстановить с сервера	Restaurar desde el servidor
-Choisir une sauvegarde du serveur	Choose a backup from the server	Eine Sicherung vom Server wählen	Выбрать копию на сервере	Elegir una copia del servidor
-Envoyer sur le serveur	Send to the server	An den Server senden	Отправить на сервер	Enviar al servidor
+Emplacement des sauvegardes	Backup location	Speicherort der Sicherungen	Место резервных копий	Ubicación de las copias
+Le dossier n'est plus accessible : choisissez-le à nouveau	The folder is no longer accessible: choose it again	Der Ordner ist nicht mehr zugänglich: Wählen Sie ihn erneut	Папка больше недоступна: выберите её снова	La carpeta ya no es accesible: elíjala de nuevo
+À choisir : un dossier du téléphone ou un serveur du réseau (NAS, PC)	To choose: a folder on the phone or a network server (NAS, PC)	Zu wählen: ein Ordner auf dem Telefon oder ein Netzwerkserver (NAS, PC)	Выберите: папку на телефоне или сетевой сервер (NAS, ПК)	Por elegir: una carpeta del teléfono o un servidor de la red (NAS, PC)
+Véhicules, trajets, diagnostics et réglages	Vehicles, trips, diagnoses and settings	Fahrzeuge, Fahrten, Diagnosen und Einstellungen	Автомобили, поездки, диагностика и настройки	Vehículos, trayectos, diagnósticos y ajustes
+Sauvegarder	Back up	Sichern	Сохранить	Guardar
+Les sauvegardes y sont enregistrées, et la restauration y retrouve la liste des sauvegardes.	Backups are saved there, and restoring lists the backups found there.	Sicherungen werden dort gespeichert, und die Wiederherstellung zeigt die dort gefundenen Sicherungen.	Копии сохраняются туда, а при восстановлении показывается список найденных там копий.	Las copias se guardan allí, y la restauración muestra las copias que encuentra allí.
+Dossier du téléphone	Folder on the phone	Ordner auf dem Telefon	Папка на телефоне	Carpeta del teléfono
+« {} » · toucher pour choisir un autre dossier	“{}” · tap to choose another folder	„{}“ · tippen, um einen anderen Ordner zu wählen	«{}» · нажмите, чтобы выбрать другую папку	«{}» · toque para elegir otra carpeta
+Choisir un dossier : mémoire du téléphone, carte SD ou clé USB	Choose a folder: phone storage, SD card or USB drive	Ordner wählen: Telefonspeicher, SD-Karte oder USB-Stick	Выберите папку: память телефона, SD-карта или USB-накопитель	Elija una carpeta: memoria del teléfono, tarjeta SD o memoria USB
+Serveur du réseau (SMB)	Network server (SMB)	Netzwerkserver (SMB)	Сетевой сервер (SMB)	Servidor de la red (SMB)
+{} · toucher pour modifier	{} · tap to edit	{} · tippen zum Bearbeiten	{} · нажмите, чтобы изменить	{} · toque para modificar
+Un NAS ou un PC du réseau (partage Windows / Samba)	A NAS or a PC on the network (Windows / Samba share)	Ein NAS oder PC im Netzwerk (Windows-/Samba-Freigabe)	NAS или ПК в сети (общая папка Windows / Samba)	Un NAS o un PC de la red (recurso compartido Windows / Samba)
+Aucune sauvegarde à cet emplacement pour l'instant.	No backup at this location yet.	Noch keine Sicherung an diesem Ort.	В этом месте пока нет копий.	Aún no hay ninguna copia en esta ubicación.
+Autre fichier…	Other file…	Andere Datei…	Другой файл…	Otro archivo…
+Dossier « {} »	Folder “{}”	Ordner „{}“	Папка «{}»	Carpeta «{}»
+Serveur {}	Server {}	Server {}	Сервер {}	Servidor {}
+Les sauvegardes iront dans « {} »	Backups will go to “{}”	Sicherungen werden in „{}“ gespeichert	Копии будут сохраняться в «{}»	Las copias irán a «{}»
+Ce dossier ne peut pas être utilisé : {}	This folder can't be used: {}	Dieser Ordner kann nicht verwendet werden: {}	Эту папку нельзя использовать: {}	No se puede usar esta carpeta: {}
+Sauvegarde impossible dans ce dossier : {}	Backup to this folder failed: {}	Sicherung in diesen Ordner fehlgeschlagen: {}	Не удалось сохранить в эту папку: {}	No se pudo guardar en esta carpeta: {}
+Dossier inaccessible : {}	Folder not accessible: {}	Ordner nicht zugänglich: {}	Папка недоступна: {}	Carpeta inaccesible: {}
+Dossier inaccessible	Folder not accessible	Ordner nicht zugänglich	Папка недоступна	Carpeta inaccesible
+Création du fichier impossible dans ce dossier	Can't create the file in this folder	Datei kann in diesem Ordner nicht erstellt werden	Не удалось создать файл в этой папке	No se puede crear el archivo en esta carpeta
+Aucun serveur réglé	No server set up	Kein Server eingerichtet	Сервер не настроен	Ningún servidor configurado
+Aucun dossier choisi	No folder chosen	Kein Ordner gewählt	Папка не выбрана	Ninguna carpeta elegida
 Un NAS, un PC ou une box avec un partage de fichiers (SMB). Le téléphone doit être sur le même réseau, en Wi-Fi ou par VPN. Les échanges sont signés et le mot de passe est gardé chiffré sur ce téléphone, jamais dans les sauvegardes.	A NAS, a PC or a box with a file share (SMB). The phone must be on the same network, over Wi-Fi or VPN. Exchanges are signed and the password is kept encrypted on this phone, never in backups.	Ein NAS, PC oder eine Box mit Dateifreigabe (SMB). Das Telefon muss im selben Netzwerk sein, per WLAN oder VPN. Der Austausch ist signiert und das Passwort wird verschlüsselt auf diesem Telefon gespeichert, nie in Sicherungen.	NAS, ПК или роутер с общей папкой (SMB). Телефон должен быть в той же сети — по Wi-Fi или VPN. Обмен подписывается, а пароль хранится на телефоне в зашифрованном виде и никогда не попадает в резервные копии.	Un NAS, un PC o un router con un recurso compartido (SMB). El teléfono debe estar en la misma red, por Wi-Fi o VPN. Los intercambios van firmados y la contraseña se guarda cifrada en este teléfono, nunca en las copias.
 Serveur (nom ou adresse IP)	Server (name or IP address)	Server (Name oder IP-Adresse)	Сервер (имя или IP-адрес)	Servidor (nombre o dirección IP)
 Partage	Share	Freigabe	Общая папка	Recurso compartido
@@ -1448,7 +1465,6 @@ Domaine (facultatif)	Domain (optional)	Domäne (optional)	Домен (необя
 Essai de connexion…	Testing the connection…	Verbindung wird getestet…	Проверка подключения…	Probando la conexión…
 Tester la connexion	Test the connection	Verbindung testen	Проверить подключение	Probar la conexión
 Oublier	Forget	Vergessen	Забыть	Olvidar
-Sauvegardes du serveur	Server backups	Sicherungen auf dem Server	Копии на сервере	Copias del servidor
 Aucune sauvegarde sur le serveur pour l'instant.	No backup on the server yet.	Noch keine Sicherung auf dem Server.	На сервере пока нет копий.	Aún no hay ninguna copia en el servidor.
 Sauvegarde d'une ancienne version de CarDeck (0.1 à 0.18) : ce format n'est plus pris en charge	Backup from an old version of CarDeck (0.1 to 0.18): this format is no longer supported	Sicherung aus einer alten CarDeck-Version (0.1 bis 0.18): dieses Format wird nicht mehr unterstützt	Копия из старой версии CarDeck (0.1–0.18): этот формат больше не поддерживается	Copia de una versión antigua de CarDeck (0.1 a 0.18): este formato ya no es compatible
 Serveur enregistré	Server saved	Server gespeichert	Сервер сохранён	Servidor guardado
@@ -1568,7 +1584,6 @@ Sauvegarde chiffrée avec une clé personnelle : son fichier-clé est nécessair
 Au moment de sauvegarder, vous choisissez la protection : chiffrée avec votre clé, ou aucune.	When backing up, you choose the protection: encrypted with your key, or none.	Beim Sichern wählst du den Schutz: mit deinem Schlüssel verschlüsselt oder keiner.	При сохранении вы выбираете защиту: шифрование вашим ключом или без защиты.	Al hacer la copia eliges la protección: cifrada con tu clave, o ninguna.
 Chiffrée (AES-256) avec votre clé personnelle, sans mot de passe. Votre clé n'existe pas encore : elle sera créée maintenant, une seule fois, et vous enregistrerez son fichier-clé. Gardez-le à part de vos sauvegardes.	Encrypted (AES-256) with your personal key, without password. Your key does not exist yet: it will be created now, once only, and you will save its key file. Keep it apart from your backups.	Verschlüsselt (AES-256) mit deinem persönlichen Schlüssel, ohne Passwort. Dein Schlüssel existiert noch nicht: Er wird jetzt erstellt, nur einmal, und du speicherst seine Schlüsseldatei. Bewahre sie getrennt von deinen Sicherungen auf.	Шифрование (AES-256) вашим личным ключом, без пароля. Ключа ещё нет: он будет создан сейчас, один раз, и вы сохраните его файл ключа. Храните его отдельно от резервных копий.	Cifrada (AES-256) con tu clave personal, sin contraseña. Tu clave aún no existe: se creará ahora, una sola vez, y guardarás su archivo de clave. Guárdalo aparte de tus copias.
 Créer ma clé	Create my key	Meinen Schlüssel erstellen	Создать мой ключ	Crear mi clave
-Sauvegarde interrompue : relancez-la	Backup interrupted: please start it again	Sicherung unterbrochen: starte sie erneut	Резервное копирование прервано: запустите его снова	Copia de seguridad interrumpida: vuelve a iniciarla
 Création de la clé interrompue : relancez-la	Key creation interrupted: please start it again	Schlüsselerstellung unterbrochen: starte sie erneut	Создание ключа прервано: запустите его снова	Creación de la clave interrumpida: vuelve a iniciarla
 Enregistrement de la clé impossible sur ce téléphone	Could not save the key on this phone	Schlüssel konnte auf diesem Telefon nicht gespeichert werden	Не удалось сохранить ключ на этом телефоне	No se pudo guardar la clave en este teléfono
 Enregistrement de la clé impossible	Could not save the key	Schlüssel konnte nicht gespeichert werden	Не удалось сохранить ключ	No se pudo guardar la clave

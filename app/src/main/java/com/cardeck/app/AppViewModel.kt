@@ -648,27 +648,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Nom proposé pour le fichier de sauvegarde. */
     fun backupName(): String = "CarDeck-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.FRANCE).format(java.util.Date()) + ".cdbak"
 
-    /**
-     * Sauvegarde dans le fichier créé par le sélecteur d'emplacement. [mode] : protection choisie (MODE_KEY ou MODE_PLAIN), gardée
-     * par l'écran pendant le choix (elle survit à sa recréation) ; null si elle a été perdue. Sans protection utilisable, le fichier
-     * vide est supprimé et la sauvegarde est à relancer (jamais d'abandon silencieux).
-     */
-    fun backupToFile(uri: android.net.Uri, mode: Int?) {
-        viewModelScope.launch {
-            val lock = when (mode) {
-                com.cardeck.app.data.BackupCrypto.MODE_PLAIN -> com.cardeck.app.data.BackupLock.None
-                com.cardeck.app.data.BackupCrypto.MODE_KEY -> (backupKey ?: withContext(Dispatchers.IO) { runCatching { keyStore.load() }.getOrNull() })
-                    ?.let { com.cardeck.app.data.BackupLock.Personal(it) }
-                else -> null
-            }
-            if (lock == null) {
-                withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
-                showSnack("Sauvegarde interrompue : relancez-la")
-            } else backupTo(uri, lock)
-        }
-    }
-
-    fun backupTo(uri: android.net.Uri, lock: com.cardeck.app.data.BackupLock) {
+    /** Écrit la sauvegarde dans le fichier [uri] (supprimé si l'écriture échoue). */
+    private fun backupTo(uri: android.net.Uri, lock: com.cardeck.app.data.BackupLock) {
         if (backupBusy != null) return
         backupBusy = "Sauvegarde en cours…"
         viewModelScope.launch {
@@ -900,10 +881,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var smbTesting by mutableStateOf(false)
         private set
 
-    /** Sauvegardes trouvées sur le serveur (null = pas encore chargées) et erreur éventuelle. */
-    var smbFiles by mutableStateOf<List<com.cardeck.app.data.SmbBackupFile>?>(null)
+    /** Sauvegardes trouvées à l'emplacement choisi (null = pas encore chargées) et erreur éventuelle. */
+    var backupFiles by mutableStateOf<List<com.cardeck.app.data.BackupFile>?>(null)
         private set
-    var smbListError by mutableStateOf<String?>(null)
+    var backupListError by mutableStateOf<String?>(null)
         private set
 
     fun loadSmb() {
@@ -921,7 +902,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { smbStore.save(s) }
             smb = s
             smbPasswordLost = false
-            smbFiles = null
+            setPlace(com.cardeck.app.data.BackupPlace.Server)
             showSnack("Serveur enregistré : ${s.label}")
         }
     }
@@ -931,8 +912,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { smbStore.clear() }
             smb = null
             smbPasswordLost = false
-            smbFiles = null
             smbTest = null
+            if (backupPlace == com.cardeck.app.data.BackupPlace.Server) setPlace(null)
             showSnack("Serveur oublié")
         }
     }
@@ -952,8 +933,123 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Emplacement des sauvegardes (dossier du téléphone ou serveur) ----
+    private val placeStore by lazy { com.cardeck.app.data.BackupPlaceStore(ctx) }
+
+    /** Emplacement choisi pour sauvegarder et restaurer, null tant qu'aucun n'est choisi. */
+    var backupPlace by mutableStateOf<com.cardeck.app.data.BackupPlace?>(null)
+        private set
+
+    /** Dossier du téléphone choisi (même quand le serveur est l'emplacement actif) et son nom affiché. */
+    private var backupFolder: android.net.Uri? = null
+    var backupFolderLabel by mutableStateOf<String?>(null)
+        private set
+
+    /** L'accès au dossier choisi a été perdu (dossier supprimé, accès retiré…) : il est à choisir à nouveau. */
+    var backupFolderLost by mutableStateOf(false)
+        private set
+
+    fun loadBackupPlace() {
+        viewModelScope.launch {
+            val (place, folder, label, lost) = withContext(Dispatchers.IO) {
+                runCatching {
+                    // Serveur déjà réglé avant l'arrivée du choix d'emplacement : il reste l'emplacement des sauvegardes.
+                    val place = placeStore.place ?: if (runCatching { smbStore.load() }.getOrNull() != null) com.cardeck.app.data.BackupPlace.Server else null
+                    val folder = placeStore.folder
+                    val ok = folder != null && com.cardeck.app.data.BackupFolder.usable(ctx, folder)
+                    PlaceInfo(place, folder, folder?.takeIf { ok }?.let { com.cardeck.app.data.BackupFolder.label(ctx, it) }, folder != null && !ok)
+                }.getOrDefault(PlaceInfo(null, null, null, false))
+            }
+            backupPlace = place
+            backupFolder = folder
+            backupFolderLabel = label
+            backupFolderLost = lost
+        }
+    }
+
+    private data class PlaceInfo(val place: com.cardeck.app.data.BackupPlace?, val folder: android.net.Uri?, val label: String?, val lost: Boolean)
+
+    private fun setPlace(p: com.cardeck.app.data.BackupPlace?) {
+        backupPlace = p
+        backupFiles = null
+        placeStore.place = p
+    }
+
+    /** Dossier choisi avec le sélecteur : l'accès est gardé, et il devient l'emplacement des sauvegardes. */
+    fun setBackupFolder(tree: android.net.Uri) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    com.cardeck.app.data.BackupFolder.keep(ctx, tree, backupFolder)
+                    placeStore.folder = tree
+                    com.cardeck.app.data.BackupFolder.label(ctx, tree)
+                }
+            }
+            r.onSuccess { label ->
+                backupFolder = tree
+                backupFolderLabel = label
+                backupFolderLost = false
+                setPlace(com.cardeck.app.data.BackupPlace.Folder)
+                showSnack("Les sauvegardes iront dans « $label »")
+            }.onFailure { showSnack("Ce dossier ne peut pas être utilisé : ${it.message}") }
+        }
+    }
+
+    /** Texte qui désigne l'emplacement actif, null s'il n'y en a pas (ou plus d'utilisable). */
+    val backupPlaceLabel: String?
+        get() = when (backupPlace) {
+            com.cardeck.app.data.BackupPlace.Folder -> backupFolderLabel?.takeIf { !backupFolderLost }?.let { "Dossier « $it »" }
+            com.cardeck.app.data.BackupPlace.Server -> smb?.let { "Serveur ${it.label}" }
+            null -> null
+        }
+
+    /** Sauvegarde les données à l'emplacement choisi (dossier du téléphone ou serveur). */
+    fun backupToPlace(lock: com.cardeck.app.data.BackupLock) {
+        if (backupBusy != null) return
+        when (backupPlace) {
+            com.cardeck.app.data.BackupPlace.Server -> backupToSmb(lock)
+            com.cardeck.app.data.BackupPlace.Folder -> {
+                val tree = backupFolder ?: return
+                viewModelScope.launch {
+                    val r = withContext(Dispatchers.IO) { runCatching { com.cardeck.app.data.BackupFolder.create(ctx, tree, backupName()) } }
+                    r.onSuccess { uri -> backupFiles = null; backupTo(uri, lock) }
+                        .onFailure { showSnack("Sauvegarde impossible dans ce dossier : ${it.message}") }
+                }
+            }
+            null -> Unit
+        }
+    }
+
+    /** Liste les sauvegardes présentes à l'emplacement choisi. */
+    fun refreshBackupFiles() {
+        backupFiles = null
+        backupListError = null
+        val place = backupPlace ?: return
+        val s = smb
+        val tree = backupFolder
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    when (place) {
+                        com.cardeck.app.data.BackupPlace.Server -> com.cardeck.app.data.SmbBackup.list(s ?: error("Aucun serveur réglé"))
+                        com.cardeck.app.data.BackupPlace.Folder -> com.cardeck.app.data.BackupFolder.list(ctx, tree ?: error("Aucun dossier choisi"))
+                    }
+                }
+            }
+            r.onSuccess { backupFiles = it }.onFailure {
+                backupListError = if (place == com.cardeck.app.data.BackupPlace.Server) com.cardeck.app.data.SmbBackup.describe(it) else "Dossier inaccessible : ${it.message}"
+            }
+        }
+    }
+
+    /** Prépare la restauration d'une sauvegarde de l'emplacement choisi (même fenêtre de confirmation dans les deux cas). */
+    fun restoreFromPlace(file: com.cardeck.app.data.BackupFile) {
+        val uri = file.uri
+        if (uri != null) prepareRestore(android.net.Uri.parse(uri)) else restoreFromSmb(file)
+    }
+
     /** Sauvegarde les données et les envoie sur le serveur. */
-    fun backupToSmb(lock: com.cardeck.app.data.BackupLock) {
+    private fun backupToSmb(lock: com.cardeck.app.data.BackupLock) {
         val s = smb ?: return
         if (backupBusy != null) return
         backupBusy = "Envoi de la sauvegarde sur le serveur…"
@@ -967,25 +1063,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }.also { tmp.delete() }
             }
             backupBusy = null
-            smbFiles = null
+            backupFiles = null
             r.onSuccess { showSnack("Sauvegarde envoyée sur le serveur · ${it.vehicles} véhicule${if (it.vehicles > 1) "s" else ""}, ${it.trips} trajet${if (it.trips > 1) "s" else ""}") }
                 .onFailure { showSnack("Sauvegarde sur le serveur impossible : ${com.cardeck.app.data.SmbBackup.describe(it)}") }
         }
     }
 
-    /** Liste les sauvegardes du serveur. */
-    fun refreshSmbFiles() {
-        val s = smb ?: return
-        smbFiles = null
-        smbListError = null
-        viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { com.cardeck.app.data.SmbBackup.list(s) } }
-            r.onSuccess { smbFiles = it }.onFailure { smbListError = com.cardeck.app.data.SmbBackup.describe(it) }
-        }
-    }
-
     /** Télécharge une sauvegarde du serveur puis prépare sa restauration (même fenêtre de confirmation qu'un fichier local). */
-    fun restoreFromSmb(file: com.cardeck.app.data.SmbBackupFile) {
+    private fun restoreFromSmb(file: com.cardeck.app.data.BackupFile) {
         val s = smb ?: return
         if (backupBusy != null) return
         backupBusy = "Téléchargement de la sauvegarde…"

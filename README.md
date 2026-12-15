@@ -118,8 +118,10 @@ For each vehicle, you choose whether CarDeck wakes up when the phone connects ov
 when you turn the option on.
 
 ### 💾 Backup
-All your data (vehicles, trips, diagnoses, settings) can be backed up to a file or to a server on your network, then restored from
-**Settings → Backup**. Each time you back up, you choose the protection:
+All your data (vehicles, trips, diagnoses, settings) can be backed up, then restored, from **Settings → Backup**. First choose the
+**Backup location** once: a **folder on the phone** (phone storage, SD card or USB drive) or a **server on your network** (SMB). Then
+there are just two buttons: **Back up the data** writes a `CarDeck-date.cdbak` file there, and **Restore a backup** lists the backups
+found there, newest first (**Other file…** opens a backup stored elsewhere). Each time you back up, you choose the protection:
 
 - 🔑 **Encrypted with my key**: encrypted (AES-256) with your personal key, no password. The key is created **once** (**My backup
   key**, or at your first encrypted backup) and saved in a small **key file** that you keep apart from your backups. Your phone
@@ -131,10 +133,9 @@ A modified or damaged encrypted file is rejected on restore. Backups from CarDec
 (Google Drive) for your data.
 
 #### 🗄️ SMB server (NAS, PC, router)
-**Settings → Backup → SMB server**: enter the server (name or IP address), the **share**, the **folder** (`CarDeck` by default) and your
+**Settings → Backup → Backup location → Network server**: enter the server (name or IP address), the **share**, the **folder** (`CarDeck` by default) and your
 account. You can also paste the full address as is (`smb://nas/Backups/CarDeck`). The **Test the connection** button checks the login,
-the share and write access. Then **Back up to the server** uploads a `CarDeck-date.cdbak` file and **Restore from the server** lists the
-backups in the folder, newest first.
+the share and write access. Once saved, the server becomes the backup location.
 
 - 🔒 SMB 2 and 3 only (the obsolete SMB 1 isn't supported), NTLM login, **signed exchanges**: a device on the network can neither tamper
   with nor impersonate the server.

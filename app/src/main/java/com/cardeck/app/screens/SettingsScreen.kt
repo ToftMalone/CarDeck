@@ -22,12 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
@@ -55,7 +54,8 @@ import com.cardeck.app.BuildConfig
 import com.cardeck.app.Screen
 import com.cardeck.app.data.BackupCrypto
 import com.cardeck.app.data.BackupLock
-import com.cardeck.app.data.SmbBackupFile
+import com.cardeck.app.data.BackupFile
+import com.cardeck.app.data.BackupPlace
 import com.cardeck.app.data.SmbServer
 import com.cardeck.app.data.VehicleProfile
 import com.cardeck.app.data.WakeConfig
@@ -250,36 +250,40 @@ private fun bondedDevices(ctx: android.content.Context): List<Pair<String, Strin
     return runCatching { bt.bondedDevices.map { it.address to (it.name ?: it.address) }.sortedBy { it.second.lowercase() } }.getOrDefault(emptyList())
 }
 
-/** Sauvegarde de toutes les données (protection au choix), et restauration (remplace les données actuelles). */
+/**
+ * Sauvegarde de toutes les données (protection au choix) et restauration (remplace les données actuelles), toutes deux à
+ * l'emplacement choisi une fois : un dossier du téléphone ou le serveur SMB.
+ */
 @Composable
 private fun BackupSection(vm: AppViewModel) {
     val c = Cd.c
-    // Où va la sauvegarde choisie : un fichier (choix de l'emplacement) ou le serveur SMB.
-    // Gardés si l'écran est recréé (rotation, thème…), notamment pendant le choix de l'emplacement : la protection choisie
-    // (MODE_KEY ou MODE_PLAIN) doit encore être connue au retour du sélecteur, sinon la sauvegarde ne se ferait pas.
-    var choosing by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    var pendingMode by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Gardé si l'écran est recréé (rotation, thème…) : la boîte de protection reste ouverte.
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var showPlace by remember { mutableStateOf(false) }
     var showSmb by remember { mutableStateOf(false) }
-    var showSmbFiles by remember { mutableStateOf(false) }
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        val mode = pendingMode
-        pendingMode = null
-        if (uri != null) vm.backupToFile(uri, mode)
-    }
+    var showFiles by remember { mutableStateOf(false) }
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { vm.setBackupFolder(it) } }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.prepareRestore(it) } }
     val saveKey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportBackupKey(it) } }
     val openKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackupKey(it) } }
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSmb(); vm.loadBackupKey() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSmb(); vm.loadBackupKey(); vm.loadBackupPlace() }
     val keyPrint = vm.backupKeyPrint
     val busy = vm.backupBusy
-    val smb = vm.smb
+    val place = vm.backupPlaceLabel
     SectionLabel("Sauvegarde")
     Group {
-        BackupRow(Icons.Rounded.Lock, "Sauvegarder les données", "Véhicules, trajets, diagnostics et réglages, dans un fichier", busy == null) {
-            choosing = false
+        // Emplacement choisi une fois : les deux boutons suivants s'en servent, sans redemander où.
+        BackupRow(
+            Icons.Rounded.Folder, "Emplacement des sauvegardes",
+            place ?: if (vm.backupFolderLost && vm.backupPlace == BackupPlace.Folder) "Le dossier n'est plus accessible : choisissez-le à nouveau"
+            else "À choisir : un dossier du téléphone ou un serveur du réseau (NAS, PC)",
+            busy == null,
+        ) { showPlace = true }
+        BackupRow(Icons.Rounded.Lock, "Sauvegarder les données", "Véhicules, trajets, diagnostics et réglages", busy == null) {
+            if (place == null) showPlace = true else choosing = true
         }
         BackupRow(Icons.Rounded.Restore, "Restaurer une sauvegarde", "Remplace toutes les données actuelles", busy == null) {
-            open.launch(arrayOf("*/*"))
+            if (place == null) showPlace = true else { vm.refreshBackupFiles(); showFiles = true }
         }
         // Clé personnelle : créée une seule fois, puis son fichier-clé peut être enregistré à nouveau à tout moment.
         BackupRow(
@@ -293,40 +297,71 @@ private fun BackupSection(vm: AppViewModel) {
                 openKey.launch(arrayOf("*/*"))
             }
         }
-        BackupRow(
-            Icons.Rounded.Dns, "Serveur SMB",
-            smb?.label ?: "Sauvegarder sur un NAS ou un PC du réseau (partage Windows / Samba)", true,
-        ) { vm.clearSmbTest(); showSmb = true }
-        if (smb != null) {
-            BackupRow(Icons.Rounded.CloudUpload, "Sauvegarder sur le serveur", smb.label, busy == null) { choosing = true }
-            BackupRow(Icons.Rounded.CloudDownload, "Restaurer depuis le serveur", "Choisir une sauvegarde du serveur", busy == null) {
-                vm.refreshSmbFiles(); showSmbFiles = true
-            }
-        }
     }
     T(
         busy ?: "Au moment de sauvegarder, vous choisissez la protection : chiffrée avec votre clé, ou aucune.",
         12, if (busy != null) c.p else c.onv, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), lineHeight = 16,
     )
 
-    choosing?.let { toServer ->
+    if (choosing) {
         BackupProtectionDialog(
-            toServer, vm.personalLock(), busy == null,
+            vm.personalLock(), busy == null,
             onCreateKey = { vm.ensureBackupKey { name -> saveKey.launch(name) } },
-            onDismiss = { choosing = null },
+            onDismiss = { choosing = false },
         ) { lock ->
-            choosing = null
-            if (toServer) vm.backupToSmb(lock)
-            else {
-                pendingMode = if (lock is BackupLock.Personal) BackupCrypto.MODE_KEY else BackupCrypto.MODE_PLAIN
-                save.launch(vm.backupName())
-            }
+            choosing = false
+            vm.backupToPlace(lock)
         }
     }
+    if (showPlace) {
+        BackupPlaceDialog(
+            vm, onDismiss = { showPlace = false },
+            onFolder = { showPlace = false; pickFolder.launch(null) },
+            onServer = { showPlace = false; vm.clearSmbTest(); showSmb = true },
+        )
+    }
     if (showSmb) SmbDialog(vm, onDismiss = { showSmb = false })
-    if (showSmbFiles) SmbFilesDialog(vm, onDismiss = { showSmbFiles = false }) { showSmbFiles = false; vm.restoreFromSmb(it) }
+    if (showFiles) {
+        BackupFilesDialog(
+            vm, onDismiss = { showFiles = false },
+            onOther = { showFiles = false; open.launch(arrayOf("*/*")) },
+        ) { showFiles = false; vm.restoreFromPlace(it) }
+    }
 
     vm.restoreRequest?.let { req -> RestoreDialog(vm, req) }
+}
+
+/**
+ * Choix de l'emplacement des sauvegardes : un dossier du téléphone (sélecteur de dossier d'Android, carte SD ou clé USB comprises)
+ * ou un serveur SMB du réseau. Toucher l'option active permet de changer de dossier ou de modifier le serveur.
+ */
+@Composable
+private fun BackupPlaceDialog(vm: AppViewModel, onDismiss: () -> Unit, onFolder: () -> Unit, onServer: () -> Unit) {
+    val c = Cd.c
+    val place = vm.backupPlace
+    val folder = vm.backupFolderLabel?.takeIf { !vm.backupFolderLost }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
+        title = { T("Emplacement des sauvegardes", 22, lineHeight = 28) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                T("Les sauvegardes y sont enregistrées, et la restauration y retrouve la liste des sauvegardes.", 12, c.onv, lineHeight = 16)
+                ProtectionOption(
+                    Icons.Rounded.Folder, "Dossier du téléphone",
+                    if (folder != null) "« $folder » · toucher pour choisir un autre dossier"
+                    else "Choisir un dossier : mémoire du téléphone, carte SD ou clé USB",
+                    place == BackupPlace.Folder, true, onFolder,
+                )
+                ProtectionOption(
+                    Icons.Rounded.Dns, "Serveur du réseau (SMB)",
+                    vm.smb?.let { it.label + " · toucher pour modifier" } ?: "Un NAS ou un PC du réseau (partage Windows / Samba)",
+                    place == BackupPlace.Server, true, onServer,
+                )
+            }
+        },
+        confirmButton = { TextButton(onDismiss) { T("Fermer", 14, c.p, 600) } },
+    )
 }
 
 /**
@@ -336,7 +371,7 @@ private fun BackupSection(vm: AppViewModel) {
  */
 @Composable
 private fun BackupProtectionDialog(
-    toServer: Boolean, personal: BackupLock.Personal?, enabled: Boolean,
+    personal: BackupLock.Personal?, enabled: Boolean,
     onCreateKey: () -> Unit, onDismiss: () -> Unit, onConfirm: (BackupLock) -> Unit,
 ) {
     val c = Cd.c
@@ -371,7 +406,7 @@ private fun BackupProtectionDialog(
                     personal != null -> onConfirm(personal)
                 }
             }, enabled = enabled) {
-                T(if (createFirst) "Créer ma clé" else if (toServer) "Envoyer sur le serveur" else "Choisir l'emplacement", 14, c.p, 600)
+                T(if (createFirst) "Créer ma clé" else "Sauvegarder", 14, c.p, 600)
             }
         },
         dismissButton = { TextButton(onDismiss) { T("Annuler", 14, c.p, 500) } },
@@ -452,22 +487,26 @@ private fun SmbDialog(vm: AppViewModel, onDismiss: () -> Unit) {
     )
 }
 
-/** Sauvegardes présentes sur le serveur : toucher l'une d'elles prépare sa restauration. */
+/**
+ * Sauvegardes présentes à l'emplacement choisi : toucher l'une d'elles prépare sa restauration. « Autre fichier » ouvre le
+ * sélecteur de fichiers, pour une sauvegarde rangée ailleurs (reçue par e-mail, copiée à la main…).
+ */
 @Composable
-private fun SmbFilesDialog(vm: AppViewModel, onDismiss: () -> Unit, onPick: (SmbBackupFile) -> Unit) {
+private fun BackupFilesDialog(vm: AppViewModel, onDismiss: () -> Unit, onOther: () -> Unit, onPick: (BackupFile) -> Unit) {
     val c = Cd.c
-    val files = vm.smbFiles
-    val err = vm.smbListError
+    val files = vm.backupFiles
+    val err = vm.backupListError
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
-        title = { T("Sauvegardes du serveur", 22, lineHeight = 28) },
+        title = { T("Restaurer une sauvegarde", 22, lineHeight = 28) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                vm.backupPlaceLabel?.let { T(it, 12, c.onv, lineHeight = 16) }
                 when {
                     err != null -> T(err, 14, c.e, lineHeight = 20)
                     files == null -> T("Chargement…", 14, c.onv)
-                    files.isEmpty() -> T("Aucune sauvegarde sur le serveur pour l'instant.", 14, c.onv, lineHeight = 20)
+                    files.isEmpty() -> T("Aucune sauvegarde à cet emplacement pour l'instant.", 14, c.onv, lineHeight = 20)
                     else -> files.forEach { f ->
                         val date = java.text.SimpleDateFormat("d MMM yyyy HH:mm", com.cardeck.app.data.I18n.locale).format(java.util.Date(f.modified))
                         Column(
@@ -481,6 +520,7 @@ private fun SmbFilesDialog(vm: AppViewModel, onDismiss: () -> Unit, onPick: (Smb
             }
         },
         confirmButton = { TextButton(onDismiss) { T("Fermer", 14, c.p, 600) } },
+        dismissButton = { TextButton(onOther) { T("Autre fichier…", 14, c.p, 500) } },
     )
 }
 

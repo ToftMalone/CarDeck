@@ -104,9 +104,6 @@ data class SmbServer(
     }
 }
 
-/** Une sauvegarde trouvée sur le serveur. */
-class SmbBackupFile(val name: String, val size: Long, val modified: Long)
-
 /** Erreur de CarDeck (et non du réseau) : message déjà lisible. */
 class SmbProblem(message: String) : Exception(message)
 
@@ -167,17 +164,17 @@ object SmbBackup {
         list(share, s).size
     }
 
-    private fun list(share: DiskShare, s: SmbServer): List<SmbBackupFile> {
+    private fun list(share: DiskShare, s: SmbServer): List<BackupFile> {
         if (s.folderPath.isNotEmpty() && !share.folderExists(s.folderPath)) return emptyList()
         return share.list(s.folderPath, "*$EXT")
             .filter { it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value == 0L && safeName(it.fileName) }
-            .map { SmbBackupFile(it.fileName, it.endOfFile, it.lastWriteTime.toEpochMillis()) }
+            .map { BackupFile(it.fileName, it.endOfFile, it.lastWriteTime.toEpochMillis()) }
             .sortedByDescending { it.modified }
             .take(100)
     }
 
     /** Sauvegardes présentes sur le serveur, la plus récente d'abord. */
-    fun list(s: SmbServer): List<SmbBackupFile> = withShare(s) { list(it, s) }
+    fun list(s: SmbServer): List<BackupFile> = withShare(s) { list(it, s) }
 
     /** Envoie [local] sur le serveur sous le nom [name] ; vérifie la taille reçue. */
     fun upload(s: SmbServer, local: File, name: String) {
