@@ -73,8 +73,6 @@ class ObdManager(private val ctx: Context) {
         val t = when (a.transport) {
             Transport.Classic -> ClassicTransport(ctx, a.address)
             Transport.Ble -> BleTransport(ctx, a.address)
-            // Véhicule simulateur : boîtier et voiture simulés.
-            Transport.Simulator -> com.cardeck.app.sim.SimTransport(com.cardeck.app.sim.Sim.car)
             Transport.Wifi -> {
                 // Contrôle à chaque connexion : l'adresse peut venir d'une sauvegarde restaurée.
                 val (host, port) = WifiAddress.parse(a.address) ?: run {

@@ -24,7 +24,7 @@ class Elm327(private val t: ObdTransport) {
     var protocolName: String = ""
         private set
 
-    /** Lecture seule (modèle qui l'exige) : seuls les services de la liste blanche partent vers la voiture. */
+    /** Lecture seule (activée à chaque connexion, pour toutes les voitures) : seuls les services de la liste blanche partent vers la voiture. */
     var readOnly = false
 
     /**
@@ -546,7 +546,7 @@ class Elm327(private val t: ObdTransport) {
         } ?: ClearOutcome(ClearResult.NoAnswer)
     }
 
-    /** Pendant un effacement demandé, la liste blanche des modèles en lecture seule accepte aussi les services 04 et 14. */
+    /** Pendant un effacement demandé, la liste blanche de la lecture seule accepte aussi les services 04 et 14. */
     private var clearingNow = false
 
     private suspend fun <T> clearing(block: suspend () -> T): T {

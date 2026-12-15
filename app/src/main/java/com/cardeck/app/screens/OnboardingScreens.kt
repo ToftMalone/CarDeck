@@ -43,7 +43,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SettingsInputHdmi
 import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -277,16 +276,6 @@ fun PairScreen(vm: AppViewModel) {
                     Triple("Wi-Fi", Icons.Rounded.Wifi, mode == 2),
                 ),
             ) { mode = it; found.clear(); selected = null }
-
-            // Boîtier simulé : pour le véhicule simulateur (s'il faut le réassocier) et dans la version de développement.
-            if (com.cardeck.app.BuildConfig.DEBUG || vehicle?.adapter?.transport == Transport.Simulator) {
-                val simAddr = com.cardeck.app.sim.Sim.ADDRESS
-                Column(Modifier.padding(top = 16.dp)) {
-                    DeviceRow(Icons.Rounded.Science, "Simulateur CarDeck", "Boîtier et voiture simulés · trajets, défauts", connecting && selected == simAddr, connected?.address == simAddr) {
-                        connect(com.cardeck.app.sim.Sim.adapter)
-                    }
-                }
-            }
 
             if (mode < 2) {
                 when {

@@ -228,7 +228,6 @@ Prix du {} indisponible	{} price unavailable	Preis für {} nicht verfügbar	Це
 moyenne nationale	national average	Landesdurchschnitt	среднее по стране	media nacional
 Service des prix indisponible ({})	Price service unavailable ({})	Preisdienst nicht verfügbar ({})	Сервис цен недоступен ({})	Servicio de precios no disponible ({})
 Bonne route !	Have a good drive!	Gute Fahrt!	Счастливого пути!	¡Buen viaje!
-Simulateur	Simulator	Simulator	Симулятор	Simulador
 Mémorisé	Stored	Gespeichert	Сохранён	Memorizado
 En attente	Pending	Ausstehend	Ожидающий	Pendiente
 Permanent	Permanent	Permanent	Постоянный	Permanente
@@ -500,8 +499,6 @@ Associer un boîtier OBD2	Pair an OBD2 adapter	OBD2-Adapter koppeln	Связат
 Le boîtier va lire le numéro de série (VIN) de la voiture pour la reconnaître. 	The adapter will read the car's serial number (VIN) to recognise it. 	Der Adapter liest die Fahrgestellnummer (FIN) des Autos, um es zu erkennen. 	Адаптер прочитает идентификационный номер (VIN), чтобы распознать автомобиль. 	El adaptador leerá el número de bastidor (VIN) del coche para reconocerlo. 
 Pour « {} ». 	For “{}”. 	Für „{}“. 	Для «{}». 	Para «{}». 
 Branchez le boîtier sur la prise diagnostic (sous le volant), mettez le contact, puis sélectionnez-le.	Plug the adapter into the diagnostic port (under the steering wheel), switch the ignition on, then select it.	Adapter in die Diagnosebuchse (unter dem Lenkrad) stecken, Zündung einschalten, dann auswählen.	Вставьте адаптер в диагностический разъём (под рулём), включите зажигание и выберите его.	Conecta el adaptador a la toma de diagnóstico (bajo el volante), da el contacto y selecciónalo.
-Simulateur CarDeck	CarDeck simulator	CarDeck-Simulator	Симулятор CarDeck	Simulador CarDeck
-Boîtier et voiture simulés · trajets, défauts	Simulated adapter and car · trips, faults	Simulierter Adapter und simuliertes Auto · Fahrten, Fehler	Имитация адаптера и автомобиля · поездки, неисправности	Adaptador y coche simulados · trayectos, averías
 Ce téléphone n'a pas de Bluetooth.	This phone has no Bluetooth.	Dieses Telefon hat kein Bluetooth.	На этом телефоне нет Bluetooth.	Este teléfono no tiene Bluetooth.
 CarDeck a besoin de l'autorisation Bluetooth pour trouver le boîtier.	CarDeck needs the Bluetooth permission to find the adapter.	CarDeck braucht die Bluetooth-Berechtigung, um den Adapter zu finden.	CarDeck нужно разрешение Bluetooth, чтобы найти адаптер.	CarDeck necesita el permiso de Bluetooth para encontrar el adaptador.
 Le Bluetooth est désactivé.	Bluetooth is off.	Bluetooth ist ausgeschaltet.	Bluetooth выключен.	El Bluetooth está desactivado.
@@ -1593,8 +1590,6 @@ km/h	km/h	km/h	км/ч	km/h
 Données	Data	Daten	Данные	Datos
 aujourd'hui à {}	today at {}	heute um {}	сегодня в {}	hoy a las {}
 hier à {}	yesterday at {}	gestern um {}	вчера в {}	ayer a las {}
-Véhicule simulateur	Simulator vehicle	Simulator-Fahrzeug	Автомобиль-симулятор	Vehículo simulador
-Une voiture et un boîtier simulés, pour essayer CarDeck sans voiture.	A simulated car and adapter, to try CarDeck without a car.	Ein simuliertes Auto mit simuliertem Adapter, um CarDeck ohne Auto auszuprobieren.	Симулированные автомобиль и адаптер, чтобы попробовать CarDeck без машины.	Un coche y un adaptador simulados, para probar CarDeck sin coche.
 Contact mis, moteur au ralenti de préférence. Recherche des calculateurs (CAN 11 et 29 bits, ligne K), identification, blocs constructeur, lecture mémoire, carte du bus, puis tous les identifiants 22 xxxx de chaque calculateur (plusieurs heures). Interrompu, il reprend où il s'était arrêté.	Ignition on, engine idling if possible. Search for the control units (11- and 29-bit CAN, K-line), identification, manufacturer blocks, memory read, bus map, then every 22 xxxx identifier of each control unit (several hours). If interrupted, it resumes where it stopped.	Zündung an, möglichst im Leerlauf. Suche nach Steuergeräten (CAN 11 und 29 Bit, K-Leitung), Identifikation, Herstellerblöcke, Speicherauslesen, Buskarte, dann alle 22-xxxx-Kennungen jedes Steuergeräts (mehrere Stunden). Unterbrochen, setzt sie dort fort, wo sie aufgehört hat.	Зажигание включено, желательно на холостых. Поиск блоков управления (CAN 11 и 29 бит, K-линия), идентификация, блоки производителя, чтение памяти, карта шины, затем все идентификаторы 22 xxxx каждого блока (несколько часов). При прерывании продолжает с места остановки.	Contacto puesto, motor al ralentí si es posible. Búsqueda de las centralitas (CAN 11 y 29 bits, línea K), identificación, bloques del fabricante, lectura de memoria, mapa del bus y luego todos los identificadores 22 xxxx de cada centralita (varias horas). Si se interrumpe, continúa donde se detuvo.
 Identifiants 22 xxxx (balayage complet)	22 xxxx identifiers (full scan)	22-xxxx-Kennungen (vollständiger Scan)	Идентификаторы 22 xxxx (полное сканирование)	Identificadores 22 xxxx (escaneo completo)
 22 xxxx {}	22 xxxx {}	22 xxxx {}	22 xxxx {}	22 xxxx {}

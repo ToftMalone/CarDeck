@@ -274,8 +274,8 @@ class Explorer(
                 data.progress[key] = maxOf(0, n - 19)
                 save(true)
                 delay(pauseMs)
-                // Session retombée, ou calculateur qui se tait sur ce qu'il ne connaît pas et ignore l'ouverture de session
-                // (Hyundai / Kia) : on continue tant qu'il répond encore.
+                // Session retombée, ou calculateur qui se tait sur ce qu'il ne connaît pas et ignore l'ouverture de session :
+                // on continue tant qu'il répond encore.
                 if (!openSession(t).ok && !alive(t)) { ui.line("⚠️ ${t.label} ne répond plus : on passe au suivant (relancez pour reprendre)"); return found }
                 mute = 0
             }
@@ -848,7 +848,7 @@ class Explorer(
 
     /**
      * Tous les identifiants 22 xxxx, en entier, sur chaque calculateur qui connaît le service 22 : les UDS, et les KWP2000
-     * qui l'acceptent aussi (beaucoup de Hyundai / Kia). Reprise là où il s'est arrêté.
+     * qui l'acceptent aussi. Reprise là où il s'est arrêté.
      */
     private suspend fun udsSweep() {
         for (t in canEcus.filter { it.proto == "kwp" && it.key !in ExplorerData.UDS_SKIPPED && data.flags["s22:${it.key}"] == null }) {

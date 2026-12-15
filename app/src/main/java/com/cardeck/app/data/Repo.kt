@@ -113,8 +113,8 @@ class Repo(ctx: Context) {
 
     init {
         prefs.purgeObsolete()
-        // Ancienne voiture virtuelle (simulateur supprimé) : profil et données effacés.
-        db.delete("vehicles", "template=?", arrayOf("cardeck-simulateur"))
+        // Simulateur supprimé : véhicules simulés (ancienne voiture virtuelle, puis boîtier simulé) et leurs données effacés.
+        db.delete("vehicles", "template=? OR adapter_transport=?", arrayOf("cardeck-simulateur", "Simulator"))
     }
 
     private val _vehicles = MutableStateFlow(loadVehicles())
