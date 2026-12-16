@@ -252,6 +252,7 @@ fun DiagScreen(vm: AppViewModel) {
             title = { T("Effacer les défauts ?", 24, lineHeight = 32, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.cardeck.app.ui.RefuseObscuredTouches()
                     if (n > 0) T("${if (n > 1) "$n codes" else "1 code"} au dernier scan" + (if (ecus.isNotEmpty()) " (${ecus.joinToString(", ")})" else "") + ".", 14, c.onv, lineHeight = 20)
                     T("• Simple : codes OBD classiques du moteur, voyant moteur et données figées.", 14, c.onv, lineHeight = 20)
                     T("• Complet : en plus, les codes de chaque calculateur (ABS, airbag, carrosserie…).", 14, c.onv, lineHeight = 20)

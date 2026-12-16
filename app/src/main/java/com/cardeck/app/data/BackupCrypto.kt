@@ -166,10 +166,14 @@ object BackupCrypto {
         return BackupHeader(p.mode, p.salt, p.check)
     }
 
-    /** Flux de lecture du contenu. [personal] : clé personnelle de l'utilisateur, pour le mode [MODE_KEY]. Lève [BadBackup]. */
-    fun decrypt(input: InputStream, personal: ByteArray? = null): InputStream {
+    /**
+     * Flux de lecture du contenu. [personal] : clé personnelle de l'utilisateur, pour le mode [MODE_KEY]. [expectMode] : mode
+     * montré à l'utilisateur avant sa confirmation ; un fichier dont le mode a changé depuis est refusé. Lève [BadBackup].
+     */
+    fun decrypt(input: InputStream, personal: ByteArray? = null, expectMode: Int? = null): InputStream {
         val inp = DataInputStream(input)
         val p = parse(inp)
+        if (expectMode != null && p.mode != expectMode) throw BadBackup("Sauvegarde modifiée depuis sa vérification : restauration refusée")
         return when (p.mode) {
             MODE_PLAIN -> inp
             MODE_KEY -> {

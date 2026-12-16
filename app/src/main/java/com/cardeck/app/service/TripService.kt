@@ -308,6 +308,7 @@ class TripService : Service() {
         if (!withLocation && Perms.locationOk(this)) goForeground("Trajet en cours")
         recorder = TripRecorder(this, cardeck.repo, vehicleId).also { it.begin() }
         recording = true
+        Wake.tripStarted(this)
     }
 
     /** Recorder en cours de clôture (attendu avant la veille). */

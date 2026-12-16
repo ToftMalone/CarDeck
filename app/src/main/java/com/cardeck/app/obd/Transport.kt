@@ -102,8 +102,12 @@ class WifiTransport(private val ctx: Context, private val host: String, private 
         val address = WifiAddress.inet(host) ?: throw IOException(WifiAddress.REFUSED)
         val cm = ctx.getSystemService(ConnectivityManager::class.java)
         @Suppress("DEPRECATION")
-        val wifi = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
-            ?: throw IOException("Connectez d'abord le téléphone au Wi-Fi du boîtier")
+        val wifis = cm.allNetworks.filter { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        if (wifis.isEmpty()) throw IOException("Connectez d'abord le téléphone au Wi-Fi du boîtier")
+        // Seulement un réseau Wi-Fi dont le sous-réseau contient l'adresse du boîtier : sur un autre réseau (travail, hôtel…),
+        // CarDeck ne parle pas à l'appareil qui aurait par hasard la même adresse.
+        val wifi = wifis.firstOrNull { n -> cm.getLinkProperties(n)?.linkAddresses.orEmpty().any { WifiAddress.sameSubnet(it.address, it.prefixLength, address) } }
+            ?: throw IOException("Le téléphone n'est pas connecté au Wi-Fi du boîtier ($host)")
         val s = wifi.socketFactory.createSocket()
         try {
             s.connect(InetSocketAddress(address, port), 6000)

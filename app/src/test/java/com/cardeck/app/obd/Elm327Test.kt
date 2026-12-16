@@ -625,4 +625,49 @@ class Elm327Test {
         e.raw("14FFFFFF")
         assertTrue(bus.sent.isEmpty())
     }
+
+    @Test fun retourAuFormatageSeulementConfirme() = runBlocking {
+        // Le boîtier refuse ATCAF1 (commande perdue, boîtier resté en écoute) : il est toujours en trames brutes, où
+        // « 0104 » partirait comme un service 04 (effacement des défauts). Rien ne doit partir tant qu'il n'a pas confirmé.
+        val fake = FakeElm(base + mapOf("ATCAF1" to "?"))
+        val e = Elm327(fake).apply { readOnly = true }
+        e.raw("ATCAF0")
+        e.raw("ATCAF1")
+        assertEquals(Elm327.BLOCKED, e.raw("0104"))
+        assertTrue("0104" !in fake.sent)
+    }
+
+    @Test fun initApresEcouteInterrompue() = runBlocking {
+        // Boîtier resté en écoute du bus : le premier ATZ ne fait que l'arrêter (« STOPPED ») ; le second le redémarre.
+        val fake = object : ObdTransport {
+            override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
+            override suspend fun open() {}
+            val sent = mutableListOf<String>()
+            override suspend fun send(data: ByteArray) {
+                val cmd = String(data).trim()
+                sent += cmd
+                val r = when {
+                    cmd == "ATZ" && sent.count { it == "ATZ" } == 1 -> "STOPPED"
+                    cmd == "ATZ" -> "\r\rELM327 v1.5"
+                    cmd == "0100" -> "41 00 BE 3F A8 13"
+                    else -> "OK"
+                }
+                incoming.trySend("$r\r\r>".toByteArray())
+            }
+            override fun close() {}
+        }
+        val e = Elm327(fake).apply { readOnly = true }
+        e.init()
+        assertEquals(2, fake.sent.count { it == "ATZ" })
+        assertTrue(e.raw("0100").startsWith("41 00"))
+    }
+
+    @Test fun initSansReponseBloqueLesDemandes() = runBlocking {
+        // ATZ jamais accepté : état du boîtier inconnu, aucune demande ne part vers la voiture.
+        val fake = FakeElm(base + mapOf("ATZ" to "?"))
+        val e = Elm327(fake).apply { readOnly = true }
+        e.init()
+        assertEquals(Elm327.BLOCKED, e.raw("0104"))
+        assertTrue("0104" !in fake.sent)
+    }
 }

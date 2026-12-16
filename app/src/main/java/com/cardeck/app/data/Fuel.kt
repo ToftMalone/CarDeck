@@ -60,21 +60,21 @@ data class FuelPrice(val perLiter: Double, val source: String)
 object FuelPrices {
     private const val API = "https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records"
 
-    /** Prix médian des stations à moins de 10 km (puis 30 km) de la position, sinon moyenne nationale. */
+    /** Prix médian des stations proches de la position (rayon de 15 km, puis 30 km, autour d'elle arrondie), sinon moyenne nationale. */
     fun fetch(fuel: FuelType, lat: Double?, lon: Double?): FuelPrice {
         val f = "${fuel.field}_prix"
         if (lat != null && lon != null) {
-            // Position arrondie au centième de degré (≈ 1 km) : l'arrivée d'un trajet est souvent le domicile ou le travail,
-            // elle ne doit pas partir précise sur Internet. Sans effet sur la recherche des stations à 10 ou 30 km.
+            // Position arrondie au dixième de degré (≈ 10 km) : l'arrivée d'un trajet est souvent le domicile ou le travail,
+            // elle ne doit pas partir sur Internet plus précise qu'une zone de la taille d'une agglomération.
             val (la, lo) = coarse(lat) to coarse(lon)
-            for (km in listOf(10, 30)) {
+            for (km in listOf(15, 30)) {
                 val where = "within_distance(geom, geom'POINT($lo $la)', ${km}km) AND $f IS NOT NULL"
                 val res = get("select=$f&where=${enc(where)}&limit=100").optJSONArray("results") ?: continue
                 val prices = (0 until res.length()).mapNotNull { res.getJSONObject(it).optDouble(f).takeIf { p -> p.isFinite() && p > 0 } }.sorted()
                 if (prices.isEmpty()) continue
                 val median = if (prices.size % 2 == 1) prices[prices.size / 2] else (prices[prices.size / 2 - 1] + prices[prices.size / 2]) / 2
                 val n = prices.size
-                return FuelPrice(median, "prix médian de $n station${if (n > 1) "s" else ""} à moins de $km km de l'arrivée")
+                return FuelPrice(median, "prix médian de $n station${if (n > 1) "s" else ""} près de l'arrivée")
             }
         }
         val avg = get("select=${enc("avg($f) as prix")}&where=${enc("$f IS NOT NULL")}&limit=1").optJSONArray("results")?.optJSONObject(0)?.optDouble("prix")
@@ -90,8 +90,8 @@ object FuelPrices {
         return trip.copy(fuelType = fuel, fuelPrice = p.perLiter, fuelPriceInfo = p.source)
     }
 
-    /** Coordonnée arrondie à 2 décimales (≈ 1 km), telle qu'envoyée au service des prix. */
-    internal fun coarse(deg: Double): String = "%.2f".format(java.util.Locale.US, deg)
+    /** Coordonnée arrondie à 1 décimale (≈ 10 km), telle qu'envoyée au service des prix. */
+    internal fun coarse(deg: Double): String = "%.1f".format(java.util.Locale.US, deg)
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 

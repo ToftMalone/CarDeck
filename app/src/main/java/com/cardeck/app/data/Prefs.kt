@@ -13,7 +13,7 @@ class Prefs(ctx: Context) {
     internal val raw get() = sp
 
     var onboarded: Boolean
-        get() = sp.getBoolean("onboarded", false)
+        get() = safe(false) { sp.getBoolean("onboarded", false) }
         set(v) = sp.edit { putBoolean("onboarded", v) }
 
     var themeMode: ThemeMode
@@ -26,21 +26,21 @@ class Prefs(ctx: Context) {
 
     /** Niveau du diagnostic : complet (tous les calculateurs) ou simple (codes OBD classiques). */
     var diagFull: Boolean
-        get() = sp.getBoolean("diagFull", true)
+        get() = safe(true) { sp.getBoolean("diagFull", true) }
         set(v) = sp.edit { putBoolean("diagFull", v) }
 
     /** Tableau de bord affiché : « standard » ou « sport ». */
     var dashMode: String
-        get() = sp.getString("dashMode", "standard") ?: "standard"
+        get() = safe("standard") { sp.getString("dashMode", "standard") ?: "standard" }
         set(v) = sp.edit { putString("dashMode", v) }
 
     /** Index du dernier message d'accueil affiché (pour ne pas répéter le même). */
     var lastGreeting: Int
-        get() = sp.getInt("lastGreeting", -1)
+        get() = safe(-1) { sp.getInt("lastGreeting", -1) }
         set(v) = sp.edit { putInt("lastGreeting", v) }
 
     /** Carburant utilisé par un véhicule (coût des trajets), null = celui conseillé par le modèle. */
-    fun fuel(vehicleId: Long): FuelType? = FuelType.of(sp.getString("fuel_$vehicleId", null))
+    fun fuel(vehicleId: Long): FuelType? = safe(null) { FuelType.of(sp.getString("fuel_$vehicleId", null)) }
 
     fun setFuel(vehicleId: Long, f: FuelType) = sp.edit { putString("fuel_$vehicleId", f.name) }
 
@@ -51,9 +51,9 @@ class Prefs(ctx: Context) {
     }
 
     /** Réveil d'un véhicule (Bluetooth coché + appareil « adresse|nom »). */
-    fun wake(vehicleId: Long): WakeConfig {
+    fun wake(vehicleId: Long): WakeConfig = safe(WakeConfig()) {
         val dev = sp.getString("wakeBtDevice_$vehicleId", null)?.split('|', limit = 2)
-        return WakeConfig(
+        WakeConfig(
             bluetooth = sp.getBoolean("wakeBt_$vehicleId", false),
             btAddress = dev?.getOrNull(0), btName = dev?.getOrNull(1),
         )
@@ -66,12 +66,15 @@ class Prefs(ctx: Context) {
 
     /** Derniers PIDs déclarés par un véhicule (affichage des données hors connexion), null s'il n'a jamais été interrogé. */
     fun supported(vehicleId: Long): Set<Int>? =
-        sp.getString("supported_$vehicleId", null)?.split(',')?.mapNotNull { it.toIntOrNull(16) }?.toSet()
+        safe(null) { sp.getString("supported_$vehicleId", null)?.split(',')?.mapNotNull { it.toIntOrNull(16) }?.toSet() }
 
     fun setSupported(vehicleId: Long, pids: Set<Int>) =
         sp.edit { putString("supported_$vehicleId", pids.sorted().joinToString(",") { "%02X".format(it) }) }
 
     var activeVehicleId: Long
-        get() = sp.getLong("activeVehicle", -1L)
+        get() = safe(-1L) { sp.getLong("activeVehicle", -1L) }
         set(v) = sp.edit { putLong("activeVehicle", v) }
+
+    /** Valeur d'un réglage, ou [default] si elle est d'un type inattendu : un réglage abîmé ne fait jamais planter l'application. */
+    private inline fun <T> safe(default: T, read: () -> T): T = try { read() } catch (_: ClassCastException) { default }
 }

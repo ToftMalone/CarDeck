@@ -109,7 +109,9 @@ class SmbProblem(message: String) : Exception(message)
 
 /**
  * Envoi et relecture des sauvegardes sur un serveur SMB (SMB 2 et 3 seulement : le SMB 1, obsolète et dangereux, n'est pas géré).
- * La signature des échanges est exigée : un faux serveur ou un appareil du réseau ne peut ni altérer ni se faire passer pour le vrai.
+ * Chaque session est vérifiée après l'identification : ni anonyme, ni invitée, et signée (ou chiffrée en SMB 3). Un faux serveur, qui
+ * ne connaît pas le mot de passe, ne peut donc ni lire ni altérer les échanges. Les échanges sont chiffrés quand le serveur le permet
+ * (SMB 3). Le serveur doit avoir une adresse de réseau local ou de VPN : jamais d'identifiants envoyés vers Internet.
  * À appeler hors du fil principal.
  */
 object SmbBackup {
@@ -123,15 +125,46 @@ object SmbBackup {
         .withSoTimeout(20, TimeUnit.SECONDS)
         .withSigningRequired(true)
         .withDfsEnabled(false)
+        // Chiffrement des échanges dès que le serveur le gère (SMB 3) ; sans effet sur un serveur SMB 2, qui reste signé.
+        .withEncryptData(true)
         // NTLM seulement : Kerberos (GSS-API) n'existe pas sur Android, et un compte local ou de NAS s'identifie en NTLM.
         .withAuthenticators(NtlmAuthenticator.Factory())
         .build()
 
+    /**
+     * Adresse du serveur, résolue une seule fois et acceptée seulement sur un réseau local ou un VPN (adresses privées,
+     * locales de lien, CGNAT 100.64/10 des VPN comme Tailscale, IPv6 locales). La connexion se fait sur l'adresse vérifiée,
+     * jamais sur le nom : une réponse DNS ultérieure ne peut pas rediriger les identifiants vers Internet.
+     */
+    internal fun localAddress(host: String): java.net.InetAddress {
+        val all = java.net.InetAddress.getAllByName(host)
+        val ok = all.filter { isLocal(it) }
+        if (ok.isEmpty() || ok.size != all.size) throw SmbProblem("Adresse refusée : le serveur doit être sur votre réseau local ou votre VPN, jamais sur Internet")
+        return ok.first()
+    }
+
+    internal fun isLocal(a: java.net.InetAddress): Boolean {
+        val b = a.address
+        return when {
+            a.isLoopbackAddress || a.isAnyLocalAddress || a.isMulticastAddress -> false
+            a.isSiteLocalAddress || a.isLinkLocalAddress -> true
+            // 100.64.0.0/10 : adresses partagées (CGNAT), utilisées par les VPN maillés.
+            b.size == 4 -> (b[0].toInt() and 0xFF) == 100 && (b[1].toInt() and 0xC0) == 64
+            // fc00::/7 : adresses IPv6 uniques locales.
+            else -> (b[0].toInt() and 0xFE) == 0xFC
+        }
+    }
+
     private inline fun <T> withShare(s: SmbServer, crossinline block: (DiskShare) -> T): T =
         SMBClient(config()).use { client ->
-            client.connect(s.host, s.port).use { connection ->
+            client.connect(localAddress(s.host).hostAddress, s.port).use { connection ->
                 val auth = AuthenticationContext(s.user, s.password.toCharArray(), s.domain)
                 connection.authenticate(auth).use { session ->
+                    // Un serveur peut annoncer une session anonyme ou invitée : la bibliothèque renonce alors à la signature.
+                    // Une telle session ne prouve pas que le serveur connaît le mot de passe : refusée.
+                    if (session.isAnonymous || session.isGuest || !(session.isSigningRequired || session.shouldEncryptData())) {
+                        throw SmbProblem("Session refusée : le serveur n'a pas ouvert de session signée avec ce compte (compte invité ou anonyme, ou faux serveur)")
+                    }
                     val share = session.connectShare(s.share) as? DiskShare ?: throw SmbProblem("« ${s.share} » n'est pas un partage de fichiers")
                     share.use { block(it) }
                 }

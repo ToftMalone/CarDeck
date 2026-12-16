@@ -133,7 +133,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         updateProgress = 0f
         viewModelScope.launch {
             val f = withContext(Dispatchers.IO) {
-                runCatching { com.cardeck.app.data.Updater.download(ctx, u) { p -> viewModelScope.launch { updateProgress = p } } }
+                runCatching {
+                    com.cardeck.app.data.Updater.download(ctx, u) { p -> viewModelScope.launch { updateProgress = p } }
+                        .also { com.cardeck.app.data.Updater.verify(ctx, it, u) }
+                }
             }
             updateProgress = null
             f.onSuccess { runCatching { com.cardeck.app.data.Updater.install(ctx, it) }.onFailure { e -> showSnack("Installation impossible : ${e.message}") } }
@@ -384,6 +387,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val date = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.FRANCE).format(java.util.Date())
                     log.append("CarDeck ${BuildConfig.VERSION_NAME} · diagnostic ${if (full) "complet" else "simple"} du $date\nVéhicule : ${v.nickname} (${v.template.fullName})\n\n")
                     e.trace = log
+                    // Résultats du scan précédent oubliés dès maintenant : un scan interrompu ne laisse aucune ancienne cible d'effacement.
+                    scanEcus = emptyList()
+                    obdEcuNames = emptySet()
+                    scanBound = null
                     try {
                         // Boîtier remis à zéro : aucun réglage laissé par la lecture des données (filtres, en-têtes…) ne gêne le scan.
                         if (!e.reset()) {
@@ -407,6 +414,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         if (!full) {
                             // Diagnostic simple : codes OBD classiques seulement.
                             scanEcus = emptyList()
+                            scanBound = v.id to java.lang.ref.WeakReference(e)
                             e.note("Résultat : ${obdCodes.size} code(s) ${obdCodes.joinToString { "${it.code} (${it.ecu}, ${it.status.label})" }}")
                             return@use ScanOut(ecus.size.coerceAtLeast(1), obdCodes, ff)
                         }
@@ -430,6 +438,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                             c.orEmpty()
                         }
                         scanEcus = withCodes
+                        scanBound = v.id to java.lang.ref.WeakReference(e)
                         scanDetail = null
                         val all = (stored + pending + permanent + engine + more).distinctBy { it.code to it.ecu }
                         e.note("Résultat : ${all.size} code(s) ${all.joinToString { "${it.code} (${it.ecu}, ${it.status.label})" }}")
@@ -552,6 +561,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Calculateurs qui avaient des codes au dernier scan (ils seront effacés un par un). */
     private var scanEcus: List<com.cardeck.app.data.KnownEcu> = emptyList()
 
+    /**
+     * Véhicule et connexion du scan terminé qui a rempli [scanEcus] : l'effacement complet ne vise ces calculateurs que sur ce
+     * même véhicule et cette même connexion (jamais les adresses d'une autre voiture, après un changement de boîtier ou de profil).
+     */
+    private var scanBound: Pair<Long, java.lang.ref.WeakReference<com.cardeck.app.obd.Elm327>>? = null
+
     var clearing by mutableStateOf(false)
         private set
 
@@ -595,18 +610,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clearFaults(full: Boolean) {
         if (clearing || scanning) return
         val v = repo.active ?: return
-        val targets = if (!full) emptyList() else scanEcus.ifEmpty { v.template.ecus }
         clearing = true
         // L'effacement remet les tests antipollution à zéro : l'état affiché ne serait plus à jour.
         readiness = null
         viewModelScope.launch {
+            var notScanned = false
             val r = withContext(Dispatchers.IO) {
                 obd.use { e ->
+                    // Effacement complet : seulement les calculateurs relevés par un scan de ce véhicule, sur cette connexion.
+                    val bound = scanBound?.let { (id, elm) -> id == v.id && elm.get() === e } == true
+                    if (full && !bound) { notScanned = true; return@use null }
+                    val targets = if (!full) emptyList() else scanEcus.ifEmpty { v.template.ecus }
                     val obdOk = e.clearDtcs()
                     obdOk to targets.map { it.label to e.clearEcu(it.tx, it.rx, it.wide) }
                 }
             }
             clearing = false
+            if (notScanned) { showSnack("Effacement complet : lancez d'abord un diagnostic de cette voiture, puis effacez"); return@launch }
             if (r == null) { showSnack("Boîtier non connecté ou liaison perdue : reconnectez-le et réessayez"); return@launch }
             val (obdOk, per) = r
             val done = per.filter { it.second.result == com.cardeck.app.obd.ClearResult.Cleared }.map { it.first }
@@ -651,6 +671,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Écrit la sauvegarde dans le fichier [uri] (supprimé si l'écriture échoue). */
     private fun backupTo(uri: android.net.Uri, lock: com.cardeck.app.data.BackupLock) {
         if (backupBusy != null) return
+        // Seulement un document du système (jamais un fichier « file:// » qui désignerait un fichier privé de l'appli).
+        if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) { showSnack("Sauvegarde impossible : emplacement refusé"); return }
         backupBusy = "Sauvegarde en cours…"
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
@@ -720,6 +742,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun exportBackupKey(uri: android.net.Uri) {
         val key = backupKey ?: pendingKey
         val isNew = backupKey == null
+        if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) { showSnack("Enregistrement du fichier-clé impossible : emplacement refusé"); return }
         viewModelScope.launch {
             if (key == null) {
                 // Clé en attente perdue pendant le choix de l'emplacement (appli fermée par Android) : rien n'a été créé.
@@ -780,7 +803,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             when {
                 key == null -> showSnack("Ce fichier n'est pas un fichier-clé CarDeck")
                 !req.header.opensWith(key) -> showSnack("Ce fichier-clé n'est pas celui de cette sauvegarde")
-                restoreRequest === req -> restoreRequest = RestoreRequest(req.uri, req.header, key)
+                restoreRequest === req -> restoreRequest = RestoreRequest(req.file, req.header, key)
             }
         }
     }
@@ -789,7 +812,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Restauration en préparation : fichier choisi et en-tête lu, en attente de confirmation. [key] : clé personnelle
      * vérifiée pour cette sauvegarde (celle du téléphone ou celle d'un fichier-clé), null tant qu'elle manque.
      */
-    class RestoreRequest(val uri: android.net.Uri, val header: com.cardeck.app.data.BackupHeader, val key: ByteArray? = null) {
+    class RestoreRequest(val file: java.io.File, val header: com.cardeck.app.data.BackupHeader, val key: ByteArray? = null) {
         /** Sauvegarde chiffrée avec une clé personnelle que CarDeck n'a pas encore : le fichier-clé est à choisir. */
         val needsKey get() = header.mode == com.cardeck.app.data.BackupCrypto.MODE_KEY && key == null
     }
@@ -797,42 +820,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var restoreRequest by mutableStateOf<RestoreRequest?>(null)
         private set
 
-    /** Lit l'en-tête du fichier choisi (protection, fichier valide) avant de demander confirmation. */
+    /**
+     * Copie privée de la sauvegarde à restaurer (hors des dossiers partagés). Le fichier choisi n'est lu qu'une fois : l'en-tête
+     * montré à l'utilisateur et le contenu restauré viennent de la même copie, qu'aucune autre application ne peut modifier.
+     */
+    private fun restoreCopy(): java.io.File =
+        java.io.File(java.io.File(ctx.cacheDir, "restauration").apply { mkdirs() }, "restauration.cdbak").apply { delete() }
+
+    /** Copie le fichier choisi (document du système seulement) dans la copie privée, puis lit son en-tête avant de demander confirmation. */
     fun prepareRestore(uri: android.net.Uri) {
         if (backupBusy != null) return
         viewModelScope.launch {
+            val copy = restoreCopy()
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    com.cardeck.app.data.Backup.header(ctx.contentResolver.openInputStream(uri) ?: error("Fichier inaccessible"))
+                    if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) error("Fichier refusé")
+                    (ctx.contentResolver.openInputStream(uri) ?: error("Fichier inaccessible")).use { inp ->
+                        copy.outputStream().use { out ->
+                            val buf = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val n = inp.read(buf)
+                                if (n < 0) break
+                                total += n
+                                if (total > com.cardeck.app.data.SmbBackup.MAX_DOWNLOAD) throw com.cardeck.app.data.BackupCrypto.BadBackup("Sauvegarde anormalement volumineuse : restauration refusée")
+                                out.write(buf, 0, n)
+                            }
+                        }
+                    }
                 }
             }
-            // Clé personnelle : celle du téléphone est essayée d'abord ; sinon le fichier-clé sera demandé.
-            r.onSuccess { h ->
-                val own = withContext(Dispatchers.IO) { runCatching { keyStore.load() }.getOrNull() }?.takeIf { h.opensWith(it) }
-                restoreRequest = RestoreRequest(uri, h, own)
-            }
-                .onFailure { showSnack(if (it is com.cardeck.app.data.BackupCrypto.BadBackup) it.message ?: "Sauvegarde illisible" else "Fichier illisible : ${it.message}") }
+            r.onSuccess { prepareCopied(copy) }
+                .onFailure { copy.delete(); showSnack(if (it is com.cardeck.app.data.BackupCrypto.BadBackup) it.message ?: "Sauvegarde illisible" else "Fichier illisible : ${it.message}") }
         }
     }
 
-    fun cancelRestore() { dropDownloaded(restoreRequest?.uri); restoreRequest = null }
-
-    /** Supprime la sauvegarde téléchargée du serveur une fois la restauration terminée ou annulée. */
-    private fun dropDownloaded(uri: android.net.Uri?) {
-        if (uri?.scheme == "file") runCatching { java.io.File(uri.path!!).takeIf { it.name == SMB_TMP && it.parentFile?.parentFile?.canonicalPath == ctx.cacheDir.canonicalPath }?.delete() }
+    /** Lit l'en-tête de la copie privée (protection, fichier valide) avant de demander confirmation. */
+    private suspend fun prepareCopied(copy: java.io.File) {
+        val r = withContext(Dispatchers.IO) { runCatching { com.cardeck.app.data.Backup.header(copy.inputStream()) } }
+        // Clé personnelle : celle du téléphone est essayée d'abord ; sinon le fichier-clé sera demandé.
+        r.onSuccess { h ->
+            val own = withContext(Dispatchers.IO) { runCatching { keyStore.load() }.getOrNull() }?.takeIf { h.opensWith(it) }
+            restoreRequest = RestoreRequest(copy, h, own)
+        }
+            .onFailure { copy.delete(); showSnack(if (it is com.cardeck.app.data.BackupCrypto.BadBackup) it.message ?: "Sauvegarde illisible" else "Fichier illisible : ${it.message}") }
     }
+
+    fun cancelRestore() { restoreRequest?.file?.delete(); restoreRequest = null }
 
     /** Restaure la sauvegarde de [restoreRequest]. */
     fun restoreFrom() {
         val req = restoreRequest ?: return
         if (backupBusy != null || req.needsKey) return
-        if (com.cardeck.app.service.TripService.recording) { restoreRequest = null; showSnack("Trajet en cours : restaurez une fois le moteur arrêté"); return }
+        if (com.cardeck.app.service.TripService.recording) { req.file.delete(); restoreRequest = null; showSnack("Trajet en cours : restaurez une fois le moteur arrêté"); return }
         backupBusy = "Restauration en cours…"
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
-                    val inp = ctx.contentResolver.openInputStream(req.uri) ?: error("Fichier inaccessible")
-                    com.cardeck.app.data.Backup.read(ctx, repo, inp, req.key).also {
+                    com.cardeck.app.data.Backup.read(ctx, repo, req.file.inputStream(), req.key, req.header.mode).also {
                         // Nouveau téléphone : la clé du fichier-clé devient celle du téléphone (jamais une deuxième clé).
                         if (req.key != null && keyStore.load() == null) runCatching { keyStore.save(req.key) }
                     }
@@ -840,7 +885,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             backupBusy = null
             restoreRequest = null
-            dropDownloaded(req.uri)
+            req.file.delete()
             r.onSuccess { s ->
                 loadBackupKey()
                 themeMode = prefs.themeMode
@@ -1054,7 +1099,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (backupBusy != null) return
         backupBusy = "Envoi de la sauvegarde sur le serveur…"
         viewModelScope.launch {
-            val tmp = java.io.File(java.io.File(ctx.cacheDir, "exports").apply { mkdirs() }, SMB_TMP)
+            // Fichier temporaire hors des dossiers partagés : une sauvegarde en clair n'y reste jamais accessible.
+            val tmp = java.io.File(java.io.File(ctx.cacheDir, "envoi").apply { mkdirs() }, SMB_TMP)
             val r = withContext(Dispatchers.IO) {
                 runCatching {
                     val sum = java.io.FileOutputStream(tmp).use { com.cardeck.app.data.Backup.write(ctx, repo, it, lock) }
@@ -1075,10 +1121,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (backupBusy != null) return
         backupBusy = "Téléchargement de la sauvegarde…"
         viewModelScope.launch {
-            val tmp = java.io.File(java.io.File(ctx.cacheDir, "exports").apply { mkdirs() }, SMB_TMP)
+            val tmp = restoreCopy()
             val r = withContext(Dispatchers.IO) { runCatching { com.cardeck.app.data.SmbBackup.download(s, file.name, tmp) } }
             backupBusy = null
-            r.onSuccess { prepareRestore(android.net.Uri.fromFile(tmp)) }
+            r.onSuccess { prepareCopied(tmp) }
                 .onFailure { tmp.delete(); showSnack("Téléchargement impossible : ${com.cardeck.app.data.SmbBackup.describe(it)}") }
         }
     }
@@ -1095,7 +1141,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private companion object {
-        /** Sauvegarde du serveur, le temps de la restaurer (dans le dossier de cache de l'appli). */
+        /** Sauvegarde envoyée au serveur, le temps de l'envoi (dossier de cache privé de l'appli). */
         const val SMB_TMP = "serveur.cdbak.tmp"
     }
 }

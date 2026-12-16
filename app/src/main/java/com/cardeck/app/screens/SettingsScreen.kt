@@ -541,6 +541,7 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
         title = { T("Restaurer cette sauvegarde ?", 22, lineHeight = 28) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.cardeck.app.ui.RefuseObscuredTouches()
                 T(
                     when (req.header.mode) {
                         BackupCrypto.MODE_PLAIN -> "🔓 Sauvegarde en clair (sans protection)."
@@ -548,6 +549,13 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
                     },
                     14, c.on, lineHeight = 20,
                 )
+                if (req.header.mode == BackupCrypto.MODE_PLAIN) {
+                    // Sans protection, rien ne prouve d'où vient le fichier : boîtiers et réveil Bluetooth ne sont pas repris.
+                    if (vm.backupKeyPrint != null) {
+                        T("⚠️ Vos sauvegardes sont normalement chiffrées avec votre clé, pas celle-ci : son origine ne peut pas être vérifiée. Ne la restaurez que si vous l'avez faite vous-même.", 14, c.e, lineHeight = 20)
+                    }
+                    T("Les boîtiers OBD2 et le réveil Bluetooth ne sont pas repris d'une sauvegarde sans protection : réassociez-les après la restauration.", 14, c.onv, lineHeight = 20)
+                }
                 if (req.needsKey) T("Ce téléphone n'a pas la clé de cette sauvegarde : choisissez son fichier-clé pour continuer.", 14, c.on, lineHeight = 20)
                 T("Toutes les données actuelles (véhicules, trajets, diagnostics, réglages) seront remplacées par celles de la sauvegarde.", 14, c.onv, lineHeight = 20)
                 vm.backupBusy?.let { T(it, 13, c.p) }
@@ -558,7 +566,7 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
                 TextButton({ openKey.launch(arrayOf("*/*")) }, enabled = !busy) { T("Choisir le fichier-clé", 14, c.p, 600) }
             } else {
                 TextButton({ vm.restoreFrom() }, enabled = !busy) {
-                    T("Restaurer", 14, if (!busy) c.e else c.onv, 600)
+                    T(if (req.header.mode == BackupCrypto.MODE_PLAIN && vm.backupKeyPrint != null) "Restaurer quand même" else "Restaurer", 14, if (!busy) c.e else c.onv, 600)
                 }
             }
         },

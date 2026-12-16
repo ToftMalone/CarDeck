@@ -83,6 +83,7 @@ fun UpdateDialog(vm: AppViewModel) {
         title = { T("Mise à jour disponible", 22, lineHeight = 28, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
         text = {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                com.cardeck.app.ui.RefuseObscuredTouches()
                 T("CarDeck ${u.version} est disponible (version installée : ${BuildConfig.VERSION_NAME}).", 14, c.onv, lineHeight = 20)
                 if (u.notes.isNotBlank()) T(notesText(u.notes), 13, c.onv, lineHeight = 18, modifier = Modifier.padding(top = 12.dp))
             }

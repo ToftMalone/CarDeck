@@ -33,4 +33,13 @@ class WifiAddressTest {
         assertNull(WifiAddress.parse("192.168.0.10:70000"))
         assertNull(WifiAddress.parse("pirate.example.com:35000"))
     }
+
+    @Test fun memeSousReseau() {
+        fun a(s: String) = java.net.InetAddress.getByName(s)
+        assertTrue(WifiAddress.sameSubnet(a("192.168.0.123"), 24, a("192.168.0.10")))
+        assertFalse(WifiAddress.sameSubnet(a("192.168.1.123"), 24, a("192.168.0.10")))
+        assertTrue(WifiAddress.sameSubnet(a("10.1.2.3"), 8, a("10.200.0.1")))
+        assertFalse(WifiAddress.sameSubnet(a("10.1.2.3"), 32, a("10.1.2.4")))
+        assertFalse(WifiAddress.sameSubnet(a("fe80::1"), 64, a("192.168.0.10")))
+    }
 }

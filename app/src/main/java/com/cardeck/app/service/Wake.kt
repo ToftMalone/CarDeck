@@ -13,9 +13,27 @@ object Wake {
     /** Sans optimisation de batterie, Android autorise le réveil du suivi depuis l'arrière-plan. */
     fun batteryOk(ctx: Context) = ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
 
+    /** Réveils récents sans trajet, gardés à part des réglages (jamais dans une sauvegarde). */
+    private fun store(ctx: Context) = ctx.getSharedPreferences("cardeck_reveil", Context.MODE_PRIVATE)
+
+    /**
+     * Attente imposée avant un nouveau réveil, selon le nombre de réveils d'affilée sans trajet : aucune pour les trois
+     * premiers (arrêts courts, contact remis), puis 5, 10, 20… minutes, au plus une heure. Une connexion Bluetooth répétée
+     * (appareil qui se reconnecte sans cesse, ou adresse usurpée à portée radio) ne relance donc pas le suivi en boucle.
+     */
+    internal fun quietMs(misses: Int): Long = if (misses < 3) 0L else minOf(60L, 5L shl minOf(misses - 3, 4)) * 60_000L
+
+    /** Un trajet a démarré : les réveils suivants sont de nouveau acceptés aussitôt. */
+    fun tripStarted(ctx: Context) = store(ctx).edit().clear().apply()
+
     /** Sort le véhicule de veille : il devient le véhicule actif et le suivi démarre. */
     fun wake(ctx: Context, vehicleId: Long) {
         if (TripService.live.value != null) return
+        val sp = store(ctx)
+        val now = System.currentTimeMillis()
+        val misses = sp.getInt("misses", 0)
+        if (now - sp.getLong("last", 0L) in 0 until quietMs(misses)) return
+        sp.edit().putLong("last", now).putInt("misses", misses + 1).apply()
         ctx.cardeck.repo.select(vehicleId)
         TripService.start(ctx)
     }

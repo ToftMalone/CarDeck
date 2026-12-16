@@ -29,6 +29,16 @@ object WifiAddress {
         return b[0] == 10 || (b[0] == 172 && b[1] in 16..31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254)
     }
 
+    /** Vrai si [host] est dans le sous-réseau IPv4 [net]/[prefix] (adresse du téléphone sur le Wi-Fi et longueur de préfixe). */
+    fun sameSubnet(net: java.net.InetAddress, prefix: Int, host: java.net.InetAddress): Boolean {
+        val a = net.address
+        val b = host.address
+        if (a.size != 4 || b.size != 4 || prefix !in 1..32) return false
+        val mask = if (prefix == 32) -1 else ((-1L shl (32 - prefix)) and 0xFFFFFFFFL).toInt()
+        fun int(x: ByteArray) = x.fold(0) { acc, v -> (acc shl 8) or (v.toInt() and 0xFF) }
+        return (int(a) and mask) == (int(b) and mask)
+    }
+
     /** Hôte et port d'une adresse « hôte:port » (port 35000 par défaut), ou null si elle n'est pas valable. */
     fun parse(address: String): Pair<String, Int>? {
         val host = address.substringBefore(':').trim()

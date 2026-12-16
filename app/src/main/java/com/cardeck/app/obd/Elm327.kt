@@ -3,6 +3,8 @@ package com.cardeck.app.obd
 import com.cardeck.app.data.DtcStatus
 import com.cardeck.app.data.FoundCode
 import com.cardeck.app.data.fr
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
@@ -81,11 +83,27 @@ class Elm327(private val t: ObdTransport) {
             throw IOException("Le boîtier ne répond pas ($cmd)")
         }
         val text = buf.substring(0, buf.indexOf(">"))
+        confirm(cmd, text)
         trace?.takeIf { it.length < 2_000_000 }?.append("> ")?.append(cmd)?.append('\n')
             ?.append(text.replace('\r', '\n').lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "(vide)" })?.append('\n')
         return text.replace('\r', '\n').lines().map { it.trim() }
             .filter { it.isNotEmpty() && !it.equals(cmd, ignoreCase = true) && !it.startsWith("SEARCHING") && (keepInit || !it.startsWith("BUS INIT")) }
             .joinToString("\n")
+    }
+
+    /**
+     * Retour au formatage CAN automatique, compté seulement quand le boîtier l'a confirmé : « OK » à ATCAF1 ou ATD, réponse
+     * normale à ATZ ou ATWS. Une commande perdue (boîtier resté en écoute, liaison coupée) laisse la lecture seule bloquer
+     * toute demande, au lieu de croire le boîtier revenu à la normale alors qu'il enverrait les demandes en trames brutes.
+     */
+    private fun confirm(cmd: String, reply: String) {
+        val c = cmd.uppercase().replace(" ", "")
+        val ok = when (c) {
+            "ATCAF1", "ATD" -> !isError(reply) && reply.contains("OK", ignoreCase = true)
+            "ATZ", "ATWS" -> !isError(reply)
+            else -> return
+        }
+        if (ok) rawFrames = false
     }
 
     fun isError(r: String): Boolean {
@@ -95,7 +113,14 @@ class Elm327(private val t: ObdTransport) {
 
     /** [protocol] : protocole connu du modèle (ex. « 6 » = CAN 11 bits 500 kb/s), sinon recherche automatique. */
     suspend fun init(protocol: String? = null, extra: List<String> = emptyList()) {
-        val z = raw("ATZ", 6000)
+        // État du boîtier inconnu (il a pu rester en écoute ou en trames brutes) : aucune demande tant qu'ATZ n'a pas répondu.
+        rawFrames = true
+        var z = raw("ATZ", 6000)
+        if (rawFrames) {
+            // Boîtier resté en écoute du bus : ATZ l'a seulement arrêté (« STOPPED »). Une seconde fois, il redémarre.
+            stopListening()
+            z = raw("ATZ", 6000)
+        }
         version = z.lines().lastOrNull { it.contains("ELM", true) || it.contains("v", true) }?.trim() ?: "ELM327"
         forcedProtocol = protocol
         // Requêtes OBD en adressage fonctionnel (7DF) : certains moteurs refusent le service 01 adressé directement.
@@ -284,7 +309,8 @@ class Elm327(private val t: ObdTransport) {
                 }
             }
         } finally {
-            raw("ATCAF1"); raw("ATCRA"); raw("ATH0")
+            // Même si l'écoute est annulée (explorateur arrêté, service coupé) : le boîtier doit revenir en mode requête.
+            withContext(NonCancellable) { raw("ATCAF1"); raw("ATCRA"); raw("ATH0") }
         }
         return out
     }
@@ -295,22 +321,31 @@ class Elm327(private val t: ObdTransport) {
         while (t.incoming.tryReceive().isSuccess) { /* purge */ }
         val sb = StringBuilder()
         t.send("ATMA\r".toByteArray(Charsets.US_ASCII))
-        withTimeoutOrNull(ms) {
-            while (true) {
-                val chunk = t.incoming.receiveCatching().getOrNull() ?: throw IOException("Connexion au boîtier perdue")
-                sb.append(String(chunk, Charsets.US_ASCII))
-                if (sb.length > MAX_LISTEN) break // écoute assez longue : la suite est ignorée
+        try {
+            withTimeoutOrNull(ms) {
+                while (true) {
+                    val chunk = t.incoming.receiveCatching().getOrNull() ?: throw IOException("Connexion au boîtier perdue")
+                    sb.append(String(chunk, Charsets.US_ASCII))
+                    if (sb.length > MAX_LISTEN) break // écoute assez longue : la suite est ignorée
+                }
             }
+        } finally {
+            // Arrêt de l'écoute même si l'appelant est annulé : sinon le boîtier resterait en écoute, en trames brutes.
+            withContext(NonCancellable) { stopListening(sb) }
         }
+        return sb.toString().replace(">", "")
+    }
+
+    /** Arrête une écoute du bus (un espace, jamais un retour chariot seul) et attend l'invite « > » ; [sb] reçoit la fin. */
+    private suspend fun stopListening(sb: StringBuilder? = null) {
         t.send(" ".toByteArray(Charsets.US_ASCII))
         withTimeoutOrNull(3000) {
             while (true) {
                 val chunk = t.incoming.receiveCatching().getOrNull() ?: throw IOException("Connexion au boîtier perdue")
-                if (sb.length <= MAX_LISTEN) sb.append(String(chunk, Charsets.US_ASCII))
+                if (sb != null && sb.length <= MAX_LISTEN) sb.append(String(chunk, Charsets.US_ASCII))
                 if (chunk.any { it == '>'.code.toByte() }) break
             }
         }
-        return sb.toString().replace(">", "")
     }
 
     /** Plusieurs PIDs du service 01 en une requête (ex. 010C0B040E0F33) ; réponse « 41 PID données PID données… ». */
@@ -683,10 +718,10 @@ class Elm327(private val t: ObdTransport) {
                 val d = a.removePrefix("FCSD")
                 if (!d.startsWith("30") && !(extAddress != null && d.startsWith("%02X30".format(extAddress)))) return false
             }
+            // Passage en trames brutes compté avant l'envoi ; le retour au formatage seulement une fois confirmé ([confirm]).
             when {
                 a == "CAF0" -> rawFrames = true
-                a == "CAF1" -> rawFrames = false
-                a == "Z" || a == "D" || a == "WS" -> { rawFrames = false; extAddress = null }
+                a == "Z" || a == "D" || a == "WS" -> extAddress = null
                 a == "CEA" -> extAddress = null
                 a.startsWith("CEA") -> extAddress = a.removePrefix("CEA").toIntOrNull(16)
             }

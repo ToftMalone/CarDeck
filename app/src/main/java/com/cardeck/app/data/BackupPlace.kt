@@ -57,9 +57,25 @@ object BackupFolder {
         }
     }.getOrNull() ?: tree.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/')?.ifBlank { null } ?: "Dossier"
 
-    /** Crée le fichier [name] dans le dossier, prêt à recevoir la sauvegarde. */
-    fun create(ctx: Context, tree: Uri, name: String): Uri =
-        DocumentsContract.createDocument(ctx.contentResolver, root(tree), "application/octet-stream", name) ?: error("Création du fichier impossible dans ce dossier")
+    /**
+     * Crée le fichier [name] dans le dossier, prêt à recevoir la sauvegarde. L'adresse renvoyée vient de l'application qui gère
+     * le dossier : elle n'est acceptée que si c'est bien un document de ce même dossier (jamais un fichier « file:// », qui
+     * ferait écraser un fichier privé de CarDeck).
+     */
+    fun create(ctx: Context, tree: Uri, name: String): Uri {
+        val uri = DocumentsContract.createDocument(ctx.contentResolver, root(tree), "application/octet-stream", name) ?: error("Création du fichier impossible dans ce dossier")
+        if (!inTree(ctx, tree, uri)) {
+            runCatching { DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
+            error("Ce dossier a renvoyé une adresse de fichier incorrecte")
+        }
+        return uri
+    }
+
+    /** Vrai si [uri] est un document du dossier [tree] (même fournisseur, même arborescence). */
+    internal fun inTree(ctx: Context, tree: Uri, uri: Uri): Boolean =
+        uri.scheme == android.content.ContentResolver.SCHEME_CONTENT && uri.authority == tree.authority &&
+            DocumentsContract.isDocumentUri(ctx, uri) &&
+            runCatching { DocumentsContract.getTreeDocumentId(uri) == DocumentsContract.getTreeDocumentId(tree) }.getOrDefault(false)
 
     /** Sauvegardes CarDeck du dossier, la plus récente d'abord. */
     fun list(ctx: Context, tree: Uri): List<BackupFile> {

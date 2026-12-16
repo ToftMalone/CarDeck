@@ -186,7 +186,7 @@ CarDeck works with an **ELM327** adapter over **classic Bluetooth**, **Bluetooth
 - 🔒 On every car, CarDeck is **read-only**: it looks, it writes nothing to the car, apart from clearing fault codes when you ask
   (no coding, no writing, no unlocking).
 - 📍 Trips and diagnoses stay **on your phone**. The only things that leave it: the fuel price request (with the trip's arrival
-  position, rounded to the kilometre), OpenStreetMap tiles and the update check.
+  position, rounded to about 10 km), OpenStreetMap tiles and the update check.
 - 🔐 Your backups are **encrypted with your own key**, or plain if you want, in a file or on your own SMB server.
 - 🔄 Updates are offered at launch and can be installed from **Settings → App**, where you'll also find the changelog.
 
