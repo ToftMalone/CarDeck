@@ -9,7 +9,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -55,8 +58,9 @@ import com.cardeck.app.ui.scrolledPast
 private fun frac(def: PidDef, v: Double?) = v?.let { ((it - def.min) / (def.max - def.min)).toFloat().coerceIn(0f, 1f) }
 
 /**
- * Tableau de bord (Standard ou Sport) : grille de jauges circulaires, deux par ligne, au design d'All Radio Tools
- * (cartes, couleur de la rubrique, polices, entrées en cascade, arcs à ressort).
+ * Tableau de bord (Standard ou Sport) : grille de jauges circulaires, deux par ligne sur un téléphone, au design d'All Radio
+ * Tools (cartes, couleur de la rubrique, polices, entrées en cascade, arcs à ressort). Sur un écran large, cartes carrées de
+ * taille téléphone et plus de colonnes.
  */
 @Composable
 fun DashboardScreen(vm: AppViewModel) {
@@ -77,48 +81,92 @@ fun DashboardScreen(vm: AppViewModel) {
         com.cardeck.app.ui.PageBar(if (sport) "Tableau Sport" else "Tableau de bord", v.nickname, { vm.back() }, scrolled = scroll.scrolledPast()) {
             ModeSelector(sport) { vm.updateDashSport(it) }
         }
-        Column(
-            Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val sup = supported
-            // Non connecté → lecture des données disponibles → jauges : passage en fondu, pas d'un coup.
-            val phase = when { !connected -> 0; sup == null -> 1; else -> 2 }
-            com.cardeck.app.ui.StateSwap(phase) { ph -> when {
-                ph == 0 -> {
-                    com.cardeck.app.ui.EmptyStateCard(
-                        if (v.adapter == null) Icons.Rounded.SettingsInputHdmi else Icons.Rounded.LinkOff,
-                        "Boîtier non connecté", "Connectez le boîtier OBD2 pour afficher les données du moteur.",
-                    ) {
-                        if (v.adapter == null) com.cardeck.app.ui.TonalBtn("Associer un boîtier", { vm.pairActive() })
-                        else com.cardeck.app.ui.TonalBtn("Se connecter", { vm.connectNow() })
+        // Hauteur visible de la page : sur un autoradio, toutes les jauges doivent tenir sans défiler.
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val viewH = maxHeight - 28.dp
+            Column(
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val sup = supported
+                // Non connecté → lecture des données disponibles → jauges : passage en fondu, pas d'un coup.
+                val phase = when { !connected -> 0; sup == null -> 1; else -> 2 }
+                com.cardeck.app.ui.StateSwap(phase) { ph -> when {
+                    ph == 0 -> {
+                        com.cardeck.app.ui.EmptyStateCard(
+                            if (v.adapter == null) Icons.Rounded.SettingsInputHdmi else Icons.Rounded.LinkOff,
+                            "Boîtier non connecté", "Connectez le boîtier OBD2 pour afficher les données du moteur.",
+                        ) {
+                            if (v.adapter == null) {
+                                androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                                    com.cardeck.app.ui.TonalBtn("Associer un boîtier", { vm.pairActive() })
+                                    com.cardeck.app.ui.TextBtn("Où est la prise OBD2 ?", { vm.go(com.cardeck.app.Screen.PortGuide) })
+                                }
+                            } else com.cardeck.app.ui.TonalBtn("Se connecter", { vm.connectNow() })
+                        }
                     }
-                }
-                ph == 1 || sup == null -> com.cardeck.app.ui.EmptyStateCard(
-                    Icons.Rounded.HourglassEmpty, "Lecture des données disponibles…",
-                    "Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.",
-                )
-                else -> {
-                    // Changement Standard / Sport : les cartes se renouvellent en fondu enchaîné. Chaque tableau calcule ses
-                    // jauges selon son propre mode : celui qui s'efface garde les siennes jusqu'au bout.
-                    AnimatedContent(
-                        sport, label = "dash",
-                        transitionSpec = { (fadeIn(tween(400, 90, Motion.Emphasized)) + androidx.compose.animation.slideInVertically(tween(400, 90, Motion.Emphasized)) { it / 30 }) togetherWith fadeOut(tween(90)) },
-                    ) { isSport ->
-                        val gauges = DashGauges.gauges(isSport, values, sup, v.template.pids.map { it.id }.toSet())
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            gauges.chunked(2).forEachIndexed { i, row ->
-                                Row(Modifier.height(IntrinsicSize.Min).rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { g -> GaugeCard(g, Modifier.weight(1f).fillMaxHeight()) }
-                                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                    ph == 1 || sup == null -> com.cardeck.app.ui.EmptyStateCard(
+                        Icons.Rounded.HourglassEmpty, "Lecture des données disponibles…",
+                        "Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.",
+                    )
+                    else -> {
+                        // Changement Standard / Sport : les cartes se renouvellent en fondu enchaîné. Chaque tableau calcule ses
+                        // jauges selon son propre mode : celui qui s'efface garde les siennes jusqu'au bout.
+                        AnimatedContent(
+                            sport, label = "dash",
+                            transitionSpec = { (fadeIn(tween(400, 90, Motion.Emphasized)) + androidx.compose.animation.slideInVertically(tween(400, 90, Motion.Emphasized)) { it / 30 }) togetherWith fadeOut(tween(90)) },
+                        ) { isSport ->
+                            val gauges = DashGauges.gauges(isSport, values, sup, v.template.pids.map { it.id }.toSet())
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                if (maxWidth < 600.dp) {
+                                    // Téléphone en portrait : disposition d'origine, deux par ligne.
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        gauges.chunked(2).forEachIndexed { i, row ->
+                                            Row(Modifier.height(IntrinsicSize.Min).rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                row.forEach { g -> GaugeCard(g, Modifier.weight(1f).fillMaxHeight()) }
+                                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    // Écran large : cartes carrées, jamais étirées, grille centrée.
+                                    val (cols, side) = gaugeGrid(maxWidth.value, viewH.value, gauges.size)
+                                    val cell = side.dp
+                                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        gauges.chunked(cols).forEachIndexed { i, row ->
+                                            Row(Modifier.width(cell * cols + 8.dp * (cols - 1)).rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                row.forEach { g -> GaugeCard(g, Modifier.size(cell), square = true, big = cell >= 170.dp) }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
-                }
-            } }
+                } }
+            }
         }
     }
+}
+
+/**
+ * Grille des jauges d'un écran large : nombre de colonnes et côté des cartes carrées (dp), au plus [maxCell] (taille
+ * téléphone). Si possible toutes les jauges tiennent dans la hauteur [height] sans défiler (autoradio) ; à taille égale,
+ * des rangées complètes puis le plus de colonnes.
+ */
+internal fun gaugeGrid(width: Float, height: Float, count: Int, gap: Float = 8f, minCell: Float = 120f, maxCell: Float = 200f): Pair<Int, Float> {
+    val n = count.coerceAtLeast(1)
+    fun wCell(cols: Int) = minOf(maxCell, (width - gap * (cols - 1)) / cols)
+    fun hCell(cols: Int) = ((n + cols - 1) / cols).let { rows -> (height - gap * (rows - 1)) / rows }
+    val all = (minOf(2, n)..n).toList()
+    val fit = all.filter { minOf(wCell(it), hCell(it)) >= minCell }
+    // Rien ne tient dans la hauteur : la page défile, seule la largeur compte.
+    fun cell(cols: Int) = if (fit.isEmpty()) wCell(cols) else minOf(wCell(cols), hCell(cols))
+    val pool = fit.ifEmpty { all }
+    val best = pool.maxOf { cell(it) }
+    val top = pool.filter { cell(it) >= best - 0.5f }
+    val cols = top.filter { n % it == 0 }.maxOrNull() ?: top.max()
+    return cols to cell(cols)
 }
 
 /**
@@ -127,7 +175,7 @@ fun DashboardScreen(vm: AppViewModel) {
  * l'arc, grande valeur en chiffres alignés, bornes sous les extrémités.
  */
 @Composable
-private fun GaugeCard(g: Gauge, modifier: Modifier) {
+private fun GaugeCard(g: Gauge, modifier: Modifier, square: Boolean = false, big: Boolean = true) {
     val c = Cd.c
     val acc = Cd.acc
     val p = g.def
@@ -140,10 +188,12 @@ private fun GaugeCard(g: Gauge, modifier: Modifier) {
             com.cardeck.app.ui.LeadingIcon(p.icon, acc.container, acc.onContainer, size = 28.dp, iconSize = 16, shape = RoundedCornerShape(10.dp))
             Text(p.label, Modifier.weight(1f), style = rf(12, 16, 500), color = c.onv, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
-        Box(Modifier.padding(top = 6.dp).size(138.dp), contentAlignment = Alignment.Center) {
+        // Carte carrée : la jauge prend la hauteur qui reste (note comprise), sans dépasser la largeur.
+        val gaugeMod = if (square) Modifier.padding(top = 6.dp).weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true) else Modifier.padding(top = 6.dp).size(138.dp)
+        Box(gaugeMod, contentAlignment = Alignment.Center) {
             com.cardeck.app.ui.ArcGauge(frac(p, value) ?: 0f, acc.accent, 10f, Modifier.fillMaxSize(), track = c.sf3, knob = if (value != null) acc.onAccent else null)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(value?.let { p.text(it) } ?: "—", Modifier.padding(horizontal = 16.dp), style = gs(30, 36, 500, -0.5f, tnum = true), color = c.on, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(value?.let { p.text(it) } ?: "—", Modifier.padding(horizontal = 16.dp), style = if (big) gs(30, 36, 500, -0.5f, tnum = true) else gs(22, 28, 500, -0.3f, tnum = true), color = c.on, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Text(p.unit, style = rf(12, 16), color = c.onv, maxLines = 1)
             }
             val dec = if (p.max - p.min < 10) 1 else 0
@@ -152,7 +202,7 @@ private fun GaugeCard(g: Gauge, modifier: Modifier) {
                 Text(fr(p.max, dec), style = rf(10, 12, tnum = true), color = c.onv)
             }
         }
-        if (g.note != null) Text(g.note, Modifier.padding(top = 4.dp), style = rf(11, 14), color = c.onv, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
+        if (g.note != null) Text(g.note, Modifier.padding(top = 4.dp), style = rf(11, 14), color = c.onv, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = if (square) 1 else 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

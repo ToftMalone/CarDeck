@@ -14,15 +14,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,6 +78,8 @@ import com.cardeck.app.ui.IconBtn
 import com.cardeck.app.ui.Spinner
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.readable
 
 /** Niveau affiché dans le sélecteur : marques, modèles d'une marque, versions d'un modèle. */
 private enum class Level { Brands, Models, Variants }
@@ -127,7 +133,7 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
         brand != null -> Level.Models
         else -> Level.Brands
     }
-    Column(Modifier.fillMaxSize()) {
+    val topBar: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, {
                 when {
@@ -139,20 +145,22 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
             })
             if (!vm.onboarded) T("Étape 1 sur 2", 14, c.onv, 500)
         }
-        Column(Modifier.padding(start = 24.dp, end = 24.dp)) {
-            T(if (changeFor != null) "Nouveau modèle" else "Votre véhicule", 28, lineHeight = 36, modifier = Modifier.padding(bottom = 8.dp))
-            T("Choisissez la marque, le modèle puis la version et la motorisation, ou cherchez directement.", 14, c.onv, lineHeight = 20, modifier = Modifier.padding(bottom = 16.dp))
-            SearchField(query) { query = it }
-            // Lecture du VIN : seulement à la création (elle prépare aussi le boîtier du nouveau profil).
-            if (query.isBlank() && changeFor == null) VinCard(vm, atRoot = brand == null)
-            if (query.isBlank()) Breadcrumb(brand, model, onRoot = { brandName = null; modelName = null }, onBrand = { modelName = null })
-        }
-        // Profondeur : 0 marques, 1 modèles, 2 motorisations ; la recherche est à part (fondu sans glissement).
-        val depth = if (query.isNotBlank()) -1 else level.ordinal
-        val hits = remember(query) { if (query.isBlank()) emptyList() else searchCatalog(query) }
-        // Résultats affichés par la page de recherche : gardés quand la recherche est effacée, le temps que la page s'efface.
-        val shownHits = remember { arrayOf(hits) }
-        if (query.isNotBlank()) shownHits[0] = hits
+    }
+    val header: @Composable () -> Unit = {
+        T(if (changeFor != null) "Nouveau modèle" else "Votre véhicule", 28, lineHeight = 36, modifier = Modifier.padding(bottom = 8.dp))
+        T("Choisissez la marque, le modèle puis la version et la motorisation, ou cherchez directement.", 14, c.onv, lineHeight = 20, modifier = Modifier.padding(bottom = 16.dp))
+        SearchField(query) { query = it }
+        // Lecture du VIN : seulement à la création (elle prépare aussi le boîtier du nouveau profil).
+        if (query.isBlank() && changeFor == null) VinCard(vm, atRoot = brand == null)
+        if (query.isBlank()) Breadcrumb(brand, model, onRoot = { brandName = null; modelName = null }, onBrand = { modelName = null })
+    }
+    // Profondeur : 0 marques, 1 modèles, 2 motorisations ; la recherche est à part (fondu sans glissement).
+    val depth = if (query.isNotBlank()) -1 else level.ordinal
+    val hits = remember(query) { if (query.isBlank()) emptyList() else searchCatalog(query) }
+    // Résultats affichés par la page de recherche : gardés quand la recherche est effacée, le temps que la page s'efface.
+    val shownHits = remember { arrayOf(hits) }
+    if (query.isNotBlank()) shownHits[0] = hits
+    val picker: @Composable (Modifier) -> Unit = { modifier ->
         AnimatedContent(
             targetState = if (query.isNotBlank()) PickerPage(-1, null, null) else PickerPage(depth, brand?.name, model?.name),
             transitionSpec = {
@@ -165,7 +173,7 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
                 (slideInHorizontally(tween(260, easing = Motion.Emphasized)) { it / 6 * dir } + fadeIn(tween(220))) togetherWith
                     (fadeOut(tween(120)) + slideOutHorizontally(tween(260, easing = Motion.Emphasized)) { -it / 6 * dir })
             },
-            modifier = Modifier.weight(1f),
+            modifier = modifier,
             label = "picker",
         ) { page ->
             // Chaque page affiche son propre niveau (celle qui s'en va garde le sien pendant la transition, au lieu de montrer
@@ -176,10 +184,14 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
             // Génération reconnue par le code du modèle (ex. Clio V) : mise en avant dans la liste des motorisations.
             val pVinGen = vin?.takeIf { it.brand == pBrand?.name && it.model == pModel?.name }?.generation
             // Liste paresseuse : seules les lignes visibles sont créées (jusqu'à plusieurs dizaines de modèles par marque).
-            LazyColumn(
-                Modifier.fillMaxSize(),
+            // Grille de lignes d'au moins 240 dp : une seule colonne sur un téléphone, plusieurs sur un écran large (deux dès
+            // le téléphone couché), où les lignes gardent une largeur de téléphone au lieu de s'étirer.
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 240.dp),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 when {
                     page.depth < 0 -> searchResults(shownHits[0]) { tplId = it.id }
@@ -202,6 +214,24 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
                 }
             }
         }
+    }
+    if (isWide()) {
+        // Paysage (autoradio, téléphone couché) : titre, recherche et VIN dans une colonne à gauche, la liste à droite sur
+        // toute la hauteur (sinon, sur un autoradio, l'en-tête ne laisse place qu'à une ligne et demie).
+        Row(Modifier.fillMaxSize()) {
+            Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                topBar()
+                Column(Modifier.padding(start = 24.dp, bottom = 16.dp)) { header() }
+            }
+            picker(Modifier.weight(1f).fillMaxHeight().padding(top = 8.dp))
+        }
+        return
+    }
+    Column(Modifier.fillMaxSize()) {
+        topBar()
+        // Tablette en portrait : en-tête limité à une largeur de téléphone (la liste, elle, passe sur plusieurs colonnes).
+        Column(Modifier.padding(start = 24.dp, end = 24.dp).widthIn(max = 560.dp)) { header() }
+        picker(Modifier.weight(1f))
     }
 }
 
@@ -287,8 +317,9 @@ private data class PickerPage(val depth: Int, val brand: String?, val model: Str
 
 /** Une génération et ses motorisations. */
 @OptIn(ExperimentalLayoutApi::class)
-private fun LazyListScope.generationBlock(brand: CatalogBrand, model: CatalogModel, g: CatalogGeneration, highlight: Boolean = false, onPick: (VehicleTemplate) -> Unit) {
-    item(key = "g:" + g.name) {
+private fun LazyGridScope.generationBlock(brand: CatalogBrand, model: CatalogModel, g: CatalogGeneration, highlight: Boolean = false, onPick: (VehicleTemplate) -> Unit) {
+    // Titre de génération sur toute la largeur de la grille, ses motorisations en dessous.
+    item(key = "g:" + g.name, span = { GridItemSpan(maxLineSpan) }) {
         val c = Cd.c
         val title = if (brand.name == OTHER) g.name else "${model.name} ${g.name}"
         // Titre, années et pastille VIN passent à la ligne si la place manque (noms longs, textes traduits).
@@ -331,8 +362,8 @@ internal fun DedicatedBadge() {
     }
 }
 
-private fun LazyListScope.searchResults(hits: List<com.cardeck.app.data.CatalogHit>, onPick: (VehicleTemplate) -> Unit) {
-    if (hits.isEmpty()) item("none") {
+private fun LazyGridScope.searchResults(hits: List<com.cardeck.app.data.CatalogHit>, onPick: (VehicleTemplate) -> Unit) {
+    if (hits.isEmpty()) item("none", span = { GridItemSpan(maxLineSpan) }) {
         val c = Cd.c
         Column(Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(20.dp)) {
             T("Aucun véhicule trouvé", 16, weight = 500)
@@ -340,7 +371,7 @@ private fun LazyListScope.searchResults(hits: List<com.cardeck.app.data.CatalogH
         }
     }
     if (hits.isEmpty()) return
-    item("count") { T("${hits.size}${if (hits.size >= 60) "+" else ""} résultat${if (hits.size > 1) "s" else ""}", 13, Cd.c.onv, 500, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)) }
+    item("count", span = { GridItemSpan(maxLineSpan) }) { T("${hits.size}${if (hits.size >= 60) "+" else ""} résultat${if (hits.size > 1) "s" else ""}", 13, Cd.c.onv, 500, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)) }
     items(hits) { h ->
         val ctx = if (h.brand.name == OTHER) "$OTHER · ${h.generation.name}"
         else "${h.brand.name} ${h.model.name} ${h.generation.name}" + if (h.generation.years.isNotBlank()) " · ${h.generation.years}" else ""
@@ -360,7 +391,8 @@ private fun VehicleDetails(vm: AppViewModel, tpl: VehicleTemplate, onChange: () 
             IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, onBack)
             if (!vm.onboarded) T("Étape 1 sur 2", 14, c.onv, 500)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp)) {
+        // Écran large : fiche centrée à une largeur de téléphone (carte du véhicule et champs non étirés).
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).readable(560.dp).padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 16.dp)) {
             T("Votre véhicule", 28, lineHeight = 36, modifier = Modifier.padding(bottom = 16.dp))
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.pc).padding(16.dp),

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -71,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -133,7 +136,9 @@ import com.cardeck.app.ui.Skeleton
 import com.cardeck.app.ui.Spinner
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.isWide
 import com.cardeck.app.ui.pop
+import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.rise
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -186,7 +191,7 @@ fun TripsScreen(vm: AppViewModel) {
     val ctx = LocalContext.current
     var exporting by remember { mutableStateOf(false) }
 
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val listState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val scrolled by remember { androidx.compose.runtime.derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 48 } }
     // Trajets déjà apparus : leur animation d'entrée ne rejoue pas quand ils reviennent à l'écran en défilant.
     val seen = remember(v.id) { HashSet<Long>() }
@@ -208,57 +213,75 @@ fun TripsScreen(vm: AppViewModel) {
                 IconBtn(Icons.Rounded.SelectAll, { selected = if (chosen.size == list.size) emptySet() else list.map { it.id }.toSet() })
             } else BackBar("Trajets", scrolled, { vm.back() })
         }
-        // Liste paresseuse : seuls les trajets visibles sont créés, même avec des centaines de trajets enregistrés.
-        androidx.compose.foundation.lazy.LazyColumn(
-            Modifier.weight(1f), state = listState,
+        // Export pour un tableur : les trajets affichés (véhicule et période choisis), consommation et coût compris.
+        val exportBtn: @Composable () -> Unit = {
+            TextBtn(
+                if (exporting) "Export en cours…" else "Exporter ${if (list.size > 1) "ces ${list.size} trajets" else "ce trajet"} (tableur)",
+                {
+                    if (exporting) return@TextBtn
+                    exporting = true
+                    val trips = list
+                    val period = TRIP_FILTERS.firstOrNull { it.first == tf }?.second.orEmpty()
+                    scope.launch {
+                        val file = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val rows = trips.map { t ->
+                                    val fuel = t.fuelType ?: vm.repo.fuelFor(t.vehicleId)
+                                    TripExport.HistoryRow(t, v, fuel, com.cardeck.app.data.TripFuel.liters(vm.repo.fuelSamples(t.id), fuel))
+                                }
+                                TripExport.writeHistory(java.io.File(ctx.cacheDir, "exports"), rows, "${v.nickname} $period")
+                            }.getOrNull()
+                        }
+                        exporting = false
+                        if (file == null) vm.showSnack("Échec de l'export de l'historique") else shareFile(ctx, file, "text/csv", "Exporter l'historique des trajets")
+                    }
+                },
+                Icons.Rounded.TableChart,
+            )
+        }
+        // Écran large en paysage (autoradio, tablette, téléphone couché) : filtres et export sur une même ligne, pour voir
+        // plus de trajets. Dès 800 dp de large, les puces et le bouton tiennent côte à côte.
+        val oneLine = isWide()
+        val full: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan) =
+            { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+        // Grille paresseuse : seuls les trajets visibles sont créés, même avec des centaines de trajets enregistrés. Les cartes
+        // gardent leur largeur de téléphone : un écran plus large a plus de colonnes (une seule sur un téléphone en portrait).
+        BoxWithConstraints(Modifier.weight(1f)) {
+        // Colonnes de la grille, calculées comme TripCells (largeur moins les marges de 16 dp, écart de 12 dp).
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val cols = with(TripCells) { with(density) { count((maxWidth - 32.dp).roundToPx(), 12.dp.roundToPx()) } }
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+            TripCells, Modifier.fillMaxSize(), state = listState,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item("title") { ScreenTitle("Trajets", "${v.nickname} · ${list.size} trajet${if (list.size > 1) "s" else ""} · ${fr(km, 1)} km") }
-            item("filters") {
-                Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item("title", span = full) { ScreenTitle("Trajets", "${v.nickname} · ${list.size} trajet${if (list.size > 1) "s" else ""} · ${fr(km, 1)} km") }
+            item("filters", span = full) {
+                if (oneLine) Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TRIP_FILTERS.forEach { (k, l) -> CdChip(l, tf == k) { vm.tripFilter = k } }
+                    }
+                    if (list.isNotEmpty() && !selecting) exportBtn()
+                } else Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TRIP_FILTERS.forEach { (k, l) -> CdChip(l, tf == k) { vm.tripFilter = k } }
                 }
             }
-                // Export pour un tableur : les trajets affichés (véhicule et période choisis), consommation et coût compris.
-                if (list.isNotEmpty() && !selecting) item("export") { Box {
-                    TextBtn(
-                        if (exporting) "Export en cours…" else "Exporter ${if (list.size > 1) "ces ${list.size} trajets" else "ce trajet"} (tableur)",
-                        {
-                            if (exporting) return@TextBtn
-                            exporting = true
-                            val trips = list
-                            val period = TRIP_FILTERS.firstOrNull { it.first == tf }?.second.orEmpty()
-                            scope.launch {
-                                val file = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        val rows = trips.map { t ->
-                                            val fuel = t.fuelType ?: vm.repo.fuelFor(t.vehicleId)
-                                            TripExport.HistoryRow(t, v, fuel, com.cardeck.app.data.TripFuel.liters(vm.repo.fuelSamples(t.id), fuel))
-                                        }
-                                        TripExport.writeHistory(java.io.File(ctx.cacheDir, "exports"), rows, "${v.nickname} $period")
-                                    }.getOrNull()
-                                }
-                                exporting = false
-                                if (file == null) vm.showSnack("Échec de l'export de l'historique") else shareFile(ctx, file, "text/csv", "Exporter l'historique des trajets")
-                            }
-                        },
-                        Icons.Rounded.TableChart,
-                    )
-                } }
+            if (!oneLine && list.isNotEmpty() && !selecting) item("export", span = full) { Box { exportBtn() } }
             val loaded = all
             when {
-                loaded == null -> item("loading") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        repeat(3) {
-                            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sf1).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Skeleton(Modifier.width(110.dp).height(20.dp)); Skeleton(Modifier.width(52.dp).height(28.dp), 8.dp) }
-                                Skeleton(Modifier.fillMaxWidth(.6f).height(14.dp)); Skeleton(Modifier.fillMaxWidth(.45f).height(14.dp))
-                            }
-                        }
+                // Squelettes : une carte par colonne de la grille, comme les vrais trajets.
+                loaded == null -> items(3, key = { "loading$it" }) { i ->
+                    Column(
+                        Modifier.padding(bottom = if (i < 2) 8.dp else 0.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sf1).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Skeleton(Modifier.width(110.dp).height(20.dp)); Skeleton(Modifier.width(52.dp).height(28.dp), 8.dp) }
+                        Skeleton(Modifier.fillMaxWidth(.6f).height(14.dp)); Skeleton(Modifier.fillMaxWidth(.45f).height(14.dp))
                     }
                 }
-                list.isEmpty() -> item("empty") {
-                    Box(Modifier.padding(top = 8.dp).rise(0)) {
+                list.isEmpty() -> item("empty", span = full) {
+                    // Carte d'état vide : centrée, à sa largeur de téléphone sur un grand écran.
+                    Box(Modifier.readable(480.dp).padding(top = 8.dp).rise(0)) {
                         com.cardeck.app.ui.EmptyStateCard(
                             Icons.Rounded.Route,
                             if (loaded.isEmpty()) "Aucun trajet enregistré pour l'instant" else "Aucun trajet sur cette période",
@@ -267,8 +290,30 @@ fun TripsScreen(vm: AppViewModel) {
                         )
                     }
                 }
+                // Plusieurs colonnes : pas de titre de jour sur toute la largeur (chaque jour ouvrirait une rangée à moitié
+                // vide). Le jour s'affiche au-dessus du premier trajet de la journée, une place invisible au-dessus des
+                // autres garde les cartes alignées.
+                cols > 1 -> items(list.size, key = { list[it].id }) { i ->
+                    val t = list[i]
+                    val day = dayLabel(t.start)
+                    val firstOfDay = i == 0 || dayLabel(list[i - 1].start) != day
+                    val first = remember { seen.add(t.id) }
+                    androidx.compose.runtime.CompositionLocalProvider(com.cardeck.app.ui.LocalEntrance provides (entrance && first)) {
+                        Column(Modifier.padding(bottom = 12.dp).rise(i.coerceAtMost(6))) {
+                            com.cardeck.app.ui.Text(
+                                day, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).alpha(if (firstOfDay) 1f else 0f),
+                                style = com.cardeck.app.ui.rf(14, 20, 600), color = Cd.acc.accent, maxLines = 1,
+                            )
+                            TripCard(
+                                t, selecting, t.id in selected,
+                                onClick = { if (selecting) selected = if (t.id in selected) selected - t.id else selected + t.id else vm.go(Screen.Trip(t.id)) },
+                                onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); selected = selected + t.id },
+                            )
+                        }
+                    }
+                }
                 else -> list.groupBy { dayLabel(it.start) }.forEach { (date, trips) ->
-                    item("d:$date") {
+                    item("d:$date", span = full) {
                         com.cardeck.app.ui.Text(date, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), style = com.cardeck.app.ui.rf(14, 20, 600), color = Cd.acc.accent)
                     }
                     items(trips.size, key = { trips[it].id }) { i ->
@@ -286,6 +331,7 @@ fun TripsScreen(vm: AppViewModel) {
                     }
                 }
             }
+        }
         }
         // Barre d'actions de la sélection : monte depuis le bas, redescend en sortant du mode sélection.
         androidx.compose.animation.AnimatedVisibility(
@@ -352,6 +398,27 @@ fun TripsScreen(vm: AppViewModel) {
                 dismissButton = { TextButton({ confirm = null }) { T("Annuler", 14, c.p, 500) } },
             )
         }
+    }
+}
+
+/**
+ * Colonnes de la liste des trajets : des cartes de 440 dp au plus (largeur d'un téléphone), sans descendre sous 300 dp.
+ * Un écran plus large a donc plus de colonnes au lieu de cartes étirées ; un téléphone en portrait garde une colonne.
+ */
+private object TripCells : androidx.compose.foundation.lazy.grid.GridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> {
+        val n = count(availableSize, spacing)
+        val room = (availableSize - spacing * (n - 1)).coerceAtLeast(0)
+        return List(n) { room / n + if (it < room % n) 1 else 0 }
+    }
+
+    /** Nombre de colonnes pour [availableSize] pixels de large (même règle que la grille, pour l'écran des trajets). */
+    fun Density.count(availableSize: Int, spacing: Int): Int {
+        val maxCell = 440.dp.roundToPx()
+        val minCell = 300.dp.roundToPx()
+        val byMax = (availableSize + spacing + maxCell + spacing - 1) / (maxCell + spacing)
+        val byMin = (availableSize + spacing) / (minCell + spacing)
+        return minOf(byMax, byMin).coerceAtLeast(1)
     }
 }
 
@@ -455,8 +522,13 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
     }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(c.sf1)) {
-        val mapH = maxHeight * .6f
-        Box(Modifier.fillMaxWidth().height(mapH).background(c.sf2)) {
+        // Paysage (tablette, autoradio, téléphone couché) : carte et détails côte à côte, sans panneau à tirer, car la faible
+        // hauteur n'en laisserait voir qu'une bande. Le panneau garde une largeur de téléphone ; la carte prend le reste.
+        val side = maxWidth > maxHeight && maxWidth >= 600.dp
+        val paneW = if (side) minOf(420.dp, maxWidth * .45f) else 0.dp
+        val mapW = maxWidth - paneW
+        val mapH = if (side) maxHeight else maxHeight * .6f
+        Box(Modifier.width(mapW).height(mapH).background(c.sf2)) {
             val pts = points
             if (pts != null && pts.size >= 2 && t != null) {
                 TripMap(
@@ -473,7 +545,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
             }
         }
         IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, { vm.back() }, Modifier.padding(12.dp).shadow(4.dp, CircleShape), c.on, c.sf3)
-        Row(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.align(Alignment.TopEnd).padding(end = paneW).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (exporting) Box(Modifier.size(48.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(c.sf3), contentAlignment = Alignment.Center) { Spinner() }
             else IconBtn(Icons.Rounded.Share, {
                 val tr = trip ?: return@IconBtn
@@ -495,8 +567,9 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
         if (colors != null && (points?.size ?: 0) >= 2) Box(Modifier.padding(top = 68.dp)) { TrackLegend() }
         // Évènement touché : sa fiche, en bas de la partie visible de la carte (au-dessus du panneau descendu).
         selected?.takeIf { t != null }?.let { e ->
-            Box(Modifier.fillMaxWidth().height(maxHeight * .54f).padding(12.dp), contentAlignment = Alignment.BottomCenter) {
-                EventCard(e, t!!.start) { selected = null }
+            Box(Modifier.width(mapW).height(if (side) maxHeight else maxHeight * .54f).padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+                // Côte à côte, la fiche garde une largeur de téléphone au lieu de traverser toute la carte.
+                Box(if (side) Modifier.widthIn(max = 420.dp) else Modifier) { EventCard(e, t!!.start) { selected = null } }
             }
         }
 
@@ -517,7 +590,40 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
             scope.launch { sheetOff.snapTo((sheetOff.value + d).coerceIn(0f, downPx)) }
         }
         if (t != null) {
-            Column(
+            // Contenu du trajet, commun au panneau (portrait) et à la colonne de droite (paysage).
+            val details: @Composable () -> Unit = {
+                T("${t.from} → ${t.to}", 22, lineHeight = 28)
+                T("${dayLabel(t.start)} · ${timeHm(t.start)} – ${timeHm(t.end)}", 14, c.onv, modifier = Modifier.padding(top = 4.dp))
+                ReplayBar(
+                    t, replayT, playing, speedX,
+                    onPlay = { if (replayT == null || replayT!! >= t.end) replayT = t.start; playing = !playing; selected = null; if (sheetUp) moveSheet(false) },
+                    onSeek = { f -> replayT = t.start + ((t.end - t.start) * f).toLong() },
+                    onSpeed = { speedX = REPLAY_SPEEDS[(REPLAY_SPEEDS.indexOf(speedX) + 1) % REPLAY_SPEEDS.size] },
+                    onStop = { playing = false; replayT = null; selected = null },
+                )
+                val stats = listOf(
+                    "Durée" to durationLabel(t.end - t.start), "Distance" to "${fr(t.distanceKm, 1)} km", "Vit. moyenne" to "${fr(t.avgKmh)} km/h",
+                    "Vit. max" to "${fr(t.maxKmh)} km/h",
+                )
+                Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    stats.chunked(2).forEachIndexed { i, row ->
+                        Row(Modifier.rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { (l, v) ->
+                                Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(c.sf3).padding(horizontal = 16.dp, vertical = 12.dp)) { T(l, 12, c.onv); T(v, 20, weight = 500, modifier = Modifier.padding(top = 2.dp), lineHeight = 28, maxLines = 1) }
+                            }
+                            // Nombre impair de cases : la dernière prend toute la largeur (pas de trou à droite).
+                        }
+                    }
+                }
+                FuelCards(vm, t, samples) { trip = it }
+                events?.let { DrivingEvents(t, it, selected) { e -> select(e); moveSheet(false) } }
+                EngineHistory(t, samples, replayT)
+            }
+            if (side) Column(
+                Modifier.align(Alignment.TopEnd).width(paneW).fillMaxHeight().background(c.sf1)
+                    .verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 20.dp),
+            ) { details() }
+            else Column(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(sheetH)
                     .offset { androidx.compose.ui.unit.IntOffset(0, sheetOff.value.roundToInt()) }
                     .shadow(8.dp, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.sf1),
@@ -538,32 +644,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                     Box(Modifier.width(32.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.onv.copy(alpha = .5f)))
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 20.dp)) {
-                    T("${t.from} → ${t.to}", 22, lineHeight = 28)
-                    T("${dayLabel(t.start)} · ${timeHm(t.start)} – ${timeHm(t.end)}", 14, c.onv, modifier = Modifier.padding(top = 4.dp))
-                    ReplayBar(
-                        t, replayT, playing, speedX,
-                        onPlay = { if (replayT == null || replayT!! >= t.end) replayT = t.start; playing = !playing; selected = null; if (sheetUp) moveSheet(false) },
-                        onSeek = { f -> replayT = t.start + ((t.end - t.start) * f).toLong() },
-                        onSpeed = { speedX = REPLAY_SPEEDS[(REPLAY_SPEEDS.indexOf(speedX) + 1) % REPLAY_SPEEDS.size] },
-                        onStop = { playing = false; replayT = null; selected = null },
-                    )
-                    val stats = listOf(
-                        "Durée" to durationLabel(t.end - t.start), "Distance" to "${fr(t.distanceKm, 1)} km", "Vit. moyenne" to "${fr(t.avgKmh)} km/h",
-                        "Vit. max" to "${fr(t.maxKmh)} km/h",
-                    )
-                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        stats.chunked(2).forEachIndexed { i, row ->
-                            Row(Modifier.rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                row.forEach { (l, v) ->
-                                    Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).background(c.sf3).padding(horizontal = 16.dp, vertical = 12.dp)) { T(l, 12, c.onv); T(v, 20, weight = 500, modifier = Modifier.padding(top = 2.dp), lineHeight = 28, maxLines = 1) }
-                                }
-                                // Nombre impair de cases : la dernière prend toute la largeur (pas de trou à droite).
-                            }
-                        }
-                    }
-                    FuelCards(vm, t, samples) { trip = it }
-                    events?.let { DrivingEvents(t, it, selected) { e -> select(e); moveSheet(false) } }
-                    EngineHistory(t, samples, replayT)
+                    details()
                     // Panneau descendu : sa partie basse est hors de l'écran, cet espace laisse défiler jusqu'au dernier élément.
                     Box(Modifier.layout { m, _ -> val h = sheetOff.value.roundToInt().coerceIn(0, downPx.roundToInt()); m.measure(androidx.compose.ui.unit.Constraints.fixed(0, 0)); layout(0, h) {} })
                 }
@@ -853,6 +934,9 @@ private fun TripMap(
     // Signature des calques fixes : on ne les reconstruit que si elle change (pas à chaque image du replay).
     val staticSig = remember { arrayOf("") }
     val cursorMarker = remember { Marker(map).apply { setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER); infoWindow = null } }
+    // Marge du cadrage du tracé : plus grande en paysage, où les boutons partager et supprimer flottent sur la carte
+    // (la fin du trajet passerait dessous). Le téléphone en portrait garde 48 dp.
+    val fitPadDp = if (isWide()) 72 else 48
 
     AndroidView(factory = { map }, modifier = modifier, update = { m ->
         val density = m.resources.displayMetrics.density
@@ -918,7 +1002,7 @@ private fun TripMap(
         if (!fitted) {
             fitted = true
             val box = BoundingBox.fromGeoPointsSafe(geo)
-            val pad = (48 * density).toInt()
+            val pad = (fitPadDp * density).toInt()
             if (m.width > 0) m.zoomToBoundingBox(box, false, pad) else m.addOnFirstLayoutListener { _, _, _, _, _ -> m.zoomToBoundingBox(box, false, pad) }
         }
         m.invalidate()

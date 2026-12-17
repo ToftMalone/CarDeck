@@ -8,12 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +76,10 @@ import com.cardeck.app.ui.ScreenTitle
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
 import com.cardeck.app.ui.groupShape
+import com.cardeck.app.ui.isShort
+import com.cardeck.app.ui.isWide
 import com.cardeck.app.ui.pop
+import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.rememberSpin
 import com.cardeck.app.ui.rise
 import com.cardeck.app.ui.scrolledPast
@@ -103,13 +108,15 @@ fun DiagScreen(vm: AppViewModel) {
         scan == null -> "Aucun scan pour ${v.nickname}"
         else -> "${scan.codes.size} code${if (scan.codes.size > 1) "s" else ""} · scan ${agoLabel(scan.t)}"
     }
-    Column(Modifier.fillMaxSize()) {
-        BackBar("Diagnostic", scroll.scrolledPast(), { vm.back() })
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            ScreenTitle("Diagnostic", sub)
-            // Recherche dans la base de codes
+    // Paysage (tablette, autoradio, téléphone couché) : codes à gauche, actions à droite, pour que « Nouveau scan » et
+    // « Effacer les défauts » restent visibles sans défiler malgré la faible hauteur.
+    val wide = isWide()
+    val short = isShort()
+    // Recherche puis codes (ou scan en cours, ou état vide) : colonne unique ou volet de gauche.
+    val codesPane: @Composable () -> Unit = {
+            // Recherche dans la base de codes (plus basse sur un écran bas, pour laisser voir les codes)
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 16.dp).height(56.dp).clip(RoundedCornerShape(28.dp)).background(c.sf3).padding(start = 16.dp, end = 8.dp),
+                Modifier.fillMaxWidth().padding(bottom = 16.dp).height(if (short) 48.dp else 56.dp).clip(RoundedCornerShape(28.dp)).background(c.sf3).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Ico(Icons.Rounded.Search, 24, c.onv)
@@ -203,7 +210,7 @@ fun DiagScreen(vm: AppViewModel) {
                         14, c.onv, align = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).widthIn(max = 280.dp), lineHeight = 20,
                     )
                 }
-                DiagActions(vm, v, connected) { dialog = true }
+                if (!wide) DiagActions(vm, v, connected) { dialog = true }
             } else {
                 val infos = scan.codes.map { it to DtcCatalog.info(it.code, v.template.brand) }
                 val counts = Severity.entries.associateWith { s -> infos.count { it.second.sev == s } }
@@ -224,10 +231,12 @@ fun DiagScreen(vm: AppViewModel) {
                         }
                     }
                 }
-                DiagActions(vm, v, connected) { dialog = true }
+                if (!wide) DiagActions(vm, v, connected) { dialog = true }
             }
             } }
-
+    }
+    // Contrôle technique et journal du scan : sous les codes, ou dans le volet de droite.
+    val footer: @Composable () -> Unit = {
             if (!vm.scanning && q.isEmpty()) ReadinessCard(vm, v.id, connected)
 
             // Journal du dernier scan : tous les échanges avec le boîtier, pour comprendre un défaut non trouvé.
@@ -235,8 +244,34 @@ fun DiagScreen(vm: AppViewModel) {
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val log = remember(v.id, scan?.id) { vm.scanLog(v.id) }
                 if (log != null) Column(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TextBtn("Partager le journal du scan", { shareFile(ctx, log, "text/plain", "Journal du diagnostic") }, Icons.Rounded.Share)
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    TextBtn("Partager le journal du scan", {
+                        // Journal relu avant le partage : VIN masqué, même dans un journal écrit par une version précédente.
+                        scope.launch { vm.scanLogForShare(v.id)?.let { shareFile(ctx, it, "text/plain", "Journal du diagnostic") } }
+                    }, Icons.Rounded.Share)
                     T("Toutes les questions posées à la voiture et ses réponses, à partager pour analyser un défaut qui ne serait pas trouvé.", 12, c.onv, align = TextAlign.Center, lineHeight = 16)
+                }
+            }
+    }
+    Column(Modifier.fillMaxSize()) {
+        BackBar("Diagnostic", scroll.scrolledPast(), { vm.back() })
+        if (!wide) {
+            Column(Modifier.weight(1f).verticalScroll(scroll).readable().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                ScreenTitle("Diagnostic", sub)
+                codesPane()
+                footer()
+            }
+        } else {
+            // Deux volets centrés, chacun son défilement ; les lignes de codes gardent une largeur de téléphone.
+            Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+                Column(Modifier.weight(1f, fill = false).widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight().verticalScroll(scroll).padding(bottom = 24.dp)) {
+                    ScreenTitle("Diagnostic", sub)
+                    codesPane()
+                }
+                Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                    // Mêmes conditions qu'en colonne unique : après un scan, hors recherche.
+                    if (!vm.scanning && q.isEmpty() && scan != null) DiagActions(vm, v, connected) { dialog = true }
+                    footer()
                 }
             }
         }
@@ -444,21 +479,36 @@ fun DtcDetailScreen(vm: AppViewModel, code: String) {
     val ffLabels = listOf("Régime", "Vitesse", "Temp. moteur", "Charge")
     Column(Modifier.fillMaxSize()) {
         BackBar(d.code, scroll.scrolledPast(), { vm.back() })
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    T(d.code, 44, weight = 700, mono = true, lineHeight = 52, spacing = -1f)
-                    Row(
-                        Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).background(s.bg).padding(start = 8.dp, end = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) { Ico(s.icon, 18, s.fg); T(d.sev.label, 14, s.fg, 500) }
+        Column(Modifier.weight(1f).verticalScroll(scroll).readable().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val header: @Composable (Modifier) -> Unit = { m ->
+                Column(m.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        T(d.code, 44, weight = 700, mono = true, lineHeight = 52, spacing = -1f)
+                        Row(
+                            Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).background(s.bg).padding(start = 8.dp, end = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) { Ico(s.icon, 18, s.fg); T(d.sev.label, 14, s.fg, 500) }
+                    }
+                    T(d.title, 24, lineHeight = 32, modifier = Modifier.padding(top = 8.dp))
+                    if (found != null) T("${found.status.label} · ${found.ecu} · scan ${agoLabel(scan!!.t)}", 13, c.onv, modifier = Modifier.padding(top = 6.dp))
                 }
-                T(d.title, 24, lineHeight = 32, modifier = Modifier.padding(top = 8.dp))
-                if (found != null) T("${found.status.label} · ${found.ecu} · scan ${agoLabel(scan!!.t)}", 13, c.onv, modifier = Modifier.padding(top = 6.dp))
             }
-            Row(Modifier.fillMaxWidth().rise(0).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                com.cardeck.app.ui.LeadingIcon(d.sys.icon, c.pc, c.opc)
-                Column { T("Système concerné", 12, c.onv); T(d.sys.label, 16, weight = 600) }
+            val system: @Composable (Modifier) -> Unit = { m ->
+                Row(m.rise(0).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    com.cardeck.app.ui.LeadingIcon(d.sys.icon, c.pc, c.opc)
+                    Column { T("Système concerné", 12, c.onv); T(d.sys.label, 16, weight = 600) }
+                }
+            }
+            // Paysage : la carte « Système concerné » (une icône et une ligne) se range à côté du titre au lieu de s'étirer
+            // sur toute la largeur ; ailleurs elle garde au plus une largeur de téléphone.
+            if (isWide()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    header(Modifier.weight(1f))
+                    system(Modifier.width(300.dp))
+                }
+            } else {
+                header(Modifier)
+                system(Modifier.fillMaxWidth().widthIn(max = 400.dp))
             }
             Column(Modifier.fillMaxWidth().rise(1).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(20.dp)) {
                 com.cardeck.app.ui.Text("Description", Modifier.padding(bottom = 8.dp), style = com.cardeck.app.ui.rf(14, 20, 600), color = c.p)
@@ -467,8 +517,8 @@ fun DtcDetailScreen(vm: AppViewModel, code: String) {
                     14, c.onv, lineHeight = 22,
                 )
             }
-            if (d.causes.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().rise(2).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val causes: @Composable (Modifier) -> Unit = { m ->
+                Column(m.rise(2).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     com.cardeck.app.ui.Text("Causes possibles", Modifier.padding(bottom = 2.dp), style = com.cardeck.app.ui.rf(14, 20, 600), color = c.p)
                     d.causes.forEachIndexed { i, t ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -478,24 +528,32 @@ fun DtcDetailScreen(vm: AppViewModel, code: String) {
                     }
                 }
             }
-            if (d.recos.isNotEmpty()) {
-                Column(Modifier.fillMaxWidth().rise(3).clip(RoundedCornerShape(24.dp)).background(c.pc).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val recos: @Composable (Modifier) -> Unit = { m ->
+                Column(m.rise(3).clip(RoundedCornerShape(24.dp)).background(c.pc).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     com.cardeck.app.ui.Text("Recommandations", Modifier.padding(bottom = 2.dp), style = com.cardeck.app.ui.rf(14, 20, 600), color = c.opc)
                     d.recos.forEach { r ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Ico(Icons.Rounded.Check, 20, c.opc); T(r, 14, c.opc, lineHeight = 20, modifier = Modifier.weight(1f)) }
                     }
                 }
             }
+            // Paysage : causes et recommandations côte à côte, pour moins défiler sur un écran bas.
+            if (isWide() && d.causes.isNotEmpty() && d.recos.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    causes(Modifier.weight(1f))
+                    recos(Modifier.weight(1f))
+                }
+            } else {
+                if (d.causes.isNotEmpty()) causes(Modifier.fillMaxWidth())
+                if (d.recos.isNotEmpty()) recos(Modifier.fillMaxWidth())
+            }
             val ff = if (scan?.ffCode == code) scan.ff else null
             if (ff != null) {
                 Column(Modifier.fillMaxWidth().rise(4), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.cardeck.app.ui.SectionLabel("Données figées")
                     T("Valeurs enregistrées au moment du défaut", 12, c.onv, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-                    ff.chunked(2).forEachIndexed { r, pair ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pair.forEachIndexed { k, value -> com.cardeck.app.ui.ValueTile(ffLabels.getOrElse(r * 2 + k) { "" }, value, Modifier.weight(1f)) }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
-                        }
+                    // Tuiles à taille de téléphone : 2 colonnes sur un téléphone, davantage sur un écran large.
+                    com.cardeck.app.ui.CellGrid(ff.withIndex().toList(), minCell = 150.dp) { (i, value), m ->
+                        com.cardeck.app.ui.ValueTile(ffLabels.getOrElse(i) { "" }, value, m)
                     }
                 }
             }

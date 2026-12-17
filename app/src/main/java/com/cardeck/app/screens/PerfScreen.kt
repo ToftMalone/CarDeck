@@ -52,10 +52,13 @@ import com.cardeck.app.data.fr
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Ico
 import com.cardeck.app.ui.LevelBar
+import com.cardeck.app.ui.ReadableWidth
 import com.cardeck.app.ui.Segmented
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.Text
 import com.cardeck.app.ui.gs
+import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.rise
 import com.cardeck.app.ui.scrolledPast
 import kotlinx.coroutines.Dispatchers
@@ -170,37 +173,59 @@ fun PerfScreen(vm: AppViewModel) {
         com.cardeck.app.ui.PageBar("Performances", v.nickname, { vm.back() }, scrolled = scroll.scrolledPast()) {
             com.cardeck.app.ui.StatusChip(connLabel, connDot(connKind), blink = connKind != ConnKind.Off)
         }
+        // Paysage (tablette, autoradio, téléphone couché) : carte en direct et chronos côte à côte, pour voir les deux sans
+        // défiler ; le tout reste centré et limité en largeur (jamais une carte étirée sur tout l'écran).
+        val wide = isWide()
         Column(
-            Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            Modifier.weight(1f).verticalScroll(scroll).readable(if (wide) 960.dp else ReadableWidth).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.wc).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Ico(Icons.Rounded.Warning, 22, c.owc)
                 T("Uniquement sur circuit ou sur une route fermée à la circulation, jamais sur la voie publique.", 13, c.owc, lineHeight = 18, modifier = Modifier.weight(1f))
             }
-            Segmented(
-                PerfKind.entries.map { k -> Triple(short(k), null, k == kind) },
-            ) { kind = PerfKind.entries[it] }
+            // Choix de l'essai : en paysage, il passe dans la colonne de gauche, au-dessus de la carte en direct (il en prend
+            // exactement la largeur et libère une rangée de hauteur sur un autoradio).
+            val selector: @Composable () -> Unit = {
+                Segmented(
+                    PerfKind.entries.map { k -> Triple(short(k), null, k == kind) },
+                ) { kind = PerfKind.entries[it] }
+            }
+            if (!wide) selector()
 
             val sup = supported
-            when {
-                !connected -> com.cardeck.app.ui.EmptyStateCard(
-                    if (v.adapter == null) Icons.Rounded.SettingsInputHdmi else Icons.Rounded.LinkOff,
-                    "Boîtier non connecté", "Connectez le boîtier OBD2 : les chronos utilisent la vitesse lue sur la voiture.",
-                ) {
-                    if (v.adapter == null) com.cardeck.app.ui.TonalBtn("Associer un boîtier", { vm.pairActive() })
-                    else com.cardeck.app.ui.TonalBtn("Se connecter", { vm.connectNow() })
+            val live: @Composable () -> Unit = {
+                when {
+                    !connected -> com.cardeck.app.ui.EmptyStateCard(
+                        if (v.adapter == null) Icons.Rounded.SettingsInputHdmi else Icons.Rounded.LinkOff,
+                        "Boîtier non connecté", "Connectez le boîtier OBD2 : les chronos utilisent la vitesse lue sur la voiture.",
+                    ) {
+                        if (v.adapter == null) com.cardeck.app.ui.TonalBtn("Associer un boîtier", { vm.pairActive() })
+                        else com.cardeck.app.ui.TonalBtn("Se connecter", { vm.connectNow() })
+                    }
+                    sup != null && 0x0D !in sup -> com.cardeck.app.ui.EmptyStateCard(
+                        Icons.Rounded.Speed, "Vitesse non fournie", "Ce véhicule ne donne pas sa vitesse par la prise OBD2 : impossible de chronométrer.",
+                    )
+                    else -> LiveCard(kind, st, elapsed, record, lastConditions)
                 }
-                sup != null && 0x0D !in sup -> com.cardeck.app.ui.EmptyStateCard(
-                    Icons.Rounded.Speed, "Vitesse non fournie", "Ce véhicule ne donne pas sa vitesse par la prise OBD2 : impossible de chronométrer.",
-                )
-                else -> LiveCard(kind, st, elapsed, record, lastConditions)
             }
-
-            Records(kind, runs.filter { it.kind == kind }) { toDelete = it }
+            val records: @Composable () -> Unit = { Records(kind, runs.filter { it.kind == kind }) { toDelete = it } }
+            if (wide) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        selector()
+                        live()
+                    }
+                    Box(Modifier.weight(1f)) { records() }
+                }
+            } else {
+                live()
+                records()
+            }
         }
     }
 

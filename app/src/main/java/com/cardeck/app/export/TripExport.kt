@@ -117,7 +117,7 @@ object TripExport {
     "moteur": ${json(tpl.specs)},
     "immatriculation": ${json(vehicle.plate)},
     "annee": ${json(vehicle.year)},
-    "vin": ${vehicle.vin?.let { json(it) } ?: "null"}
+    "vin": ${vehicle.vin?.let { json(com.cardeck.app.data.Redact.mask(it)) } ?: "null"}
   }"""
         val data = samples.entries.joinToString(",\n    ") { (id, list) ->
             val p = pidById(id)

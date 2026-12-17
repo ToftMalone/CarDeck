@@ -202,6 +202,10 @@ class I18nTest {
             "Recherche de l'adresse des messages de 0x03 · 0x28 (1/20)",
             "Le dossier n'est plus accessible : choisissez-le à nouveau", "Création de la clé interrompue : relancez-la",
             "Enregistrement de la clé impossible sur ce téléphone", "Enregistrement du fichier-clé impossible : Enregistrement de la clé impossible",
+        ) + com.cardeck.app.screens.PORT_SPOTS.flatMap { listOf(it.title, it.text) } + listOf(
+            "Où est la prise OBD2 ?", "Prise trapézoïdale à 16 broches, à portée du conducteur",
+            "La prise : un trapèze à 16 broches sur deux rangées. Le boîtier n'entre que dans un sens.",
+            "Habitacle : volant à gauche, emplacements possibles de la prise numérotés de 1 à 4",
         )
         for (l in Lang.entries.drop(1)) {
             I18n.lang = l

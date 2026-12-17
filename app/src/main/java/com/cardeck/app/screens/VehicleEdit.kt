@@ -33,12 +33,16 @@ import com.cardeck.app.Screen
 import com.cardeck.app.ui.BackBar
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Field
+import com.cardeck.app.ui.ReadableWidth
 import com.cardeck.app.ui.FilledBtn
 import com.cardeck.app.ui.LeadingIcon
 import com.cardeck.app.ui.SectionLabel
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
 import com.cardeck.app.ui.TonalBtn
+import com.cardeck.app.ui.isShort
+import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.rise
 import com.cardeck.app.ui.scrolledPast
 
@@ -65,60 +69,65 @@ fun EditVehicleScreen(vm: AppViewModel, id: Long) {
     val changed = nickname.trim() != v.nickname || plate.trim() != v.plate || year.trim() != v.year
     val t = v.template
 
+    val wide = isWide()
     Column(Modifier.fillMaxSize()) {
         BackBar("Modifier le véhicule", scroll.scrolledPast(), { vm.back() })
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-            T(v.nickname, 14, c.onv, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp))
+        // En paysage, profil à gauche, modèle et boîtier à droite : tout tient dans la hauteur d'un autoradio.
+        Column(Modifier.weight(1f).verticalScroll(scroll).readable(if (wide) 1040.dp else ReadableWidth).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+            // Le nom est déjà dans le premier champ : sous-titre omis en paysage, pour gagner de la hauteur.
+            if (!wide) T(v.nickname, 14, c.onv, modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 8.dp))
 
-            SectionLabel("Profil")
-            Column(
-                Modifier.fillMaxWidth().rise(0).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Field("Nom du profil", nickname, { nickname = it })
-                Field("Immatriculation", plate, { plate = it.uppercase() })
-                Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, number = true)
-                FilledBtn("Enregistrer", {
-                    vm.repo.updateVehicle(id, nickname.trim(), plate.trim(), year.trim())
-                    vm.showSnack("Véhicule enregistré")
-                }, enabled = changed && nickname.isNotBlank())
-            }
-
-            SectionLabel("Modèle")
-            Row(
-                Modifier.fillMaxWidth().rise(1).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                LeadingIcon(Icons.Rounded.DirectionsCar, acc.container, acc.onContainer)
-                Column(Modifier.weight(1f)) {
-                    T(t.fullName, 16, weight = 500)
-                    if (t.specs.isNotBlank()) T(t.specs, 13, c.onv)
-                    if (t.dedicated) Box(Modifier.padding(top = 6.dp)) { DedicatedBadge() }
+            SidePanes(wide, left = {
+                SectionLabel("Profil")
+                Column(
+                    Modifier.fillMaxWidth().rise(0).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (wide && isShort()) 8.dp else 12.dp),
+                ) {
+                    Field("Nom du profil", nickname, { nickname = it })
+                    Field("Immatriculation", plate, { plate = it.uppercase() })
+                    Field("Année", year, { year = it.filter(Char::isDigit).take(4) }, number = true)
+                    FilledBtn("Enregistrer", {
+                        vm.repo.updateVehicle(id, nickname.trim(), plate.trim(), year.trim())
+                        vm.showSnack("Véhicule enregistré")
+                    }, enabled = changed && nickname.isNotBlank())
                 }
-            }
-            Box(Modifier.padding(top = 8.dp)) {
-                TonalBtn("Changer de modèle", { vm.go(Screen.ChangeModel(id)) }, icon = Icons.Rounded.SwapHoriz)
-            }
-            T(
-                "Les trajets, diagnostics et le boîtier du véhicule sont gardés. Les données propres au modèle suivent le nouveau choix.",
-                12, c.onv, lineHeight = 16, modifier = Modifier.padding(start = 4.dp, top = 8.dp),
-            )
-
-            SectionLabel("Boîtier OBD2")
-            val a = v.adapter
-            Row(
-                Modifier.fillMaxWidth().rise(2).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                LeadingIcon(Icons.Rounded.SettingsInputHdmi, acc.container, acc.onContainer)
-                Column(Modifier.weight(1f)) {
-                    T(a?.name?.ifBlank { null } ?: if (a != null) "Boîtier OBD2" else "Aucun boîtier associé", 16, weight = 500)
-                    if (a != null) T("${a.transport.label} · ${a.address}", 13, c.onv, mono = true)
+            }) {
+                SectionLabel("Modèle")
+                Row(
+                    Modifier.fillMaxWidth().rise(1).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    LeadingIcon(Icons.Rounded.DirectionsCar, acc.container, acc.onContainer)
+                    Column(Modifier.weight(1f)) {
+                        T(t.fullName, 16, weight = 500)
+                        if (t.specs.isNotBlank()) T(t.specs, 13, c.onv)
+                        if (t.dedicated) Box(Modifier.padding(top = 6.dp)) { DedicatedBadge() }
+                    }
                 }
-            }
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TonalBtn(if (a == null) "Associer un boîtier" else "Changer de boîtier", { vm.pairFor(id) }, icon = Icons.Rounded.SettingsInputHdmi)
-                if (a != null) TextBtn("Dissocier", { confirmUnpair = true }, Icons.Rounded.LinkOff, c.e)
+                Box(Modifier.padding(top = 8.dp)) {
+                    TonalBtn("Changer de modèle", { vm.go(Screen.ChangeModel(id)) }, icon = Icons.Rounded.SwapHoriz)
+                }
+                T(
+                    "Les trajets, diagnostics et le boîtier du véhicule sont gardés. Les données propres au modèle suivent le nouveau choix.",
+                    12, c.onv, lineHeight = 16, modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                )
+
+                SectionLabel("Boîtier OBD2")
+                val a = v.adapter
+                Row(
+                    Modifier.fillMaxWidth().rise(2).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    LeadingIcon(Icons.Rounded.SettingsInputHdmi, acc.container, acc.onContainer)
+                    Column(Modifier.weight(1f)) {
+                        T(a?.name?.ifBlank { null } ?: if (a != null) "Boîtier OBD2" else "Aucun boîtier associé", 16, weight = 500)
+                        if (a != null) T("${a.transport.label} · ${a.address}", 13, c.onv, mono = true)
+                    }
+                }
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TonalBtn(if (a == null) "Associer un boîtier" else "Changer de boîtier", { vm.pairFor(id) }, icon = Icons.Rounded.SettingsInputHdmi)
+                    if (a != null) TextBtn("Dissocier", { confirmUnpair = true }, Icons.Rounded.LinkOff, c.e)
+                }
             }
         }
     }

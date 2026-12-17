@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -86,6 +87,8 @@ import com.cardeck.app.ui.accentRoles
 import com.cardeck.app.ui.cloverShape
 import com.cardeck.app.ui.cookieShape
 import com.cardeck.app.ui.gs
+import com.cardeck.app.ui.isShort
+import com.cardeck.app.ui.isWide
 import com.cardeck.app.ui.rememberSpin
 import com.cardeck.app.ui.rf
 import com.cardeck.app.ui.rise
@@ -132,27 +135,41 @@ fun HomeScreen(vm: AppViewModel) {
                 }
                 IconBtn(Icons.Rounded.Settings, { vm.go(Screen.Settings) }, tint = c.onv, bg = c.sf3)
             }
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (v != null) {
-                    SectionCard(Modifier.rise(0), shape = RoundedCornerShape(28.dp), padding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            ShapeBadge(Icons.Rounded.DirectionsCar, cookieShape(), 48.dp, c.p, c.op, 24.dp, spinMs = 30_000)
-                            Column(Modifier.weight(1f)) {
-                                Text(v.nickname, style = rf(16, 22, 600), color = c.on, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    listOf(v.template.fullName, v.plate).filter { it.isNotBlank() }.joinToString(" · "),
-                                    style = rf(13, 18), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
+            val wide = isWide()
+            // Écran bas (autoradio) : moins d'espace sous le titre, pour voir les cartes sans défiler.
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = if (isShort()) 8.dp else 20.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val vehicle: @Composable (Modifier) -> Unit = { m ->
+                    if (v != null) {
+                        SectionCard(m.rise(0), shape = RoundedCornerShape(28.dp), padding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 12.dp, top = 14.dp, bottom = 14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ShapeBadge(Icons.Rounded.DirectionsCar, cookieShape(), 48.dp, c.p, c.op, 24.dp, spinMs = 30_000)
+                                Column(Modifier.weight(1f)) {
+                                    Text(v.nickname, style = rf(16, 22, 600), color = c.on, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        listOf(v.template.fullName, v.plate).filter { it.isNotBlank() }.joinToString(" · "),
+                                        style = rf(13, 18), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                StatusChip(
+                                    connLabel,
+                                    when (connKind) { ConnKind.Ok -> c.g; ConnKind.Busy -> c.w; ConnKind.Off -> c.ol },
+                                    blink = connKind != ConnKind.Off,
+                                ) { if (v.adapter == null) vm.pairActive() else if (connKind == ConnKind.Off) vm.connectNow() }
                             }
-                            StatusChip(
-                                connLabel,
-                                when (connKind) { ConnKind.Ok -> c.g; ConnKind.Busy -> c.w; ConnKind.Off -> c.ol },
-                                blink = connKind != ConnKind.Off,
-                            ) { if (v.adapter == null) vm.pairActive() else if (connKind == ConnKind.Off) vm.connectNow() }
                         }
                     }
                 }
-                TripPermissionCard()
+                if (wide) {
+                    // Paysage : véhicule et autorisation côte à côte, chacun sur une moitié (cartes non étirées, hauteur gagnée).
+                    // Carte du véhicule centrée en hauteur face à celle des autorisations, plus haute.
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { vehicle(Modifier) }
+                        TripPermissionCard(Modifier.weight(1f), keepSlot = true)
+                    }
+                } else {
+                    vehicle(Modifier)
+                    TripPermissionCard()
+                }
                 TileGrid(tiles)
             }
         }
@@ -162,7 +179,7 @@ fun HomeScreen(vm: AppViewModel) {
 
 /** Invite à accorder localisation (« toujours ») + notifications pour l'enregistrement automatique des trajets. */
 @Composable
-private fun TripPermissionCard() {
+private fun TripPermissionCard(modifier: Modifier = Modifier, keepSlot: Boolean = false) {
     val c = Cd.c
     val ctx = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
@@ -174,9 +191,10 @@ private fun TripPermissionCard() {
         if (Perms.locationOk(ctx) && !Perms.backgroundLocationOk(ctx)) bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         TripService.start(ctx)
     }
-    if (ok) return
+    // [keepSlot] : la place reste réservée à côté de la carte du véhicule, qui garde sa demi-largeur.
+    if (ok) { if (keepSlot) Spacer(modifier); return }
     Row(
-        Modifier.fillMaxWidth().rise(1).clip(RoundedCornerShape(24.dp)).background(c.tc).padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 8.dp),
+        modifier.fillMaxWidth().rise(1).clip(RoundedCornerShape(24.dp)).background(c.tc).padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Ico(Icons.Rounded.LocationOn, 22, c.otc)
@@ -201,36 +219,59 @@ private fun TripPermissionCard() {
     }
 }
 
-/** Grille de cartes sur 2 colonnes, dans un ordre fixe. */
+/**
+ * Nombre de colonnes de la grille d'accueil pour une largeur [width] (dp) : les cartes restent carrées, entre [minCell] et
+ * [maxCell] de côté ; un écran plus large (tablette, autoradio) a plus de colonnes, jamais des cartes étirées. Parmi les
+ * nombres possibles, celui qui remplit toutes les rangées est préféré (6 cartes : 2, 3 ou 6 colonnes), sinon le plus grand.
+ */
+internal fun tileColumns(width: Float, count: Int, gap: Float = 12f, minCell: Float = 140f, maxCell: Float = 230f): Int {
+    fun cell(n: Int) = (width - gap * (n - 1)) / n
+    val fit = (2..8).filter { cell(it) in minCell..maxCell }
+    return fit.filter { count % it == 0 }.maxOrNull() ?: fit.maxOrNull() ?: if (cell(2) < minCell) 2 else (2..8).last { cell(it) >= minCell }
+}
+
+/** Grille de cartes carrées, dans un ordre fixe : 2 colonnes sur un téléphone, davantage sur un écran large. */
 @Composable
 private fun TileGrid(tiles: List<Tile>) {
     val density = LocalDensity.current
     val origins = LocalOrigins.current
     val gap = 12.dp
-    // Hauteur des cartes : 176 dp, plus grande si le texte est agrandi dans les réglages d'Android (nom et description lisibles).
-    val cellH = 176.dp + 72.dp * (density.fontScale - 1f).coerceIn(0f, 1f)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
-        tiles.chunked(2).forEachIndexed { r, row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                row.forEachIndexed { c, t ->
-                    key(t.id) {
-                        TileCard(
-                            t, t.onClick,
-                            Modifier.weight(1f).height(cellH).rise(r * 2 + c + 2)
-                                // Position de la carte : la page s'ouvre en grandissant depuis elle, et y rentre au retour.
-                                .onGloballyPositioned { origins[t.screen] = it.boundsInRoot() },
-                        )
+    // Texte agrandi dans les réglages d'Android : cartes plus grandes (nom et description lisibles), donc moins de colonnes.
+    val grow = (density.fontScale - 1f).coerceIn(0f, 1f)
+    val short = com.cardeck.app.ui.isShort()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Écran bas (autoradio, téléphone couché) : toutes les cartes sur une rangée dès qu'elles y tiennent, pour les voir
+        // sans défiler ; sinon le nombre de colonnes qui garde les cartes carrées et lisibles.
+        val oneRow = (maxWidth.value - gap.value * (tiles.size - 1)) / tiles.size
+        val cols = if (short && oneRow >= 110f + 40f * grow) tiles.size
+        else tileColumns(maxWidth.value, tiles.size, gap.value, 140f + 60f * grow, 230f + 60f * grow)
+        val cell = (maxWidth - gap * (cols - 1)) / cols
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            tiles.chunked(cols).forEachIndexed { r, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEachIndexed { c, t ->
+                        key(t.id) {
+                            TileCard(
+                                t, t.onClick, compact = cols > 2 && cell < 170.dp, tiny = cols > 2 && cell < 135.dp,
+                                modifier = Modifier.size(cell).rise(r * cols + c + 2)
+                                    // Position de la carte : la page s'ouvre en grandissant depuis elle, et y rentre au retour.
+                                    .onGloballyPositioned { origins[t.screen] = it.boundsInRoot() },
+                            )
+                        }
                     }
                 }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
 }
 
-/** Carte d'une rubrique : conteneur de son accent, badge animé, nom et description ; légère pression au toucher. */
+/**
+ * Carte d'une rubrique : conteneur de son accent, badge animé, nom et description ; légère pression au toucher.
+ * [compact] : petite carte (6 colonnes d'un autoradio), nom sur deux lignes et sans description ; [tiny] : nom plus petit,
+ * pour qu'un mot long (« Performances ») tienne sur une ligne au lieu d'être coupé.
+ */
 @Composable
-private fun TileCard(t: Tile, onClick: () -> Unit, modifier: Modifier) {
+private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boolean, modifier: Modifier) {
     val c = Cd.c
     val roles = accentRoles(t.section, c.dark)
     val interaction = remember { MutableInteractionSource() }
@@ -245,7 +286,7 @@ private fun TileCard(t: Tile, onClick: () -> Unit, modifier: Modifier) {
             .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = onClick),
     ) {
         CompositionLocalProvider(LocalContentColor provides roles.onContainer) {
-            Column(Modifier.fillMaxSize().padding(16.dp)) { TileContent(t, roles) }
+            Column(Modifier.fillMaxSize().padding(if (compact) 12.dp else 16.dp)) { TileContent(t, roles, compact, tiny) }
         }
         if (t.badge.isNotEmpty()) {
             Box(
@@ -257,13 +298,14 @@ private fun TileCard(t: Tile, onClick: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun ColumnScope.TileContent(t: Tile, roles: AccentRoles) {
+private fun ColumnScope.TileContent(t: Tile, roles: AccentRoles, compact: Boolean, tiny: Boolean) {
     TileIcon(t, roles)
     Spacer(Modifier.weight(1f))
-    Text(t.label, style = rf(18, 24, 600), color = roles.onContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(
+    Text(t.label, style = if (tiny) rf(13, 17, 600) else if (compact) rf(15, 20, 600) else rf(18, 24, 600), color = roles.onContainer, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
+    if (!compact) Text(
         t.description, Modifier.padding(top = 4.dp).graphicsLayer { alpha = 0.85f },
-        style = rf(13, 18), color = roles.onContainer, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        // Texte agrandi dans les réglages d'Android : une ligne de description, pour que la carte reste carrée sans rien couper.
+        style = rf(13, 18), color = roles.onContainer, maxLines = if (LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -321,16 +363,19 @@ private fun ConnectionStrip(vm: AppViewModel) {
     val st by vm.obd.state.collectAsState()
     val ecu by vm.obd.ecuOnline.collectAsState()
     val obdOk = st is ObdState.Connected
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).clip(RoundedCornerShape(28.dp)).background(c.sf1)
-            .height(72.dp).padding(horizontal = 24.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        StripNode(Icons.Rounded.Smartphone, "Appli", true)
-        StripLink(Modifier.weight(1f), obdOk)
-        StripNode(Icons.Rounded.SettingsInputHdmi, "OBD2", obdOk)
-        StripLink(Modifier.weight(1f), obdOk && ecu)
-        StripNode(Icons.Rounded.Memory, "ECU", obdOk && ecu)
+    // Écran large : bandeau limité et centré (pas de liaisons longues de plusieurs centaines de dp) ; plus bas sur un autoradio.
+    Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1)
+                .height(if (isShort()) 56.dp else 72.dp).padding(horizontal = 24.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            StripNode(Icons.Rounded.Smartphone, "Appli", true)
+            StripLink(Modifier.weight(1f), obdOk)
+            StripNode(Icons.Rounded.SettingsInputHdmi, "OBD2", obdOk)
+            StripLink(Modifier.weight(1f), obdOk && ecu)
+            StripNode(Icons.Rounded.Memory, "ECU", obdOk && ecu)
+        }
     }
 }
 

@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.BuildConfig
@@ -39,11 +40,14 @@ import com.cardeck.app.data.Updater
 import com.cardeck.app.ui.BackBar
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Ico
+import com.cardeck.app.ui.ReadableWidth
 import com.cardeck.app.ui.ScreenTitle
 import com.cardeck.app.ui.SectionLabel
 import com.cardeck.app.ui.Spinner
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.scrolledPast
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -151,9 +155,10 @@ fun ChangelogScreen(vm: AppViewModel) {
     val c = Cd.c
     val scroll = rememberScrollState()
     LaunchedEffect(Unit) { if (vm.releases == null) vm.checkUpdate() }
+    val wide = isWide()
     Column(Modifier.fillMaxSize()) {
         BackBar("Journal des nouveautés", scroll.scrolledPast(), { vm.back() })
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).readable(if (wide) 1200.dp else ReadableWidth).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             ScreenTitle("Journal des nouveautés", "Version installée : ${BuildConfig.VERSION_NAME}")
             val list = vm.releases
             when {
@@ -163,6 +168,12 @@ fun ChangelogScreen(vm: AppViewModel) {
                     TextBtn("Réessayer", { vm.checkUpdate() })
                 }
                 list.isEmpty() -> T("Aucune version publiée pour l'instant.", 14, c.onv)
+                // En paysage, deux colonnes de cartes (une sur deux de chaque côté, la plus récente en haut à gauche) plutôt que des cartes étirées.
+                wide -> SidePanes(true, 12.dp, left = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { list.filterIndexed { i, _ -> i % 2 == 0 }.forEach { ReleaseCard(it) } }
+                }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { list.filterIndexed { i, _ -> i % 2 == 1 }.forEach { ReleaseCard(it) } }
+                }
                 else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { list.forEach { ReleaseCard(it) } }
             }
         }
@@ -188,33 +199,49 @@ private fun ReleaseCard(r: Release) {
     }
 }
 
-/** À propos de CarDeck. */
+/** À propos de CarDeck. En paysage : logo et présentation à gauche, liens et mentions à droite, pour tenir sans défiler. */
 @Composable
 fun AboutScreen(vm: AppViewModel) {
     val c = Cd.c
     val scroll = rememberScrollState()
     val uri = LocalUriHandler.current
+    val wide = isWide()
+    val header: @Composable () -> Unit = {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.cardeck.app.R.drawable.ic_logo), contentDescription = "CarDeck", modifier = Modifier.padding(top = 16.dp).size(72.dp))
+        T("CarDeck", 28, weight = 600, modifier = Modifier.padding(top = 12.dp))
+        T("Version ${BuildConfig.VERSION_NAME}", 14, c.onv)
+        T(
+            "Tableau de bord, diagnostic, trajets et données moteur de votre voiture, par la prise OBD2 et un boîtier ELM327 (Bluetooth, BLE ou Wi-Fi). " +
+                "Les données restent sur votre téléphone.",
+            14, c.onv, align = TextAlign.Center, lineHeight = 20, modifier = Modifier.padding(top = 16.dp),
+        )
+    }
+    val links: @Composable (top: Dp) -> Unit = { top ->
+        Column(Modifier.fillMaxWidth().padding(top = top).clip(RoundedCornerShape(20.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            NavRow(Icons.Rounded.Info, "Code source et versions", "github.com/${Updater.REPO}") { runCatching { uri.openUri(Updater.PAGE) } }
+            NavRow(Icons.Rounded.NewReleases, "Journal des nouveautés", "Les versions publiées") { vm.go(Screen.Changelog) }
+        }
+        T(
+            "Cartes © contributeurs OpenStreetMap (osmdroid). Codes défaut OBD2 génériques SAE J2012, titres anglais en partie issus de dtc-database (licence MIT). " +
+                "Polices Google Sans Flex et Roboto Flex (SIL Open Font License 1.1). " +
+                "CarDeck lit les données du véhicule ; utilisez-la à l'arrêt, jamais en tenant le téléphone en conduisant.",
+            12, c.onv, align = TextAlign.Center, lineHeight = 16, modifier = Modifier.padding(top = 24.dp),
+        )
+    }
     Column(Modifier.fillMaxSize()) {
         BackBar("À propos", scroll.scrolledPast(), { vm.back() })
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.cardeck.app.R.drawable.ic_logo), contentDescription = "CarDeck", modifier = Modifier.padding(top = 16.dp).size(72.dp))
-            T("CarDeck", 28, weight = 600, modifier = Modifier.padding(top = 12.dp))
-            T("Version ${BuildConfig.VERSION_NAME}", 14, c.onv)
-            T(
-                "Tableau de bord, diagnostic, trajets et données moteur de votre voiture, par la prise OBD2 et un boîtier ELM327 (Bluetooth, BLE ou Wi-Fi). " +
-                    "Les données restent sur votre téléphone.",
-                14, c.onv, align = TextAlign.Center, lineHeight = 20, modifier = Modifier.padding(top = 16.dp),
-            )
-            Column(Modifier.fillMaxWidth().padding(top = 24.dp).clip(RoundedCornerShape(20.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                NavRow(Icons.Rounded.Info, "Code source et versions", "github.com/${Updater.REPO}") { runCatching { uri.openUri(Updater.PAGE) } }
-                NavRow(Icons.Rounded.NewReleases, "Journal des nouveautés", "Les versions publiées") { vm.go(Screen.Changelog) }
+        Column(
+            Modifier.weight(1f).verticalScroll(scroll).readable(if (wide) 880.dp else 560.dp).padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (wide) {
+                SidePanes(true, 32.dp, left = { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { header() } }) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { links(16.dp) }
+                }
+            } else {
+                header()
+                links(24.dp)
             }
-            T(
-                "Cartes © contributeurs OpenStreetMap (osmdroid). Codes défaut OBD2 génériques SAE J2012, titres anglais en partie issus de dtc-database (licence MIT). " +
-                    "Polices Google Sans Flex et Roboto Flex (SIL Open Font License 1.1). " +
-                    "CarDeck lit les données du véhicule ; utilisez-la à l'arrêt, jamais en tenant le téléphone en conduisant.",
-                12, c.onv, align = TextAlign.Center, lineHeight = 16, modifier = Modifier.padding(top = 24.dp),
-            )
         }
     }
 }

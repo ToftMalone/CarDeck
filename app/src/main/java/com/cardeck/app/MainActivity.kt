@@ -148,7 +148,7 @@ fun sectionOf(s: Screen): Section? = when (s) {
     Screen.Trips, is Screen.Trip -> Section.Trips
     Screen.Settings, Screen.Changelog, Screen.About, is Screen.EditVehicle -> Section.Settings
     is Screen.ChangeModel -> Section.Adapter
-    Screen.Pair, Screen.AddVehicle -> Section.Adapter
+    Screen.Pair, Screen.AddVehicle, Screen.PortGuide -> Section.Adapter
     Screen.Home, Screen.Welcome -> null
 }
 
@@ -344,6 +344,7 @@ private fun ScreenContent(vm: AppViewModel, screen: Screen) {
         Screen.About -> AboutScreen(vm)
         Screen.Explorer -> com.cardeck.app.screens.ExplorerScreen(vm)
         Screen.Perf -> com.cardeck.app.screens.PerfScreen(vm)
+        Screen.PortGuide -> com.cardeck.app.screens.PortGuideScreen(vm)
     }
 }
 

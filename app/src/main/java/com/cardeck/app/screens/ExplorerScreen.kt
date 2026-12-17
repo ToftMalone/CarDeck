@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +54,9 @@ import com.cardeck.app.ui.Ico
 import com.cardeck.app.ui.Radar
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.isShort
+import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.scrolledPast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -97,74 +102,106 @@ fun ExplorerScreen(vm: AppViewModel) {
         onDispose { view.keepScreenOn = false }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        BackBar("Explorateur", scroll.scrolledPast(), { vm.back() })
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val wide = isWide()
+    val short = isShort()
+    val intro: @Composable () -> Unit = {
+        T(
+            "Explorez ${v.nickname} : l'explorateur découvre tous ses calculateurs et tout ce qu'ils acceptent de donner, " +
+                "puis vous pouvez exporter les résultats. Voiture à l'arrêt, c'est le balayage complet ; voiture qui roule, " +
+                "c'est l'enregistrement en roulant.",
+            14, c.onv, lineHeight = 20,
+        )
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sf1).padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Ico(Icons.Rounded.Lock, 20, c.onv)
             T(
-                "Explorez ${v.nickname} : l'explorateur découvre tous ses calculateurs et tout ce qu'ils acceptent de donner, " +
-                    "puis vous pouvez exporter les résultats. Voiture à l'arrêt, c'est le balayage complet ; voiture qui roule, " +
-                    "c'est l'enregistrement en roulant.",
-                14, c.onv, lineHeight = 20,
+                "Lecture seule garantie : seuls les services de lecture partent vers la voiture, jamais d'effacement, d'écriture, de pilotage ni de déverrouillage. " +
+                    "Les adresses 7F1 / 7F9 (airbags, ISO 26021) ne sont jamais interrogées.",
+                13, c.onv, lineHeight = 18,
             )
+        }
+    }
+    val notices: @Composable () -> Unit = {
+        ex.done?.let { msg ->
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sc).padding(14.dp)) { T(msg, 14, c.osc, lineHeight = 20) }
+        }
+        summary?.resume?.let { step ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sf1).padding(14.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.tc).padding(14.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Ico(Icons.Rounded.Lock, 20, c.onv)
-                T(
-                    "Lecture seule garantie : seuls les services de lecture partent vers la voiture, jamais d'effacement, d'écriture, de pilotage ni de déverrouillage. " +
-                        "Les adresses 7F1 / 7F9 (airbags, ISO 26021) ne sont jamais interrogées.",
-                    13, c.onv, lineHeight = 18,
-                )
+                Ico(Icons.Rounded.PauseCircle, 20, c.otc)
+                T(step + ". " + com.cardeck.app.data.tr("Le prochain lancement reprendra exactement là, même après avoir fermé l'application. « Tout effacer » repart de zéro."), 13, c.otc, lineHeight = 18)
             }
+        }
+    }
+    val start: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Pas de pastille sur un écran bas (autoradio, téléphone couché) : le bouton reste visible sans défiler.
+            if (!short) Box(Modifier.size(88.dp).clip(CircleShape).background(c.pc), contentAlignment = Alignment.Center) { Ico(Icons.Rounded.TravelExplore, 44, c.opc) }
+            T("🅿️ À l'arrêt : balayage complet", 15, weight = 600, modifier = Modifier.padding(top = if (short) 0.dp else 16.dp))
+            T(
+                "Contact mis, moteur au ralenti de préférence. Recherche des calculateurs (CAN 11 et 29 bits, ligne K), identification, " +
+                    "blocs constructeur, lecture mémoire, carte du bus, puis tous les identifiants 22 xxxx de chaque calculateur (plusieurs heures). Interrompu, il reprend où il s'était arrêté.",
+                13, c.onv, align = TextAlign.Center, lineHeight = 18, modifier = Modifier.padding(top = 4.dp),
+            )
+            T("🚗 En roulant : enregistrement", 15, weight = 600, modifier = Modifier.padding(top = 14.dp))
+            T(
+                "Lancez une fois parti : mesures OBD, blocs constructeur et bus enregistrés ensemble, puis pistes de décodage et cartes moteur. " +
+                    "Il s'arrête quand vous le demandez ou au contact coupé.",
+                13, c.onv, align = TextAlign.Center, lineHeight = 18, modifier = Modifier.padding(top = 4.dp),
+            )
+            Box(Modifier.padding(top = if (short) 12.dp else 20.dp)) {
+                FilledBtn(if (summary?.resume != null) "Reprendre l'exploration" else "Lancer l'exploration", { vm.startExplore() }, enabled = connected)
+            }
+            if (!connected) T("Connectez d'abord le boîtier OBD2.", 12, c.onv, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+    // Résultats, export et effacement disponibles à tout moment, pendant l'exploration aussi : dès que la moindre chose est trouvée.
+    val results: @Composable () -> Unit = {
+        summary?.let { s -> Results(s) }
+        if (summary?.anything == true) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                TextBtn("Partager les résultats", {
+                    scope.launch {
+                        val zip = withContext(Dispatchers.IO) { runCatching { vm.explorerZip(v.id) }.getOrNull() }
+                        if (zip != null) shareFile(ctx, zip, "application/zip", "Résultats de l'exploration") else vm.showSnack("Rien à partager pour l'instant")
+                    }
+                }, Icons.Rounded.Share)
+                TextBtn("Tout effacer", { confirmClear = true }, Icons.Rounded.DeleteOutline, color = c.e)
+            }
+            if (ex.running) T("L'export contient tout ce qui est trouvé jusqu'ici ; l'exploration continue.", 12, c.onv, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+    }
 
-            if (ex.running) Running(vm)
-            else {
-                ex.done?.let { msg ->
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.sc).padding(14.dp)) { T(msg, 14, c.osc, lineHeight = 20) }
-                }
-                summary?.resume?.let { step ->
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.tc).padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Ico(Icons.Rounded.PauseCircle, 20, c.otc)
-                        T(step + ". " + com.cardeck.app.data.tr("Le prochain lancement reprendra exactement là, même après avoir fermé l'application. « Tout effacer » repart de zéro."), 13, c.otc, lineHeight = 18)
-                    }
-                }
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(88.dp).clip(CircleShape).background(c.pc), contentAlignment = Alignment.Center) { Ico(Icons.Rounded.TravelExplore, 44, c.opc) }
-                    T("🅿️ À l'arrêt : balayage complet", 15, weight = 600, modifier = Modifier.padding(top = 16.dp))
-                    T(
-                        "Contact mis, moteur au ralenti de préférence. Recherche des calculateurs (CAN 11 et 29 bits, ligne K), identification, " +
-                            "blocs constructeur, lecture mémoire, carte du bus, puis tous les identifiants 22 xxxx de chaque calculateur (plusieurs heures). Interrompu, il reprend où il s'était arrêté.",
-                        13, c.onv, align = TextAlign.Center, lineHeight = 18, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    T("🚗 En roulant : enregistrement", 15, weight = 600, modifier = Modifier.padding(top = 14.dp))
-                    T(
-                        "Lancez une fois parti : mesures OBD, blocs constructeur et bus enregistrés ensemble, puis pistes de décodage et cartes moteur. " +
-                            "Il s'arrête quand vous le demandez ou au contact coupé.",
-                        13, c.onv, align = TextAlign.Center, lineHeight = 18, modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Box(Modifier.padding(top = 20.dp)) {
-                        FilledBtn(if (summary?.resume != null) "Reprendre l'exploration" else "Lancer l'exploration", { vm.startExplore() }, enabled = connected)
-                    }
-                    if (!connected) T("Connectez d'abord le boîtier OBD2.", 12, c.onv, modifier = Modifier.padding(top = 6.dp))
-                }
+    Column(Modifier.fillMaxSize()) {
+        BackBar("Explorateur", scroll.scrolledPast(), { vm.back() })
+        if (!wide) {
+            Column(Modifier.weight(1f).verticalScroll(scroll).readable().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                intro()
+                if (ex.running) { RunningCard(vm, short); Journal(vm) }
+                else { notices(); start() }
+                results()
             }
-            // Résultats, export et effacement disponibles à tout moment, pendant l'exploration aussi : dès que la moindre chose est trouvée.
-            summary?.let { s -> Results(s) }
-            if (summary?.anything == true) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    TextBtn("Partager les résultats", {
-                        scope.launch {
-                            val zip = withContext(Dispatchers.IO) { runCatching { vm.explorerZip(v.id) }.getOrNull() }
-                            if (zip != null) shareFile(ctx, zip, "application/zip", "Résultats de l'exploration") else vm.showSnack("Rien à partager pour l'instant")
-                        }
-                    }, Icons.Rounded.Share)
-                    TextBtn("Tout effacer", { confirmClear = true }, Icons.Rounded.DeleteOutline, color = c.e)
+        } else {
+            // Paysage : à gauche l'action (lancer ou suivre), toujours visible ; à droite le reste, chaque volet son défilement.
+            Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
+                Column(
+                    Modifier.weight(1f, fill = false).widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight().verticalScroll(scroll).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (ex.running) RunningCard(vm, short) else start()
                 }
-                if (ex.running) T("L'export contient tout ce qui est trouvé jusqu'ici ; l'exploration continue.", 12, c.onv, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Column(
+                    Modifier.weight(1f, fill = false).widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    intro()
+                    if (ex.running) Journal(vm) else notices()
+                    results()
+                }
             }
         }
     }
@@ -181,12 +218,13 @@ fun ExplorerScreen(vm: AppViewModel) {
     }
 }
 
+/** Suivi de l'exploration en cours ; radar réduit sur un écran bas ([short]) pour garder « Arrêter » visible. */
 @Composable
-private fun Running(vm: AppViewModel) {
+private fun RunningCard(vm: AppViewModel, short: Boolean) {
     val c = Cd.c
     val ex = vm.explorer
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Radar(160.dp, true, if (ex.mode == "Enregistrement en roulant") Icons.Rounded.DirectionsCar else Icons.Rounded.Memory)
+        Radar(if (short) 96.dp else 160.dp, true, if (ex.mode == "Enregistrement en roulant") Icons.Rounded.DirectionsCar else Icons.Rounded.Memory)
         T(ex.mode ?: "Préparation…", 18, weight = 600, modifier = Modifier.padding(top = 12.dp))
         if (ex.stepTotal > 0) T("Étape ${ex.stepIndex}/${ex.stepTotal} · ${ex.stepName}", 14, c.onv, align = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
         else T(ex.stepName, 14, c.onv)
@@ -202,6 +240,12 @@ private fun Running(vm: AppViewModel) {
         ) { Ico(Icons.Rounded.Stop, 20, c.oe); T("Arrêter", 14, c.oe, 600) }
         T("Tout ce qui est trouvé est enregistré au fur et à mesure.", 12, c.onv, modifier = Modifier.padding(top = 8.dp))
     }
+}
+
+@Composable
+private fun Journal(vm: AppViewModel) {
+    val c = Cd.c
+    val ex = vm.explorer
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         T("Journal", 14, weight = 600)
         if (ex.lines.isEmpty()) T("…", 12, c.onv)

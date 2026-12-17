@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import com.cardeck.app.AppViewModel
@@ -65,10 +69,13 @@ import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Field
 import com.cardeck.app.ui.Ico
 import com.cardeck.app.ui.Palette
+import com.cardeck.app.ui.ReadableWidth
 import com.cardeck.app.ui.SectionLabel
 import com.cardeck.app.ui.Segmented
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.ThemeMode
+import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.rise
 import com.cardeck.app.ui.scrolledPast
 
@@ -79,67 +86,75 @@ fun SettingsScreen(vm: AppViewModel) {
     val vehicles by vm.repo.vehicles.collectAsState()
     val active = rememberActiveVehicle(vm)
     var toDelete by remember { mutableStateOf<VehicleProfile?>(null) }
-    Column(Modifier.fillMaxSize()) {
-        BackBar("Paramètres", scroll.scrolledPast(), { vm.back() })
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-            com.cardeck.app.ui.ScreenTitle("Paramètres", "CarDeck ${BuildConfig.VERSION_NAME}")
-
-            SectionLabel("Garage")
-            Group {
-                vehicles.forEach { v ->
-                    val sel = v.id == active?.id
-                    Row(
-                        Modifier.fillMaxWidth().background(c.sf1).clickable { vm.repo.select(v.id) }.heightIn(min = 72.dp).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, if (sel) c.p else c.onv, CircleShape), contentAlignment = Alignment.Center) {
-                            if (sel) Box(Modifier.size(10.dp).clip(CircleShape).background(c.p))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            T(v.nickname, 16, maxLines = 1)
-                            T(listOf(v.plate, v.template.model + " " + v.template.code, v.year).filter { it.isNotBlank() }.joinToString(" · "), 13, c.onv, maxLines = 1)
-                            T(v.adapter?.let { "Boîtier : ${it.name} (${it.transport.label})" } ?: "Aucun boîtier associé", 12, c.onv, maxLines = 1)
-                        }
-                        Box(Modifier.size(40.dp).clip(CircleShape).clickable { vm.go(Screen.EditVehicle(v.id)) }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Edit, 22, c.onv) }
-                        Box(Modifier.size(40.dp).clip(CircleShape).clickable { toDelete = v }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.DeleteOutline, 22, c.onv) }
-                    }
-                }
+    val wide = isWide()
+    val garage: @Composable () -> Unit = {
+        SectionLabel("Garage")
+        Group {
+            vehicles.forEach { v ->
+                val sel = v.id == active?.id
                 Row(
-                    Modifier.fillMaxWidth().background(c.sf1).clickable { vm.go(Screen.AddVehicle) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().background(c.sf1).clickable { vm.repo.select(v.id) }.heightIn(min = 72.dp).padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Add, 24, c.p) }
-                    T("Ajouter un véhicule", 16, c.p, 500)
+                    Box(Modifier.size(20.dp).clip(CircleShape).border(2.dp, if (sel) c.p else c.onv, CircleShape), contentAlignment = Alignment.Center) {
+                        if (sel) Box(Modifier.size(10.dp).clip(CircleShape).background(c.p))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        T(v.nickname, 16, maxLines = 1)
+                        T(listOf(v.plate, v.template.model + " " + v.template.code, v.year).filter { it.isNotBlank() }.joinToString(" · "), 13, c.onv, maxLines = 2)
+                        T(v.adapter?.let { "Boîtier : ${it.name} (${it.transport.label})" } ?: "Aucun boîtier associé", 12, c.onv, maxLines = 1)
+                    }
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { vm.go(Screen.EditVehicle(v.id)) }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Edit, 22, c.onv) }
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { toDelete = v }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.DeleteOutline, 22, c.onv) }
                 }
             }
-            T("Le véhicule sélectionné est utilisé partout : tableau de bord, diagnostic, trajets et connexion OBD2.", 12, c.onv, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), lineHeight = 16)
-
-            WakeSection(vm, vehicles)
-
-            SectionLabel("Apparence")
-            Group {
-                Column(Modifier.fillMaxWidth().background(c.sf1).padding(16.dp)) {
-                    T("Thème", 16, modifier = Modifier.padding(bottom = 12.dp))
-                    Segmented(
-                        listOf(
-                            Triple("Clair", Icons.Rounded.LightMode, vm.themeMode == ThemeMode.Light),
-                            Triple("Sombre", Icons.Rounded.DarkMode, vm.themeMode == ThemeMode.Dark),
-                            Triple("Système", Icons.Rounded.BrightnessAuto, vm.themeMode == ThemeMode.System),
-                        ),
-                    ) { vm.updateThemeMode(ThemeMode.entries[it]) }
-                }
-                Column(Modifier.fillMaxWidth().background(c.sf1).padding(16.dp)) {
-                    T("Couleurs", 16)
-                    T(
-                        if (com.cardeck.app.ui.dynamicColorAvailable) "Celles de votre fond d'écran (Material You), ou une palette fixe"
-                        else "Palette de l'application",
-                        13, c.onv, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
-                    )
-                    PalettePicker(vm.palette) { vm.updatePalette(it) }
-                }
+            Row(
+                Modifier.fillMaxWidth().background(c.sf1).clickable { vm.go(Screen.AddVehicle) }.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Add, 24, c.p) }
+                T("Ajouter un véhicule", 16, c.p, 500)
             }
-            BackupSection(vm)
-            AppSection(vm)
+        }
+        T("Le véhicule sélectionné est utilisé partout : tableau de bord, diagnostic, trajets et connexion OBD2.", 12, c.onv, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp), lineHeight = 16)
+
+        WakeSection(vm, vehicles)
+    }
+    val appearance: @Composable () -> Unit = {
+        SectionLabel("Apparence")
+        Group {
+            Column(Modifier.fillMaxWidth().background(c.sf1).padding(16.dp)) {
+                T("Thème", 16, modifier = Modifier.padding(bottom = 12.dp))
+                Segmented(
+                    listOf(
+                        Triple("Clair", Icons.Rounded.LightMode, vm.themeMode == ThemeMode.Light),
+                        Triple("Sombre", Icons.Rounded.DarkMode, vm.themeMode == ThemeMode.Dark),
+                        Triple("Système", Icons.Rounded.BrightnessAuto, vm.themeMode == ThemeMode.System),
+                    ),
+                ) { vm.updateThemeMode(ThemeMode.entries[it]) }
+            }
+            Column(Modifier.fillMaxWidth().background(c.sf1).padding(16.dp)) {
+                T("Couleurs", 16)
+                T(
+                    if (com.cardeck.app.ui.dynamicColorAvailable) "Celles de votre fond d'écran (Material You), ou une palette fixe"
+                    else "Palette de l'application",
+                    13, c.onv, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp),
+                )
+                PalettePicker(vm.palette) { vm.updatePalette(it) }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize()) {
+        BackBar("Paramètres", scroll.scrolledPast(), { vm.back() })
+        // Largeur de lecture ; en paysage, deux colonnes de groupes pour tenir dans la faible hauteur d'un autoradio.
+        // 960 dp au plus : volets d'environ 470 dp, cartes proches de leur largeur de téléphone (comme l'édition du véhicule).
+        Column(Modifier.weight(1f).verticalScroll(scroll).readable(if (wide) 960.dp else ReadableWidth).padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
+            com.cardeck.app.ui.ScreenTitle("Paramètres", "CarDeck ${BuildConfig.VERSION_NAME}")
+            SidePanes(wide, left = { garage() }) {
+                appearance()
+                BackupSection(vm)
+                AppSection(vm)
+            }
         }
     }
 
@@ -586,6 +601,30 @@ private fun BackupRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
     }
 }
 
+/**
+ * [left] puis [right] l'un sous l'autre, ou côte à côte (deux moitiés, écartées de [gap]) si [wide]. Toujours composés au
+ * même endroit : en tournant l'écran, les états gardés (boîte de protection ouverte…) ne sont pas perdus.
+ */
+@Composable
+internal fun SidePanes(wide: Boolean, gap: Dp = 24.dp, left: @Composable () -> Unit, right: @Composable () -> Unit) {
+    Layout(content = { Column { left() }; Column { right() } }) { ms, cs ->
+        if (wide) {
+            val w = ((cs.maxWidth - gap.roundToPx()) / 2).coerceAtLeast(0)
+            val ps = ms.map { it.measure(Constraints(minWidth = w, maxWidth = w)) }
+            layout(cs.maxWidth, ps.maxOf { it.height }) {
+                ps[0].placeRelative(0, 0)
+                ps[1].placeRelative(cs.maxWidth - w, 0)
+            }
+        } else {
+            val ps = ms.map { it.measure(Constraints(minWidth = cs.maxWidth, maxWidth = cs.maxWidth)) }
+            layout(cs.maxWidth, ps.sumOf { it.height }) {
+                ps[0].placeRelative(0, 0)
+                ps[1].placeRelative(0, ps[0].height)
+            }
+        }
+    }
+}
+
 @Composable
 private fun Group(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().rise().clip(RoundedCornerShape(24.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
@@ -598,7 +637,8 @@ private fun PalettePicker(selected: Palette, onSelect: (Palette) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val haptics = Cd.haptics
     val options = Palette.entries.filter { it != Palette.Dynamique || com.cardeck.app.ui.dynamicColorAvailable }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Au plus trois pastilles de 120 dp : sur un écran large, elles ne s'écartent pas (inchangé sur un téléphone).
+    Row(Modifier.widthIn(max = 384.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         options.forEach { p ->
             val scheme = when (p) {
                 // Proposée seulement à partir d'Android 12 (voir options) ; le test de version rassure lint.

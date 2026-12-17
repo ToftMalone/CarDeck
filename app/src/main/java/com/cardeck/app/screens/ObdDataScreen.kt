@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,6 +29,7 @@ import com.cardeck.app.obd.ObdState
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
+import com.cardeck.app.ui.isWide
 import com.cardeck.app.ui.rise
 import com.cardeck.app.ui.scrolledPast
 
@@ -48,62 +49,90 @@ fun ObdDataScreen(vm: AppViewModel) {
     val supported by vm.obd.supported.collectAsState()
 
     val scroll = rememberScrollState()
+    val a = v.adapter
+    // Liaison
+    val link: @Composable () -> Unit = {
+        com.cardeck.app.ui.InfoList("Liaison OBD2", Modifier.rise(0)) {
+            if (a == null) {
+                T("Aucun boîtier n'est associé à ce véhicule.", 14, c.onv, modifier = Modifier.padding(vertical = 8.dp))
+                TextBtn("Associer un boîtier", { vm.pairActive() })
+            } else {
+                com.cardeck.app.ui.InfoLine("Boîtier", "${a.name} · ${a.transport.label}")
+                com.cardeck.app.ui.InfoLine("Interface", (st as? ObdState.Connected)?.version ?: "—")
+                com.cardeck.app.ui.InfoLine("Protocole", if (connected) protocol ?: "—" else "—")
+                com.cardeck.app.ui.InfoLine("Véhicule", if (!connected) "—" else if (ecu) "Calculateur moteur joignable" else "Contact coupé")
+                com.cardeck.app.ui.InfoLine("VIN", v.vin ?: "Non lu")
+                (st as? ObdState.Failed)?.takeIf { it.adapter.address == a.address }?.let {
+                    T(it.message, 13, c.e, modifier = Modifier.padding(top = 8.dp), lineHeight = 18)
+                }
+                if (connKind == ConnKind.Off) Box(Modifier.padding(top = 4.dp, bottom = 8.dp)) { com.cardeck.app.ui.TonalBtn("Se connecter", { vm.connectNow() }) }
+            }
+        }
+    }
+    val wide = isWide()
+    val all: @Composable () -> Unit = {
+        // Toujours affichées, même boîtier déconnecté : données déclarées par le véhicule (dernière connexion),
+        // ou toute la liste lue par CarDeck tant que le véhicule n'a jamais été interrogé.
+        val cached = remember(v.id, supported) { vm.repo.supportedPids(v.id) }
+        val known = supported ?: cached
+        val std = known?.let { StdPids.forSupported(it) } ?: StdPids.all
+        // Deux volets : le titre s'aligne sur le haut de la carte de liaison, à gauche.
+        com.cardeck.app.ui.Text("Toutes les valeurs du véhicule", Modifier.padding(start = 4.dp, top = if (wide) 6.dp else 24.dp, bottom = 4.dp), style = com.cardeck.app.ui.gs(22, 28, 500), color = c.on)
+        when {
+            !connected -> T("Boîtier non connecté : les valeurs s'afficheront dès la connexion.", 13, c.onv, lineHeight = 18, modifier = Modifier.padding(bottom = 4.dp))
+            supported == null -> T("Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.", 13, c.onv, lineHeight = 18, modifier = Modifier.padding(bottom = 4.dp))
+        }
+        if (std.isEmpty()) EmptyNote(Icons.Rounded.HourglassEmpty, "Aucune donnée standard", "Ce véhicule ne déclare aucun PID OBD2 standard.")
+        StdPids.CATEGORIES.forEach { cat ->
+            val inCat = std.filter { it.category == cat }
+            if (inCat.isNotEmpty()) PidSection(cat, inCat, values)
+        }
+        tpl.pids.groupBy { it.category }.forEach { (cat, list) -> PidSection("$cat · ${tpl.model}", list, values) }
+        T(
+            if (known != null) "${std.size + tpl.pids.size} valeurs fournies par le véhicule" else "${std.size + tpl.pids.size} valeurs lues par CarDeck (le véhicule n'a pas encore été interrogé)",
+            12, c.onv, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        )
+    }
     Column(Modifier.fillMaxSize()) {
         com.cardeck.app.ui.PageBar("Données OBD2", v.nickname + " · " + v.plate.ifBlank { tpl.code }, { vm.back() }, scrolled = scroll.scrolledPast()) {
             com.cardeck.app.ui.StatusChip(connLabel, connDot(connKind), blink = connKind != ConnKind.Off)
         }
-        Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
-            // Liaison
-            val a = v.adapter
-            com.cardeck.app.ui.InfoList("Liaison OBD2", Modifier.rise(0)) {
-                if (a == null) {
-                    T("Aucun boîtier n'est associé à ce véhicule.", 14, c.onv, modifier = Modifier.padding(vertical = 8.dp))
-                    TextBtn("Associer un boîtier", { vm.pairActive() })
-                } else {
-                    com.cardeck.app.ui.InfoLine("Boîtier", "${a.name} · ${a.transport.label}")
-                    com.cardeck.app.ui.InfoLine("Interface", (st as? ObdState.Connected)?.version ?: "—")
-                    com.cardeck.app.ui.InfoLine("Protocole", if (connected) protocol ?: "—" else "—")
-                    com.cardeck.app.ui.InfoLine("Véhicule", if (!connected) "—" else if (ecu) "Calculateur moteur joignable" else "Contact coupé")
-                    com.cardeck.app.ui.InfoLine("VIN", v.vin ?: "Non lu")
-                    (st as? ObdState.Failed)?.takeIf { it.adapter.address == a.address }?.let {
-                        T(it.message, 13, c.e, modifier = Modifier.padding(top = 8.dp), lineHeight = 18)
-                    }
-                    if (connKind == ConnKind.Off) Box(Modifier.padding(top = 4.dp, bottom = 8.dp)) { com.cardeck.app.ui.TonalBtn("Se connecter", { vm.connectNow() }) }
-                }
+        if (wide) {
+            // Paysage (tablette, autoradio) : la liaison reste visible à gauche, à largeur de lecture, et les valeurs
+            // défilent à droite ; aucune ligne clé / valeur n'est étirée sur tout l'écran.
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 4.dp, bottom = 24.dp)) { link() }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(end = 16.dp, top = 4.dp, bottom = 24.dp)) { all() }
             }
-            // Toujours affichées, même boîtier déconnecté : données déclarées par le véhicule (dernière connexion),
-            // ou toute la liste lue par CarDeck tant que le véhicule n'a jamais été interrogé.
-            val cached = remember(v.id, supported) { vm.repo.supportedPids(v.id) }
-            val known = supported ?: cached
-            val std = known?.let { StdPids.forSupported(it) } ?: StdPids.all
-            com.cardeck.app.ui.Text("Toutes les valeurs du véhicule", Modifier.padding(start = 4.dp, top = 24.dp, bottom = 4.dp), style = com.cardeck.app.ui.gs(22, 28, 500), color = c.on)
-            when {
-                !connected -> T("Boîtier non connecté : les valeurs s'afficheront dès la connexion.", 13, c.onv, lineHeight = 18, modifier = Modifier.padding(bottom = 4.dp))
-                supported == null -> T("Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.", 13, c.onv, lineHeight = 18, modifier = Modifier.padding(bottom = 4.dp))
+        } else {
+            Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
+                link()
+                all()
             }
-            if (std.isEmpty()) EmptyNote(Icons.Rounded.HourglassEmpty, "Aucune donnée standard", "Ce véhicule ne déclare aucun PID OBD2 standard.")
-            StdPids.CATEGORIES.forEach { cat ->
-                val inCat = std.filter { it.category == cat }
-                if (inCat.isNotEmpty()) PidSection(cat, inCat, values)
-            }
-            tpl.pids.groupBy { it.category }.forEach { (cat, list) -> PidSection("$cat · ${tpl.model}", list, values) }
-            T(
-                if (known != null) "${std.size + tpl.pids.size} valeurs fournies par le véhicule" else "${std.size + tpl.pids.size} valeurs lues par CarDeck (le véhicule n'a pas encore été interrogé)",
-                12, c.onv, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-            )
         }
     }
 }
+
+/**
+ * Colonnes de tuiles pour une largeur [width] (dp) : le plus de colonnes possible sans descendre sous [target], la taille
+ * d'une tuile de téléphone (2 colonnes). Un écran plus large a plus de colonnes, jamais des tuiles étirées ni rétrécies.
+ */
+internal fun metricColumns(width: Float, gap: Float = 8f, target: Float = 180f): Int =
+    (2..12).last { n -> n == 2 || (width - gap * (n - 1)) / n >= target }
 
 /** Titre de catégorie (couleur de l'accent) + tuiles des données correspondantes, entrée en cascade. */
 @Composable
 private fun PidSection(title: String, pids: List<PidDef>, values: Map<String, Double>) {
     com.cardeck.app.ui.SectionLabel(title)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        pids.chunked(2).forEachIndexed { i, row ->
-            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min).rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { p -> PidCard(p, values[p.id], Modifier.weight(1f).fillMaxHeight()) }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cols = metricColumns(maxWidth.value)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            pids.chunked(cols).forEachIndexed { i, row ->
+                Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min).rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { p -> PidCard(p, values[p.id], Modifier.weight(1f).fillMaxHeight()) }
+                    // Dernière rangée incomplète : les tuiles gardent la largeur des autres.
+                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }

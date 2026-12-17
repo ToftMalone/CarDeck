@@ -40,6 +40,8 @@ sealed interface Screen {
     data object About : Screen
     data object Explorer : Screen
     data object Perf : Screen
+    /** Où trouver la prise OBD2 de la voiture. */
+    data object PortGuide : Screen
     /** Modification d'un véhicule du garage : nom, immatriculation, année, modèle et boîtier OBD2. */
     data class EditVehicle(val id: Long) : Screen
     /** Choix d'un autre modèle pour un véhicule du garage (même sélecteur que pour un nouveau véhicule). */
@@ -371,6 +373,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scanLog(vehicleId: Long): java.io.File? = scanLogFile(vehicleId).takeIf { it.exists() }
 
+    /** Journal du scan prêt à partager : numéro de série du VIN masqué (aussi dans un journal écrit avant ce masquage). */
+    suspend fun scanLogForShare(vehicleId: Long): java.io.File? = withContext(Dispatchers.IO) {
+        val f = scanLogFile(vehicleId).takeIf { it.exists() } ?: return@withContext null
+        val vin = repo.vehicles.value.find { it.id == vehicleId }?.vin
+        runCatching {
+            val text = f.readText()
+            val masked = com.cardeck.app.data.Redact.text(text, listOfNotNull(vin))
+            if (masked != text) f.writeText(masked)
+            f
+        }.getOrNull()
+    }
+
     fun startScan() {
         if (scanning) return
         if (obd.exploring) { showSnack("Exploration en cours : arrêtez-la avant de lancer un diagnostic"); return }
@@ -450,7 +464,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             withContext(Dispatchers.IO) {
                 // Boîtier non connecté : rien n'a été échangé, le journal du scan précédent est gardé.
-                if (log.isNotEmpty()) runCatching { scanLogFile(v.id).apply { parentFile?.mkdirs() }.writeText(log.toString()) }
+                // Journal destiné à être partagé : numéro de série du VIN masqué.
+                if (log.isNotEmpty()) runCatching { scanLogFile(v.id).apply { parentFile?.mkdirs() }.writeText(com.cardeck.app.data.Redact.text(log.toString(), listOfNotNull(v.vin))) }
             }
             if (out == null) {
                 showSnack("Boîtier non connecté ou liaison perdue pendant le scan : reconnectez-le et relancez")
@@ -536,12 +551,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val data = com.cardeck.app.explorer.ExplorerData.load(java.io.File(dir, "decouvertes.json"))
         runCatching { java.io.File(dir, "RAPPORT.md").writeText(data.report(v?.let { "${it.nickname} (${it.template.fullName})" } ?: "Véhicule", BuildConfig.VERSION_NAME)) }
         val out = java.io.File(java.io.File(ctx.cacheDir, "exports").apply { mkdirs() }, "CarDeck_exploration_${v?.nickname?.replace(Regex("[^A-Za-z0-9]+"), "_") ?: vehicleId}.zip")
-        java.util.zip.ZipOutputStream(java.io.FileOutputStream(out)).use { zip ->
-            dir.walkTopDown().filter { it.isFile && !it.name.endsWith(".tmp") }.forEach { f ->
-                zip.putNextEntry(java.util.zip.ZipEntry(f.relativeTo(dir).path))
-                f.inputStream().use { it.copyTo(zip) }
-                zip.closeEntry()
+        // Numéro de série du VIN masqué dans tous les fichiers texte : celui du profil, et ceux lus par l'explorateur.
+        val small = listOf("decouvertes.json", "RAPPORT.md").mapNotNull { n -> java.io.File(dir, n).takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() } }
+        val vins = (listOfNotNull(v?.vin) + small.flatMap { com.cardeck.app.data.Redact.findVins(it) }).toSet()
+        // Fichier temporaire propre à cet export : deux partages lancés coup sur coup ne s'écrivent pas l'un sur l'autre.
+        val tmp = java.io.File.createTempFile("exploration", ".tmp", out.parentFile)
+        try {
+            java.util.zip.ZipOutputStream(java.io.FileOutputStream(out)).use { zip ->
+                dir.walkTopDown().filter { it.isFile && !it.name.endsWith(".tmp") }.forEach { f ->
+                    zip.putNextEntry(java.util.zip.ZipEntry(f.relativeTo(dir).path))
+                    val text = f.extension.lowercase() in setOf("json", "md", "csv", "txt")
+                    if (text) {
+                        com.cardeck.app.data.Redact.file(f, tmp, vins)
+                        tmp.inputStream().use { it.copyTo(zip) }
+                    } else {
+                        f.inputStream().use { it.copyTo(zip) }
+                    }
+                    zip.closeEntry()
+                }
             }
+        } finally {
+            tmp.delete()
         }
         return out
     }

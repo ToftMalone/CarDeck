@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -202,8 +203,10 @@ fun Segmented(options: List<Triple<String, ImageVector?, Boolean>>, onSelect: (I
     val c = Cd.c
     val acc = Cd.acc
     val haptics = Cd.haptics
+    // Toute la largeur d'un téléphone ; sur un écran large, chaque choix garde une largeur raisonnable (pas de pilule de 400 dp).
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.sf3).padding(4.dp),
+        Modifier.fillMaxWidth().wrapContentWidth(Alignment.Start).widthIn(max = maxOf(400.dp, 140.dp * options.size)).fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp)).background(c.sf3).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEachIndexed { i, (label, icon, sel) ->
@@ -230,7 +233,8 @@ fun FilledBtn(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
     val haptics = Cd.haptics
     val (press, scale) = rememberPress()
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).pressScale(scale).clip(RoundedCornerShape(28.dp))
+        // Au plus 420 dp de large, centré : sur une tablette ou un autoradio, pas de bouton étiré sur tout l'écran.
+        modifier.fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 420.dp).fillMaxWidth().heightIn(min = 56.dp).pressScale(scale).clip(RoundedCornerShape(28.dp))
             .background(if (enabled) acc.accent else c.on.copy(alpha = 0.12f))
             .pressClick(press, enabled) { haptics.confirm(); onClick() }.padding(horizontal = 28.dp),
         verticalAlignment = Alignment.CenterVertically,

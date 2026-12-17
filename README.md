@@ -86,7 +86,7 @@ over and the emissions test may fail: CarDeck tells you which ones are not compl
 and how to drive so they complete.
 
 **Scan log**: each diagnosis records every question sent to the car and every answer; share it from the Diagnosis screen to
-investigate a fault that wasn't found.
+investigate a fault that wasn't found. The car's serial number is masked in it (see below).
 
 ### 🗺️ Trips
 Open CarDeck (or let it wake up over Bluetooth, see below): the trip starts **on its own** as soon as the engine runs.
@@ -181,12 +181,18 @@ Language. Translations live in `app/src/main/assets/i18n/strings.tsv` (one Frenc
 CarDeck works with an **ELM327** adapter over **classic Bluetooth**, **Bluetooth LE** or **Wi-Fi**. Plug it into the diagnostic port
 (under the steering wheel), switch the ignition on, then pair it with your vehicle from the app.
 
+Can't find the port? **Where is the OBD2 port?** (on the pairing screen, and on the dashboard while no adapter is paired) shows the
+socket and a drawing of the cabin with the usual places to look, from the most common (under the steering wheel) to the rarest.
+
 ## Respect for your car and your data
 
 - 🔒 On every car, CarDeck is **read-only**: it looks, it writes nothing to the car, apart from clearing fault codes when you ask
   (no coding, no writing, no unlocking).
 - 📍 Trips and diagnoses stay **on your phone**. The only things that leave it: the fuel price request (with the trip's arrival
   position, rounded to about 10 km), OpenStreetMap tiles and the update check.
+- 🙈 What you share (scan log, Explorer results, trip export) has the **VIN masked**: the first 11 characters (manufacturer,
+  model, year, plant) stay readable, the last 6, the serial number that identifies your car, become `******`, in plain text and
+  in the raw bytes of the adapter's answers.
 - 🔐 Your backups are **encrypted with your own key**, or plain if you want, in a file or on your own SMB server.
 - 🔄 Updates are offered at launch and can be installed from **Settings → App**, where you'll also find the changelog.
 
@@ -194,3 +200,7 @@ CarDeck works with an **ELM327** adapter over **classic Bluetooth**, **Bluetooth
 
 Download the APK of the latest version from the [releases](https://github.com/ToftMalone/CarDeck/releases) and install it on your
 Android phone (8.0 or newer).
+
+📱 **Tablets and car head units**: CarDeck also runs on a tablet and on an Android car head unit (landscape, 1024 × 600 or
+800 × 480 screens). Cards keep their size and the screen gets more columns (home cards stay square); in landscape, long pages
+show two columns so the main actions fit the low height of a car screen.
