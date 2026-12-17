@@ -202,5 +202,5 @@ Download the APK of the latest version from the [releases](https://github.com/To
 Android phone (8.0 or newer).
 
 📱 **Tablets and car head units**: CarDeck also runs on a tablet and on an Android car head unit (landscape, 1024 × 600 or
-800 × 480 screens). Cards keep their size and the screen gets more columns (home cards stay square); in landscape, long pages
+800 × 480 screens). Cards keep their size and the screen gets more columns (on wide screens the home cards stay square; the phone in portrait keeps its classic two-column home that fits without scrolling); in landscape, long pages
 show two columns so the main actions fit the low height of a car screen.

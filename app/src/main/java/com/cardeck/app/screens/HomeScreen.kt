@@ -230,16 +230,42 @@ internal fun tileColumns(width: Float, count: Int, gap: Float = 12f, minCell: Fl
     return fit.filter { count % it == 0 }.maxOrNull() ?: fit.maxOrNull() ?: if (cell(2) < minCell) 2 else (2..8).last { cell(it) >= minCell }
 }
 
-/** Grille de cartes carrées, dans un ordre fixe : 2 colonnes sur un téléphone, davantage sur un écran large. */
+/**
+ * Grille de cartes, dans un ordre fixe.
+ *  - Téléphone en portrait : 2 colonnes de cartes de 176 dp de haut, comme toujours (l'accueil tient sans défiler).
+ *  - Écran large (téléphone couché, tablette, autoradio) : cartes carrées, avec plus de colonnes, jamais étirées.
+ */
 @Composable
 private fun TileGrid(tiles: List<Tile>) {
     val density = LocalDensity.current
     val origins = LocalOrigins.current
     val gap = 12.dp
-    // Texte agrandi dans les réglages d'Android : cartes plus grandes (nom et description lisibles), donc moins de colonnes.
+    // Texte agrandi dans les réglages d'Android : cartes plus grandes (nom et description lisibles).
     val grow = (density.fontScale - 1f).coerceIn(0f, 1f)
     val short = com.cardeck.app.ui.isShort()
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 600.dp && !com.cardeck.app.ui.isWide()) {
+            // Téléphone en portrait : disposition d'origine.
+            val cellH = 176.dp + 72.dp * grow
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                tiles.chunked(2).forEachIndexed { r, row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        row.forEachIndexed { c, t ->
+                            key(t.id) {
+                                TileCard(
+                                    t, t.onClick, compact = false, tiny = false, square = false,
+                                    modifier = Modifier.weight(1f).height(cellH).rise(r * 2 + c + 2)
+                                        // Position de la carte : la page s'ouvre en grandissant depuis elle, et y rentre au retour.
+                                        .onGloballyPositioned { origins[t.screen] = it.boundsInRoot() },
+                                )
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            return@BoxWithConstraints
+        }
         // Écran bas (autoradio, téléphone couché) : toutes les cartes sur une rangée dès qu'elles y tiennent, pour les voir
         // sans défiler ; sinon le nombre de colonnes qui garde les cartes carrées et lisibles.
         val oneRow = (maxWidth.value - gap.value * (tiles.size - 1)) / tiles.size
@@ -252,9 +278,8 @@ private fun TileGrid(tiles: List<Tile>) {
                     row.forEachIndexed { c, t ->
                         key(t.id) {
                             TileCard(
-                                t, t.onClick, compact = cols > 2 && cell < 170.dp, tiny = cols > 2 && cell < 135.dp,
+                                t, t.onClick, compact = cols > 2 && cell < 170.dp, tiny = cols > 2 && cell < 135.dp, square = true,
                                 modifier = Modifier.size(cell).rise(r * cols + c + 2)
-                                    // Position de la carte : la page s'ouvre en grandissant depuis elle, et y rentre au retour.
                                     .onGloballyPositioned { origins[t.screen] = it.boundsInRoot() },
                             )
                         }
@@ -268,10 +293,10 @@ private fun TileGrid(tiles: List<Tile>) {
 /**
  * Carte d'une rubrique : conteneur de son accent, badge animé, nom et description ; légère pression au toucher.
  * [compact] : petite carte (6 colonnes d'un autoradio), nom sur deux lignes et sans description ; [tiny] : nom plus petit,
- * pour qu'un mot long (« Performances ») tienne sur une ligne au lieu d'être coupé.
+ * pour qu'un mot long (« Performances ») tienne sur une ligne au lieu d'être coupé ; [square] : carte carrée (écran large).
  */
 @Composable
-private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boolean, modifier: Modifier) {
+private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boolean, square: Boolean, modifier: Modifier) {
     val c = Cd.c
     val roles = accentRoles(t.section, c.dark)
     val interaction = remember { MutableInteractionSource() }
@@ -286,7 +311,7 @@ private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boole
             .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = onClick),
     ) {
         CompositionLocalProvider(LocalContentColor provides roles.onContainer) {
-            Column(Modifier.fillMaxSize().padding(if (compact) 12.dp else 16.dp)) { TileContent(t, roles, compact, tiny) }
+            Column(Modifier.fillMaxSize().padding(if (compact) 12.dp else 16.dp)) { TileContent(t, roles, compact, tiny, square) }
         }
         if (t.badge.isNotEmpty()) {
             Box(
@@ -298,14 +323,14 @@ private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boole
 }
 
 @Composable
-private fun ColumnScope.TileContent(t: Tile, roles: AccentRoles, compact: Boolean, tiny: Boolean) {
+private fun ColumnScope.TileContent(t: Tile, roles: AccentRoles, compact: Boolean, tiny: Boolean, square: Boolean) {
     TileIcon(t, roles)
     Spacer(Modifier.weight(1f))
     Text(t.label, style = if (tiny) rf(13, 17, 600) else if (compact) rf(15, 20, 600) else rf(18, 24, 600), color = roles.onContainer, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
     if (!compact) Text(
         t.description, Modifier.padding(top = 4.dp).graphicsLayer { alpha = 0.85f },
-        // Texte agrandi dans les réglages d'Android : une ligne de description, pour que la carte reste carrée sans rien couper.
-        style = rf(13, 18), color = roles.onContainer, maxLines = if (LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis,
+        // Carte carrée et texte agrandi dans les réglages d'Android : une ligne de description, pour ne rien couper.
+        style = rf(13, 18), color = roles.onContainer, maxLines = if (square && LocalDensity.current.fontScale > 1.15f) 1 else 2, overflow = TextOverflow.Ellipsis,
     )
 }
 
