@@ -252,12 +252,28 @@ class CatalogTest {
 
     @Test
     fun profilsRetires() {
-        // Picanto TA et Clio V : plus de profil dédié, motorisation du catalogue avec les données OBD2 standard seulement.
-        for (id in listOf("kia-picanto-ii-1-0-69ch-essence", "renault-clio-v-1-0-tce-90ch-essence")) {
-            val t = templateById(id)
-            assertFalse(t.dedicated)
-            assertTrue(t.pids.isEmpty())
-        }
+        assertFalse(com.cardeck.app.data.SWIFT_SPORT_ZC33S.reverseInProgress)
+        // Clio V : plus de profil dédié, motorisation du catalogue avec les données OBD2 standard seulement.
+        val clio = templateById("renault-clio-v-1-0-tce-90ch-essence")
+        assertFalse(clio.dedicated)
+        assertTrue(clio.pids.isEmpty())
+    }
+
+    @Test
+    fun picantoEnCoursDeRetroIngenierie() {
+        // Même identifiant que la motorisation du catalogue : les profils Picanto existants passent sur le profil dédié.
+        val kia = templateById("kia-picanto-ii-1-0-69ch-essence")
+        assertTrue(kia === com.cardeck.app.data.KIA_PICANTO_TA_10)
+        assertTrue(kia.dedicated)
+        assertTrue(kia.reverseInProgress)
+        assertEquals("6", kia.elmProtocol)
+        // Seulement ce qui est sûr : aucune donnée constructeur tant qu'elle n'est pas confirmée.
+        assertTrue(kia.pids.isEmpty())
+        assertEquals(listOf(0x7E0, 0x7D1, 0x7D4, 0x7C6, 0x7D2, 0x71A, 0x6D1), kia.ecus.map { it.tx })
+        assertEquals(mapOf("7E8" to "Moteur", "7D9" to "ABS / ESP", "7DC" to "Direction assistée"), kia.ecuNames)
+        // La Picanto apparaît dans le catalogue sous sa génération, avec le profil dédié.
+        val gen = CATALOG.first { it.name == "Kia" }.models.first { it.name == "Picanto" }.generations.first { g -> g.variants.any { it.id == kia.id } }
+        assertTrue(gen.variants.first { it.id == kia.id } === kia)
     }
 
     @Test

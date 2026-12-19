@@ -76,6 +76,8 @@ data class VehicleTemplate(
     val elmInit: List<String> = emptyList(),
     /** Calculateurs connus du modèle : le diagnostic les interroge tous, y compris hors du protocole OBD de la voiture. */
     val ecus: List<KnownEcu> = emptyList(),
+    /** Rétro-ingénierie pas terminée : il manque encore des données de la Swift Sport (référence de ce que chaque voiture doit avoir). */
+    val reverseInProgress: Boolean = false,
 ) {
     /** Noms des calculateurs identifiés, par en-tête de réponse. */
     val ecuNames: Map<String, String> get() = ecus.filter { it.name != null }.associate { it.header to it.name!! }
@@ -136,8 +138,40 @@ val SWIFT_SPORT_ZC33S = VehicleTemplate(
     ) + SWIFT_BUS,
 )
 
+/**
+ * Kia Picanto TA 1.0 (Kappa 3 cylindres, 69 ch) : uniquement ce qui est sûr, d'après les explorations de décembre 2026.
+ * Protocole CAN 11 bits 500 kb/s, et calculateurs relevés : le diagnostic les interroge tous, dont l'ABS que la recherche
+ * générale ne trouve pas (il ne répond qu'à son bloc 21 01). Noms donnés seulement quand le calculateur est identifié avec
+ * certitude : moteur (identification « ECM-Engine Control »), direction assistée (« TA MDPS »), ABS (vitesse des quatre roues).
+ * Pas encore de données de la Swift : l'octet 34 du bloc 21 01 n'est pas l'huile (il chauffe plus vite que l'eau), la
+ * température extérieure (bus 0x350), la consommation (bus 0x545), le carburant et le kilométrage restent à confirmer ou à trouver.
+ */
+val KIA_PICANTO_TA_10 = VehicleTemplate(
+    id = "kia-picanto-ii-1-0-69ch-essence", // identifiant de la motorisation du catalogue : les profils existants en profitent
+    brand = "Kia",
+    model = "Picanto",
+    code = "II",
+    engine = "1.0",
+    power = "69 ch",
+    fuel = "Essence",
+    defaultFuel = FuelType.E10,
+    protocol = "ISO 15765-4 CAN 11 bits 500 kb/s",
+    elmProtocol = "6",
+    pids = emptyList(),
+    ecus = listOf(
+        KnownEcu(0x7E0, 0x7E8, name = "Moteur"),
+        KnownEcu(0x7D1, 0x7D9, name = "ABS / ESP"),
+        KnownEcu(0x7D4, 0x7DC, name = "Direction assistée"),
+        KnownEcu(0x7C6, 0x7CE),
+        KnownEcu(0x7D2, 0x7DA),
+        KnownEcu(0x71A, 0x71B),
+        KnownEcu(0x6D1, 0x6D2),
+    ),
+    reverseInProgress = true,
+)
+
 /** Modèles avec un profil dédié (données constructeur, protocole connu, calculateurs relevés…). */
-val DEDICATED = listOf(SWIFT_SPORT_ZC33S)
+val DEDICATED = listOf(SWIFT_SPORT_ZC33S, KIA_PICANTO_TA_10)
 
 /** Tous les modèles : profils dédiés et motorisations du catalogue (données OBD2 standard). */
 val TEMPLATES: List<VehicleTemplate> by lazy { DEDICATED + CATALOG_TEMPLATES.filter { t -> DEDICATED.none { it.id == t.id } } }
