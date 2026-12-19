@@ -39,6 +39,9 @@ class Explorer(
     /** Profil BMW : adressage étendu BMW (6F1) et mesures du moteur BMW. Jamais essayés sur une autre marque. */
     private val bmw get() = brand.equals("BMW", ignoreCase = true)
 
+    /** Profil Hyundai ou Kia : identifiants 22 B0 xx du combiné (kilométrage, carburant). */
+    private val hyundaiKia get() = brand.equals("Kia", ignoreCase = true) || brand.equals("Hyundai", ignoreCase = true)
+
     init {
         // Gardée avec les découvertes : le rapport s'en sert (titres des codes défaut de la marque).
         if (brand.isNotBlank()) data.flags["marque"] = brand
@@ -337,6 +340,7 @@ class Explorer(
             add("Blocs de données constructeur (KWP)" to { kwpBlocks() })
             add("Lecture mémoire (service 23)" to { memoryRead() })
             add("Cartographie du bus CAN" to { busMap() })
+            if (hyundaiKia) add("Combiné Hyundai / Kia (22 B0 xx)" to { clusterB0() })
             // Le plus long en dernier (jusqu'à 65 536 identifiants par calculateur) : tout le reste est déjà relevé s'il est interrompu.
             add("Identifiants 22 xxxx (balayage complet)" to { udsSweep() })
             add("Relevé des blocs (fin)" to { snapshot("fin") })
@@ -862,6 +866,21 @@ class Explorer(
         for (t in list) {
             ui.line("── ${t.label} : ${data.progress["22:${t.key}"] ?: 0}/${Explore.UDS_TOTAL} déjà testés")
             sweep(t, 0x22, Explore.UDS_TOTAL, 2, "22:${t.key}") { Explore.udsAt(it) }
+        }
+    }
+
+    /**
+     * Identifiants 22 B000 à B0FF de chaque calculateur CAN, combiné d'abord (7C6 sur les Hyundai / Kia) : là où le
+     * combiné range le kilométrage et le carburant (22 B002 sur la Picanto d'après OBDb). Le combiné ne répond pas aux
+     * identifiants qu'il ne connaît pas : le test de présence du service 22 le croit muet, il est donc balayé quand même.
+     * Repris là où il s'est arrêté.
+     */
+    private suspend fun clusterB0() {
+        val list = canEcus.filter { it.key !in ExplorerData.UDS_SKIPPED }.sortedBy { if (it.key == "7C6") 0 else 1 }
+        if (list.isEmpty()) { ui.line("Aucun calculateur CAN"); return }
+        for (t in list) {
+            ui.line("── ${t.label} : ${data.progress["22b0:${t.key}"] ?: 0}/256 déjà testés")
+            sweep(t, 0x22, 0x100, 2, "22b0:${t.key}") { 0xB000 + it }
         }
     }
 

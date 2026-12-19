@@ -597,6 +597,37 @@ class ExplorerTest {
         dir.deleteRecursively()
     }
 
+    @Test fun combineHyundaiKiaB0(): Unit = runBlocking {
+        // Combiné Kia (7C6 → 7CE, KWP2000) : muet sur les identifiants 22 qu'il ne connaît pas, répond à 22 B002 (kilométrage, carburant).
+        fun kia() = FakeCar(
+            mapOf(
+                "7E0" to FakeEcu("7E8", mapOf("3E00" to "7E 00", "1081" to "50 81", "2101" to "61 01 10 20 30", "1800FF00" to "58 00")) { r ->
+                    when { r.startsWith("21") -> "7F 21 12"; r.startsWith("1A") -> "7F 1A 12"; r.startsWith("22") -> "7F 22 11"; r.startsWith("23") -> "7F 23 11"; else -> null }
+                },
+                "7C6" to FakeEcu("7CE", mapOf("3E00" to "7E 00", "1081" to "50 81", "2101" to "61 01 AA", "22B002" to "62 B0 02 1E 02 4B 13")) { null },
+            ),
+            mapOf("0100" to "41 00 BE 3F A8 13", "03" to "43 00", "07" to "47 00", "0A" to "4A 00"),
+        )
+        val dir = Files.createTempDirectory("combine").toFile()
+        val car = kia()
+        val e = Elm327(car).also { it.readOnly = true }
+        val data = ExplorerData().also { it.flags["bus"] = "0"; it.flags["k"] = "0" }
+        val ui = NoUi()
+        Explorer(e, data, dir, ui, "Kia").also { assertTrue(it.prepare()) }.stationary("test", "Picanto")
+        assertTrue("Combiné Hyundai / Kia (22 B0 xx)" in ui.steps)
+        assertEquals("62B0021E024B13", data.answers.getValue("7C6:22B002").hex)
+        assertEquals(0x100, data.progress["22b0:7C6"])
+        assertEquals(0x100, data.progress["22b0:7E0"])
+        // Combiné balayé en premier ; sa réponse est relue avec les blocs (instantanés, enregistrement en roulant).
+        assertTrue(ui.lines.indexOfFirst { it.startsWith("── ") && "7C6" in it && "/256" in it } < ui.lines.indexOfFirst { it.startsWith("── ") && "7E0" in it && "/256" in it })
+        assertTrue("7C6" to "22B002" in data.dataBlocks())
+        // Autre marque : pas d'étape combiné.
+        val ui2 = NoUi()
+        Explorer(e, ExplorerData().also { it.flags["bus"] = "0"; it.flags["k"] = "0" }, dir, ui2, "Suzuki").also { assertTrue(it.prepare()) }.stationary("test", "Swift")
+        assertTrue(ui2.steps.none { it.startsWith("Combiné") })
+        dir.deleteRecursively()
+    }
+
     @Test fun ligneKReveilLent(): Unit = runBlocking {
         val car = FakeKCar()
         val e = Elm327(car)
