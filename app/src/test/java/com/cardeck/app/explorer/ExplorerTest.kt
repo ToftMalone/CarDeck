@@ -362,6 +362,42 @@ class ExplorerTest {
         dir.deleteRecursively()
     }
 
+    @Test fun enregistrementEnRoulantReprendOuIlSEstArrete(): Unit = runBlocking {
+        val car = swift(speed = 50)
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("suite").toFile()
+        val data = ExplorerData()
+        data.ecus["7E0"] = Ecu("7E0", Bus.Can11, 0x7E0, 0x7E8, "kwp")
+        data.ecus["776"] = Ecu("776", Bus.Can11, 0x776, 0x786, "kwp")
+        data.flags["bus"] = "0"
+        val ex = Explorer(e, data, dir, NoUi())
+        assertTrue(ex.prepare())
+        kotlinx.coroutines.withTimeoutOrNull(2500) { ex.drive("test", "Swift") }
+        val obd1 = data.progress.getValue("route_obd")
+        val blocs1 = data.progress.getValue("route_blocs")
+        val ms1 = data.progress.getValue("route_ms")
+        val next = data.flags.getValue("route_bloc")
+        assertTrue(obd1 > 0 && blocs1 > 0 && ms1 > 0)
+
+        // Deuxième trajet, après relecture du fichier (comme après un export ou une mise à jour).
+        val back = ExplorerData.load(File(dir, "decouvertes.json"))
+        assertEquals(obd1, back.progress["route_obd"])
+        assertEquals(next, back.flags["route_bloc"])
+        val ui = NoUi()
+        val ex2 = Explorer(e, back, dir, ui)
+        assertTrue(ex2.prepare())
+        kotlinx.coroutines.withTimeoutOrNull(2500) { ex2.drive("test", "Swift") }
+        assertTrue(ui.lines.toString(), ui.lines.any { it.startsWith("↪️ Reprise de l'enregistrement en roulant") && it.contains("OBD $obd1 · blocs $blocs1") })
+        // Les compteurs continuent, et la relecture des blocs repart du bloc où le trajet précédent s'est arrêté.
+        assertTrue(back.progress.getValue("route_obd") > obd1)
+        assertTrue(back.progress.getValue("route_blocs") > blocs1)
+        assertTrue(back.progress.getValue("route_ms") > ms1)
+        val firstRead = File(dir, "route/" + back.drives.last()).resolve("diag.csv").readLines()[1].split(",")
+        assertEquals(next, "${firstRead[1]}:${firstRead[2]}")
+        dir.deleteRecursively()
+    }
+
     @Test fun rechercheDesBlocsEnRoulantReprise(): Unit = runBlocking {
         val car = swift(speed = 50)
         val e = Elm327(car)

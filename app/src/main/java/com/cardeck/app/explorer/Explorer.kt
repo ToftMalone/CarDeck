@@ -976,7 +976,8 @@ class Explorer(
         if (groups.isEmpty()) ui.line("⚠️ Aucune mesure OBD ne répond : on continue avec le bus et les blocs")
 
         val kwp = blockEcus()
-        val rotation = data.dataBlocks().filter { data.ecus[it.first]?.bus != Bus.K }.toMutableList()
+        // Ordre fixe (calculateur puis bloc) : la relecture reprend au même bloc d'un trajet à l'autre.
+        val rotation = data.dataBlocks().filter { data.ecus[it.first]?.bus != Bus.K }.sortedBy { "${it.first}:${it.second}" }.toMutableList()
         val known = rotation.toMutableSet()
         val refused = (data.flags["refus_21"] ?: "").split(',').filter { it.isNotBlank() }.toMutableSet()
         // Recherche des blocs 21 xx : reprend où le trajet précédent (ou le balayage à l'arrêt) s'est arrêté.
@@ -1009,8 +1010,24 @@ class Explorer(
         val rows = ArrayList<Map<String, Double>>()
         val lastRefs = LinkedHashMap<String, Double>()
         val lastBlocks = LinkedHashMap<String, String>()
-        var nObd = 0; var nDiag = 0; var nBus = 0; var nNew = 0
-        var iObd = 0; var iRot = 0; var iBus = 0; var fails = 0
+        // L'enregistrement en roulant continue là où le trajet précédent s'est arrêté : compteurs, durée, prochaine
+        // mesure OBD, prochain bloc relu et prochaine tranche du bus.
+        val prog = data.progress
+        val pastMs = (prog["route_ms"] ?: 0).toLong()
+        var nObd = prog["route_obd"] ?: 0; var nDiag = prog["route_blocs"] ?: 0; var nBus = prog["route_bus"] ?: 0; var nNew = prog["route_nouveaux"] ?: 0
+        var iObd = if (groups.isEmpty()) 0 else (prog["route_iobd"] ?: 0) % groups.size
+        var iRot = data.flags["route_bloc"]?.let { k -> rotation.indexOfFirst { "${it.first}:${it.second}" == k } }?.takeIf { it >= 0 } ?: 0
+        var iBus = if (discoveringBus) 0 else prog["route_tranche"]?.let { b -> slices.indexOf(b) }?.takeIf { it >= 0 } ?: 0
+        var fails = 0
+        if (pastMs > 0) ui.line("↪️ Reprise de l'enregistrement en roulant : %.1f min · OBD %d · blocs %d · bus %d".format(pastMs / 60000.0, nObd, nDiag, nBus))
+        /** Où en est l'enregistrement, pour que le prochain trajet reprenne au même endroit. */
+        fun keep() {
+            prog["route_ms"] = (pastMs + System.currentTimeMillis() - t0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            prog["route_obd"] = nObd; prog["route_blocs"] = nDiag; prog["route_bus"] = nBus; prog["route_nouveaux"] = nNew
+            if (groups.isNotEmpty()) prog["route_iobd"] = iObd % groups.size
+            if (rotation.isNotEmpty()) rotation[iRot % rotation.size].let { data.flags["route_bloc"] = "${it.first}:${it.second}" }
+            if (!discoveringBus && slices.isNotEmpty()) prog["route_tranche"] = slices[iBus % slices.size]
+        }
         var lastAnswer = System.currentTimeMillis()
         var lastSnap = System.currentTimeMillis()
         var lastFlush = System.currentTimeMillis()
@@ -1104,17 +1121,19 @@ class Explorer(
                 if (now - lastFlush > 15_000) {
                     fObd.flush(); fDiag.flush(); fBus.flush()
                     data.flags["refus_21"] = refused.sorted().joinToString(",")
+                    keep()
                     save(true)
                     lastFlush = now
                 }
-                ui.detail("%.1f min · OBD %d · blocs %d (+%d nouveaux) · bus %d · %s".format((now - t0) / 60000.0, nObd, nDiag, nNew, nBus,
+                ui.detail("%.1f min · OBD %d · blocs %d (+%d nouveaux) · bus %d · %s".format((pastMs + now - t0) / 60000.0, nObd, nDiag, nNew, nBus,
                     lastRefs["vitesse"]?.let { "%.0f km/h".format(it) } ?: ""))
             }
         } finally {
             withContext(NonCancellable) {
                 runCatching { fObd.close() }; runCatching { fDiag.close() }; runCatching { fBus.close() }
                 data.flags["refus_21"] = refused.sorted().joinToString(",")
-                ui.line("💾 ${"%.1f".format((System.currentTimeMillis() - t0) / 60000.0)} min : $nObd lectures OBD, $nDiag blocs ($nNew découverts), $nBus trames bus")
+                keep()
+                ui.line("💾 ${"%.1f".format((pastMs + System.currentTimeMillis() - t0) / 60000.0)} min : $nObd lectures OBD, $nDiag blocs ($nNew découverts), $nBus trames bus")
                 finish(version, vehicle, rows)
             }
         }
