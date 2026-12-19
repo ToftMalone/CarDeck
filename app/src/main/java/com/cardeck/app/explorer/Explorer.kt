@@ -979,7 +979,10 @@ class Explorer(
         val rotation = data.dataBlocks().filter { data.ecus[it.first]?.bus != Bus.K }.toMutableList()
         val known = rotation.toMutableSet()
         val refused = (data.flags["refus_21"] ?: "").split(',').filter { it.isNotBlank() }.toMutableSet()
-        val discover = ArrayDeque((0x00..0xFF).flatMap { i -> kwp.map { it.key to "21%02X".format(i) } }.filter { it !in known && "${it.first}:${it.second}" !in refused })
+        // Recherche des blocs 21 xx : reprend où le trajet précédent (ou le balayage à l'arrêt) s'est arrêté.
+        val from = kwp.associate { it.key to maxOf(data.progress["21:${it.key}"] ?: 0, data.progress["21route:${it.key}"] ?: 0) }
+        val discover = ArrayDeque((0x00..0xFF).flatMap { i -> kwp.filter { i >= from.getValue(it.key) }.map { it.key to "21%02X".format(i) } }
+            .filter { it !in known && "${it.first}:${it.second}" !in refused })
         for (t in kwp) openSession(t)
         val mute = HashMap<String, Int>()
 
@@ -998,6 +1001,10 @@ class Explorer(
         data.drives += folder
         ui.step(2, 2, "Enregistrement en roulant")
         ui.line("📝 route/$folder · OBD : ${groups.size} requêtes par tour · blocs connus : ${rotation.size}")
+        for (t in kwp) from.getValue(t.key).let { n ->
+            if (n >= 0x100) ui.line("✔ ${t.label} : tous les blocs 21 xx déjà testés")
+            else if (n > 0) ui.line("↪️ ${t.label} : recherche des blocs reprise à 21 %02X".format(n))
+        }
 
         val rows = ArrayList<Map<String, Double>>()
         val lastRefs = LinkedHashMap<String, Double>()
@@ -1007,6 +1014,24 @@ class Explorer(
         var lastAnswer = System.currentTimeMillis()
         var lastSnap = System.currentTimeMillis()
         var lastFlush = System.currentTimeMillis()
+        /** Réponse à une demande de bloc pendant le trajet : enregistrée, nouveau bloc ajouté à la relecture, inexistant écarté. */
+        suspend fun handle(t: Ecu, c: String, req: String, a: Answer) {
+            if (a.ok) {
+                lastAnswer = System.currentTimeMillis()
+                fDiag.write("${t()},$c,$req,${Explore.hex(a.payload)}\n")
+                data.note(c, req, a)
+                lastBlocks["$c:$req"] = Explore.hex(a.payload)
+                nDiag++
+                mute[c] = 0
+                if (known.add(c to req)) { rotation += c to req; nNew++; ui.line("🆕 $c:$req découvert en roulant") }
+            } else if (a.nrc?.let { it in setOf(0x11, 0x12, 0x31) } == true) {
+                refused += "$c:$req" // n'existe pas : on n'y revient plus
+                mute[c] = 0
+            } else if (a.state == AnswerState.Rien || a.state == AnswerState.Erreur) {
+                val m = (mute[c] ?: 0) + 1
+                mute[c] = if (m >= 10) { openSession(t); 0 } else m // session retombée ?
+            }
+        }
         try {
             while (true) {
                 try {
@@ -1025,27 +1050,24 @@ class Explorer(
                         }
                     }
                     // 2) Diagnostic : 4 découvertes + 3 relectures par tour
-                    val batch = mutableListOf<Pair<String, String>>()
-                    repeat(4) { discover.removeFirstOrNull()?.let { batch += it } }
-                    repeat(3) { if (rotation.isNotEmpty()) batch += rotation[iRot++ % rotation.size] }
-                    for ((c, req) in batch) {
+                    // Les découvertes ne quittent la file qu'une fois la demande faite : un raté de liaison ne fait rien sauter.
+                    val batch = mutableListOf<Pair<Pair<String, String>, Boolean>>()
+                    discover.take(4).forEach { batch += it to true }
+                    repeat(3) { if (rotation.isNotEmpty()) batch += rotation[iRot++ % rotation.size] to false }
+                    for ((pair, fresh) in batch) {
+                        val (c, req) = pair
+                        if (fresh) {
+                            // Demande faite (ou calculateur disparu) : on retient où en est la recherche, pour le prochain trajet.
+                            val t = data.ecus[c]
+                            val a = t?.let { ask(it, req) }
+                            discover.removeFirst()
+                            data.progress["21route:$c"] = maxOf(data.progress["21route:$c"] ?: 0, req.substring(2).toInt(16) + 1)
+                            if (t != null && a != null) handle(t, c, req, a)
+                            continue
+                        }
                         val t = data.ecus[c] ?: continue
                         val a = ask(t, req)
-                        if (a.ok) {
-                            lastAnswer = System.currentTimeMillis()
-                            fDiag.write("${t()},$c,$req,${Explore.hex(a.payload)}\n")
-                            data.note(c, req, a)
-                            lastBlocks["$c:$req"] = Explore.hex(a.payload)
-                            nDiag++
-                            mute[c] = 0
-                            if (known.add(c to req)) { rotation += c to req; nNew++; ui.line("🆕 $c:$req découvert en roulant") }
-                        } else if (a.nrc?.let { it in setOf(0x11, 0x12, 0x31) } == true) {
-                            refused += "$c:$req" // n'existe pas : on n'y revient plus
-                            mute[c] = 0
-                        } else if (a.state == AnswerState.Rien || a.state == AnswerState.Erreur) {
-                            val m = (mute[c] ?: 0) + 1
-                            mute[c] = if (m >= 10) { openSession(t); 0 } else m // session retombée ?
-                        }
+                        handle(t, c, req, a)
                     }
                     // 3) Bus : une tranche de 16 identifiants par tour
                     if (slices.isNotEmpty()) {

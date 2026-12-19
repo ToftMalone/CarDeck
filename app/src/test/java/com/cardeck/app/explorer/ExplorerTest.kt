@@ -362,6 +362,35 @@ class ExplorerTest {
         dir.deleteRecursively()
     }
 
+    @Test fun rechercheDesBlocsEnRoulantReprise(): Unit = runBlocking {
+        val car = swift(speed = 50)
+        val e = Elm327(car)
+        e.readOnly = true
+        val dir = Files.createTempDirectory("reprise").toFile()
+        val data = ExplorerData()
+        data.ecus["7E0"] = Ecu("7E0", Bus.Can11, 0x7E0, 0x7E8, "kwp")
+        data.ecus["776"] = Ecu("776", Bus.Can11, 0x776, 0x786, "kwp")
+        data.flags["bus"] = "0"
+        // Le balayage à l'arrêt a déjà testé tous les blocs du moteur, un trajet précédent s'est arrêté à 21 30 sur 776.
+        data.progress["21:7E0"] = 0x100
+        data.progress["21route:776"] = 0x30
+        val ex = Explorer(e, data, dir, NoUi())
+        assertTrue(ex.prepare())
+        val before = car.sent.size
+        kotlinx.coroutines.withTimeoutOrNull(3000) { ex.drive("test", "Swift") }
+        val asked = car.sent.subList(before, car.sent.size).filter { it.startsWith("21") }.map { it.take(4) }
+        // Rien de refait : aucune découverte sur le moteur, et 776 reprend à 21 30.
+        val headers = mutableListOf<Pair<String, String>>()
+        var h = ""
+        for (c in car.sent.subList(before, car.sent.size)) if (c.startsWith("ATSH")) h = c.removePrefix("ATSH") else if (c.startsWith("21")) headers += h to c.take(4)
+        val fresh776 = headers.filter { it.first == "776" }.map { it.second.substring(2).toInt(16) }
+        assertTrue(asked.isNotEmpty())
+        assertTrue("776 : $fresh776", fresh776.filter { "776:21%02X".format(it) !in data.answers }.all { it >= 0x30 })
+        assertTrue(headers.filter { it.first == "7E0" }.all { "7E0:${it.second}" in data.answers })
+        assertTrue(data.progress.getValue("21route:776") > 0x30)
+        dir.deleteRecursively()
+    }
+
     @Test fun ligneKAdresseDeMessagesDifferente(): Unit = runBlocking {
         val car = FakeKCar()
         val e = Elm327(car)
