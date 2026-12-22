@@ -600,6 +600,48 @@ class Elm327(private val t: ObdTransport) {
         if (is11bit) raw("ATSH7DF") else { raw("ATCP18"); raw("ATSHDB33F1") }
     }
 
+    /** Réponse au terminal : texte intégral du boîtier, et true si l'attente a été interrompue au bout du délai. */
+    class TerminalReply(val text: String, val interrupted: Boolean)
+
+    /**
+     * Envoie [cmd] et renvoie tout ce que le boîtier écrit jusqu'à son invite « > », sans rien filtrer. Au bout de
+     * [timeoutMs] (ou de [maxChars] caractères, ou dès que [until] accepte le texte reçu), l'échange est interrompu par un
+     * espace ; si l'invite ne revient toujours pas, la liaison est considérée comme perdue : jamais deux commandes à la fois.
+     */
+    suspend fun terminal(cmd: String, timeoutMs: Long, maxChars: Int = 20_000, until: (CharSequence) -> Boolean = { false }): TerminalReply {
+        if (!allowed(cmd)) return TerminalReply(BLOCKED, false)
+        while (t.incoming.tryReceive().isSuccess) { /* purge */ }
+        val sb = StringBuilder()
+        t.send((cmd + "\r").toByteArray(Charsets.US_ASCII))
+        val done = withTimeoutOrNull(timeoutMs) {
+            while (true) {
+                val chunk = t.incoming.receiveCatching().getOrNull() ?: throw IOException("Connexion au boîtier perdue")
+                sb.append(String(chunk, Charsets.US_ASCII))
+                if ('>' in sb) return@withTimeoutOrNull true
+                if (sb.length > maxChars || until(sb)) break
+            }
+            false
+        } ?: false
+        if (!done) {
+            stopListening(sb)
+            if ('>' !in sb) throw IOException("Le boîtier ne répond pas ($cmd)")
+        }
+        val text = sb.substring(0, sb.indexOf(">")).replace('\u0000', ' ').replace('\r', '\n').lines().map { it.trimEnd() }.filter { it.isNotEmpty() }.joinToString("\n")
+        confirm(cmd, text)
+        return TerminalReply(text, !done)
+    }
+
+    /** Formatage CAN coupé (ATCAF0) : la lecture seule bloque alors toute demande. */
+    val unformatted: Boolean get() = rawFrames
+
+    /** Réponse brute découpée en messages (nom du calculateur, vide si les en-têtes sont masqués → octets, service compris). */
+    internal fun messages(r: String): List<Pair<String, List<Int>>> {
+        // Ligne par ligne : un « STOPPED » après des trames valides ne doit pas les faire ignorer.
+        val good = r.lines().filterNot { it.contains("ERROR", ignoreCase = true) }.joinToString("\n")
+        val withHeaders = if (isCan) canMessages(good) else legacyMessages(good)
+        return withHeaders.map { ecuName(it.first) to it.second }.ifEmpty { udsMessages(good).map { "" to it.toList() } }
+    }
+
     /** Réassemblage ISO-TP des réponses CAN (en-têtes affichés via ATH1), regroupées par calculateur. */
     private fun canMessages(r: String): List<Pair<String, List<Int>>> {
         val single = LinkedHashMap<String, List<Int>>()

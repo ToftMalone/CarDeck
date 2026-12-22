@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HourglassEmpty
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,6 +72,9 @@ fun ObdDataScreen(vm: AppViewModel) {
         }
     }
     val wide = isWide()
+    val terminal: @Composable () -> Unit = {
+        com.cardeck.app.ui.TonalBtn("Terminal OBD", { vm.go(com.cardeck.app.Screen.Terminal) }, Modifier.fillMaxWidth().padding(top = 12.dp), Icons.Rounded.Terminal)
+    }
     val all: @Composable () -> Unit = {
         // Toujours affichées, même boîtier déconnecté : données déclarées par le véhicule (dernière connexion),
         // ou toute la liste lue par CarDeck tant que le véhicule n'a jamais été interrogé.
@@ -102,12 +106,13 @@ fun ObdDataScreen(vm: AppViewModel) {
             // Paysage (tablette, autoradio) : la liaison reste visible à gauche, à largeur de lecture, et les valeurs
             // défilent à droite ; aucune ligne clé / valeur n'est étirée sur tout l'écran.
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 4.dp, bottom = 24.dp)) { link() }
+                Column(Modifier.width(340.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 4.dp, bottom = 24.dp)) { link(); terminal() }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(end = 16.dp, top = 4.dp, bottom = 24.dp)) { all() }
             }
         } else {
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp)) {
                 link()
+                terminal()
                 all()
             }
         }

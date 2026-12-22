@@ -108,12 +108,12 @@ class TripService : Service() {
         var cycle = 0
         while (scope.isActive) {
             if (sleeping) { sleep(); return }
-            // Explorateur en cours : il a le boîtier pour lui (le trajet en cours n'est pas clos).
-            if (obd.exploring) {
+            // Explorateur ou terminal en cours : il a le boîtier pour lui (le trajet en cours n'est pas clos).
+            if (obd.exploring || obd.terminal) {
                 idle.reset()
                 // Vitesse plus lue par le suivi : le GPS du trajet en cours ne reste pas en pause.
                 recorder?.speedUnknown()
-                status("Exploration en cours…")
+                status(if (obd.exploring) "Exploration en cours…" else "Terminal OBD en cours d'utilisation…")
                 delay(2000)
                 continue
             }
@@ -271,7 +271,7 @@ class TripService : Service() {
 
         // Lit un paquet, le publie et l'enregistre ; false si la liaison est perdue (le tour s'arrête).
         suspend fun read(defs: List<com.cardeck.app.data.PidDef>): Boolean {
-            if (sleeping) return false
+            if (sleeping || obd.terminal) return false
             if (defs.isEmpty()) return true
             val now = System.currentTimeMillis()
             val values = obd.use { e -> e.readAll(defs) } ?: return false

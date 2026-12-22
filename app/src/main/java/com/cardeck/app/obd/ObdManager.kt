@@ -62,6 +62,9 @@ class ObdManager(private val ctx: Context) {
     /** Pendant une exploration (balayage ou enregistrement), le service de trajets laisse la main à l'explorateur. */
     @Volatile var exploring = false
 
+    /** Terminal OBD en cours d'utilisation : il a le boîtier pour lui, comme l'explorateur. */
+    @Volatile var terminal = false
+
     /** Pendant l'appairage, le service de trajets laisse la main à l'écran d'appairage. */
     @Volatile var pairing = false
 

@@ -141,7 +141,7 @@ class MainActivity : ComponentActivity() {
 /** Rubrique (couleur d'accent) d'un écran ; null = couleur principale. */
 fun sectionOf(s: Screen): Section? = when (s) {
     Screen.Dash -> Section.Dash
-    Screen.ObdData -> Section.Obd
+    Screen.ObdData, Screen.Terminal -> Section.Obd
     Screen.Explorer -> Section.Explorer
     Screen.Perf -> Section.Perf
     Screen.Diag, is Screen.Dtc -> Section.Diag
@@ -343,6 +343,7 @@ private fun ScreenContent(vm: AppViewModel, screen: Screen) {
         Screen.Changelog -> ChangelogScreen(vm)
         Screen.About -> AboutScreen(vm)
         Screen.Explorer -> com.cardeck.app.screens.ExplorerScreen(vm)
+        Screen.Terminal -> com.cardeck.app.screens.TerminalScreen(vm)
         Screen.Perf -> com.cardeck.app.screens.PerfScreen(vm)
         Screen.PortGuide -> com.cardeck.app.screens.PortGuideScreen(vm)
     }

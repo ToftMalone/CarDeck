@@ -23,6 +23,12 @@ Two live dashboards, switched with one tap:
 Every engine value your vehicle provides, sorted by category, along with the state of the link to the adapter.
 The list stays visible even when the adapter is disconnected (values show up as soon as it connects).
 
+**OBD terminal** (button on this page): type a command, such as `0904` (CAL ID), `0906` (CVN) or an adapter command such as `ATRV`.
+CarDeck shows the raw answer of each module, and its meaning when it is known (VIN, CAL ID, CVN, fault codes, standard values, refusals).
+Only AT commands and the read services 01, 02, 03, 06, 07, 09 and 0A are sent (never 04, which clears fault codes). The time-stamped log
+can be copied or exported. While you use it, CarDeck pauses its other readings, then
+resets the adapter when you leave the page. What you share has the VIN masked.
+
 **Continuous reading**: as long as the ignition is on, CarDeck reads the data all the time, whether the screen is open or not,
 each at its own pace.
 

@@ -40,6 +40,8 @@ sealed interface Screen {
     data object About : Screen
     data object Explorer : Screen
     data object Perf : Screen
+    /** Commandes OBD tapées à la main. */
+    data object Terminal : Screen
     /** Où trouver la prise OBD2 de la voiture. */
     data object PortGuide : Screen
     /** Modification d'un véhicule du garage : nom, immatriculation, année, modèle et boîtier OBD2. */
@@ -482,6 +484,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Explorateur (balayage à l'arrêt / enregistrement en roulant) ----
     val explorer = ExplorerUi()
+
+    // ---- Terminal OBD ----
+    val terminal = com.cardeck.app.obd.TerminalSession(obd, viewModelScope)
 
     private var explorerJob: Job? = null
 
