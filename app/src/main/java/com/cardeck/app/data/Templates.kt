@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeviceThermostat
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -36,6 +37,10 @@ data class PidDef(
     val states: List<String>? = null,
     /** Garder la plus grande valeur vue pendant l'écoute (signal qui clignote). */
     val peak: Boolean = false,
+    /** Relu à chaque tour de lecture (valeur qui change vite), au lieu d'un tour sur 3. */
+    val often: Boolean = false,
+    /** Mesure sûre mais échelle pas encore vérifiée : signalé partout où la valeur s'affiche en direct. */
+    val provisional: Boolean = false,
     val decode: (IntArray) -> Double,
 ) {
     /** Valeur mise en forme pour l'affichage (état en clair ou nombre à la française), sans l'unité. */
@@ -138,13 +143,31 @@ val SWIFT_SPORT_ZC33S = VehicleTemplate(
     ) + SWIFT_BUS,
 )
 
+/** Données constructeur de la Picanto TA 1.0, confirmées sur 5 trajets de décembre 2026. */
+private val PICANTO_PIDS = listOf(
+    // Trame de la climatisation, ~100/s. Octet 3 = valeur filtrée (l'octet 4, sonde brute, chauffe à l'arrêt) ; octet 7 = OU
+    // exclusif des autres : une trame abîmée est ignorée. Remplace le PID 01 46, bloqué à 3 °C sur cette voiture.
+    bus("std46", "Temp. extérieure", "°C", Icons.Rounded.Thermostat, 0x350, StdPids.TEMPS, 8, 60, min = -20.0, max = 50.0, slow = true) { d ->
+        if (d.size == 8 && d.reduce { a, b -> a xor b } == 0) d[3] / 2.0 - 40 else Double.NaN
+    },
+    // Débit injecté (octets 1-2, poids faible en premier), ~100/s : 0 en coupure d'injection. Échelle vérifiée à ±20 % seulement.
+    bus("std5E", "Consommation (provisoire)", "L/h", Icons.Rounded.LocalGasStation, 0x545, StdPids.FUEL, 8, 60, max = 30.0, decimals = 1) { d ->
+        if (d.size == 8) (d[1] + d[2] * 256) * 0.04608 else Double.NaN
+    }.copy(often = true, provisional = true),
+    // Bloc moteur 21 14, octet 19 après l'écho : 1 à 5, 0 à l'arrêt au point mort. Toute autre valeur (jamais vue) est ignorée.
+    PidDef(
+        "picanto_gear", "Rapport engagé", "", Icons.Rounded.Settings, request = "2114", header = "7E0",
+        max = 5.0, size = 20, category = "Transmission", states = listOf("Point mort", "1", "2", "3", "4", "5"), often = true,
+    ) { if (it[19] <= 5) it[19].toDouble() else Double.NaN },
+)
+
 /**
  * Kia Picanto TA 1.0 (Kappa 3 cylindres, 69 ch) : uniquement ce qui est sûr, d'après les explorations de décembre 2026.
  * Protocole CAN 11 bits 500 kb/s, et calculateurs relevés : le diagnostic les interroge tous, dont l'ABS que la recherche
  * générale ne trouve pas (il ne répond qu'à son bloc 21 01). Noms donnés seulement quand le calculateur est identifié avec
  * certitude : moteur (identification « ECM-Engine Control »), direction assistée (« TA MDPS »), ABS (vitesse des quatre roues).
- * Pas encore de données de la Swift : l'octet 34 du bloc 21 01 n'est pas l'huile (il chauffe plus vite que l'eau), la
- * température extérieure (bus 0x350), la consommation (bus 0x545), le carburant et le kilométrage restent à confirmer ou à trouver.
+ * Données constructeur (5 trajets) : température extérieure, rapport engagé, consommation (échelle à vérifier par un plein).
+ * Il manque encore l'huile (l'octet 34 du bloc 21 01 suit l'eau + 30 °C : ce n'est pas une mesure), le carburant et le kilométrage.
  */
 val KIA_PICANTO_TA_10 = VehicleTemplate(
     id = "kia-picanto-ii-1-0-69ch-essence", // identifiant de la motorisation du catalogue : les profils existants en profitent
@@ -157,7 +180,7 @@ val KIA_PICANTO_TA_10 = VehicleTemplate(
     defaultFuel = FuelType.E10,
     protocol = "ISO 15765-4 CAN 11 bits 500 kb/s",
     elmProtocol = "6",
-    pids = emptyList(),
+    pids = PICANTO_PIDS,
     ecus = listOf(
         KnownEcu(0x7E0, 0x7E8, name = "Moteur"),
         KnownEcu(0x7D1, 0x7D9, name = "ABS / ESP"),
@@ -178,8 +201,17 @@ val TEMPLATES: List<VehicleTemplate> by lazy { DEDICATED + CATALOG_TEMPLATES.fil
 
 private val byId by lazy { TEMPLATES.associateBy { it.id } }
 
-/** Retrouve une donnée moteur (standard ou propre à un modèle) par son identifiant. */
-fun pidById(id: String): PidDef? = DEDICATED.flatMap { it.pids }.find { it.id == id } ?: StdPids.byId(id)
+/**
+ * Retrouve une donnée moteur (standard ou propre à un modèle) par son identifiant. La définition standard passe d'abord : un
+ * modèle peut fournir la même donnée autrement, et son libellé ne doit pas s'afficher pour les autres véhicules.
+ */
+fun pidById(id: String): PidDef? = StdPids.byId(id) ?: DEDICATED.flatMap { it.pids }.find { it.id == id }
+
+/** Données lues sur un véhicule : les PIDs standard déclarés ([sup]), sauf ceux que le modèle fournit autrement, puis les siennes. */
+fun VehicleTemplate.readable(sup: Set<Int>): List<PidDef> = standard(StdPids.forSupported(sup)) + pids
+
+/** [std] sans les données que le modèle fournit autrement (sur la Picanto, le PID 46 est bloqué à 3 °C). */
+fun VehicleTemplate.standard(std: List<PidDef>): List<PidDef> = std.filter { p -> pids.none { it.id == p.id } }
 
 /**
  * Modèle d'un profil dont l'identifiant n'existe pas dans ce catalogue (sauvegarde d'une autre version, fichier fabriqué) :

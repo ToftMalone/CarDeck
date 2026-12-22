@@ -116,7 +116,7 @@ fun DashboardScreen(vm: AppViewModel) {
                             sport, label = "dash",
                             transitionSpec = { (fadeIn(tween(400, 90, Motion.Emphasized)) + androidx.compose.animation.slideInVertically(tween(400, 90, Motion.Emphasized)) { it / 30 }) togetherWith fadeOut(tween(90)) },
                         ) { isSport ->
-                            val gauges = DashGauges.gauges(isSport, values, sup, v.template.pids.map { it.id }.toSet())
+                            val gauges = DashGauges.gauges(isSport, values, sup, v.template.pids.map { it.id }.toSet(), v.template.pids.filter { it.provisional }.map { it.id }.toSet())
                             BoxWithConstraints(Modifier.fillMaxWidth()) {
                                 if (maxWidth < 600.dp) {
                                     // Téléphone en portrait : disposition d'origine, deux par ligne.

@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import com.cardeck.app.data.SWIFT_SPORT_ZC33S
 import com.cardeck.app.data.TEMPLATES
 import com.cardeck.app.data.searchCatalog
+import com.cardeck.app.data.readable
 import com.cardeck.app.data.templateById
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -267,8 +268,20 @@ class CatalogTest {
         assertTrue(kia.dedicated)
         assertTrue(kia.reverseInProgress)
         assertEquals("6", kia.elmProtocol)
-        // Seulement ce qui est sûr : aucune donnée constructeur tant qu'elle n'est pas confirmée.
-        assertTrue(kia.pids.isEmpty())
+        // Seulement ce qui est sûr : ni huile, ni carburant, ni kilométrage.
+        assertEquals(listOf("std46", "std5E", "picanto_gear"), kia.pids.map { it.id })
+        // Le PID 46 (bloqué à 3 °C) est remplacé, pas lu en double ; les libellés propres à la Picanto restent chez elle.
+        val read = kia.readable(setOf(0x0C, 0x46))
+        assertEquals(listOf("std0C", "std46", "std5E", "picanto_gear"), read.map { it.id })
+        assertEquals(0x350, read.first { it.id == "std46" }.can)
+        assertEquals("Consommation", com.cardeck.app.data.pidById("std5E")!!.label)
+        assertEquals("Point mort", com.cardeck.app.data.pidById("picanto_gear")!!.text(0.0))
+        // Tableau de bord : consommation affichée et signalée provisoire, huile et carburant « Non fourni par le véhicule ».
+        val ids = kia.pids.map { it.id }.toSet()
+        val g = com.cardeck.app.data.DashGauges.gauges(false, mapOf("std0D" to 50.0, "std5E" to 2.5), setOf(0x0C, 0x0D, 0x05), ids, setOf("std5E"))
+        assertEquals(5.0, g.last().value!!, 0.01)
+        assertEquals("Calibration provisoire", g.last().note)
+        assertEquals(listOf("std5C", "std2F"), g.filter { it.note == com.cardeck.app.data.DashGauges.MISSING }.map { it.def.id })
         assertEquals(listOf(0x7E0, 0x7D1, 0x7D4, 0x7C6, 0x7D2, 0x71A, 0x6D1), kia.ecus.map { it.tx })
         assertEquals(mapOf("7E8" to "Moteur", "7D9" to "ABS / ESP", "7DC" to "Direction assistée"), kia.ecuNames)
         // La Picanto apparaît dans le catalogue sous sa génération, avec le profil dédié.

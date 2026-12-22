@@ -1663,3 +1663,8 @@ Habitacle : volant à gauche, emplacements possibles de la prise numérotés de 
 Prise OBD2 : trapèze à 16 broches sur deux rangées	OBD2 socket: trapezoid with 16 pins in two rows	OBD2-Buchse: Trapez mit 16 Kontakten in zwei Reihen	Разъём OBD2: трапеция с 16 контактами в два ряда	Toma OBD2: trapecio con 16 pines en dos filas
 Combiné Hyundai / Kia (22 B0 xx)	Hyundai / Kia instrument cluster (22 B0 xx)	Hyundai-/Kia-Kombiinstrument (22 B0 xx)	Приборная панель Hyundai / Kia (22 B0 xx)	Cuadro de instrumentos Hyundai / Kia (22 B0 xx)
 Aucun calculateur CAN	No CAN ECU	Kein CAN-Steuergerät	Нет блоков CAN	Ninguna centralita CAN
+Consommation (provisoire)	Consumption (provisional)	Verbrauch (vorläufig)	Расход (предварительно)	Consumo (provisional)
+Calibration provisoire	Provisional calibration	Vorläufige Kalibrierung	Предварительная калибровка	Calibración provisional
+Rapport engagé	Engaged gear	Eingelegter Gang	Включённая передача	Marcha engranada
+Point mort	Neutral	Leerlauf	Нейтраль	Punto muerto
+À l'arrêt · calibration provisoire	Stationary · provisional calibration	Im Stand · vorläufige Kalibrierung	На месте · предварительная калибровка	Parado · calibración provisional

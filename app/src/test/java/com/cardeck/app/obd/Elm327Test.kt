@@ -4,6 +4,7 @@ import com.cardeck.app.data.DtcStatus
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -334,6 +335,32 @@ class Elm327Test {
         val v = e.readAll(swift.filter { it.id == "std2F" }).toMap()
         assertEquals(80.0, v.getValue("std2F"), 0.01)
         assertTrue("ATH0" == fake.sent.last())
+    }
+
+    @Test fun donneesPicanto() = runBlocking {
+        // Trames et bloc relevés sur la voiture le 19/12/2026 (10 °C dehors, 3e engagée, puis coupure d'injection).
+        fun hex(s: String) = s.chunked(2).joinToString(" ")
+        val block = hex("6114FFBFDBF0371661015801440D5A1E44171C910303A7175E37FFFFFF000024FFF5007A0000000000000000005D01BE02CF01C108A100500000000000").split(" ")
+        val lines = (listOf(block.take(6)) + block.drop(6).chunked(7)).withIndex().joinToString("\r") { (i, l) -> "%X: ".format(i % 16) + l.joinToString(" ") }
+        val kia = com.cardeck.app.data.KIA_PICANTO_TA_10
+        suspend fun read(bus: String): Pair<Map<String, Double>, List<String>> {
+            val fake = FakeElm(base + mapOf("2114" to "03D\r$lines", "1081" to "50 81", "ATMA" to bus))
+            val e = Elm327(fake)
+            e.init(); e.probe()
+            e.readOnly = true
+            return e.readAll(kia.pids).toMap() to fake.sent
+        }
+        val (v, sent) = read("350 " + hex("192BD263630000E0") + "\r545 " + hex("C88C008CFE01FE01"))
+        assertEquals(9.5, v.getValue("std46"), 0.01)
+        assertEquals(6.45, v.getValue("std5E"), 0.01)
+        assertEquals(3.0, v.getValue("picanto_gear"), 0.0)
+        assertTrue("ATSH7E0" in sent && "ATSH7DF" in sent && sent.last() == "ATH0")
+        // Trame de climatisation abîmée (contrôle faux) : pas de température ; coupure d'injection : 0 L/h, pas « absent ».
+        val (w, _) = read("350 " + hex("192BD2FF630000E0") + "\r545 " + hex("C800008A7AFF90FF"))
+        assertFalse("std46" in w)
+        assertEquals(0.0, w.getValue("std5E"), 0.0)
+        // Rapport jamais relevé : ignoré.
+        assertTrue(kia.pids.first { it.id == "picanto_gear" }.decode(IntArray(59) { 7 }).isNaN())
     }
 
     @Test fun balayageDesCalculateurs() = runBlocking {

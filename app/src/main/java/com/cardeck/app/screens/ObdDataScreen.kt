@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.data.PidDef
 import com.cardeck.app.data.StdPids
+import com.cardeck.app.data.standard
 import com.cardeck.app.obd.ObdState
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.T
@@ -75,7 +76,7 @@ fun ObdDataScreen(vm: AppViewModel) {
         // ou toute la liste lue par CarDeck tant que le véhicule n'a jamais été interrogé.
         val cached = remember(v.id, supported) { vm.repo.supportedPids(v.id) }
         val known = supported ?: cached
-        val std = known?.let { StdPids.forSupported(it) } ?: StdPids.all
+        val std = tpl.standard(known?.let { StdPids.forSupported(it) } ?: StdPids.all)
         // Deux volets : le titre s'aligne sur le haut de la carte de liaison, à gauche.
         com.cardeck.app.ui.Text("Toutes les valeurs du véhicule", Modifier.padding(start = 4.dp, top = if (wide) 6.dp else 24.dp, bottom = 4.dp), style = com.cardeck.app.ui.gs(22, 28, 500), color = c.on)
         when {

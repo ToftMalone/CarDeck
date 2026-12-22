@@ -15,6 +15,7 @@ object DashGauges {
     val STANDARD_IDS = listOf("std0D", "std0C", "std05", "std5C", "std2F", "std10", "std5E")
 
     const val MISSING = "Non fourni par le véhicule"
+    const val PROVISIONAL = "Calibration provisoire"
 
     private const val BARO_DEFAULT_KPA = 101.3
 
@@ -34,8 +35,9 @@ object DashGauges {
      * Jauges du tableau de bord à partir des dernières valeurs lues.
      * [sup] : PIDs déclarés par le véhicule (null = pas encore connus, aucune donnée n'est marquée absente).
      * [provided] : données lues autrement par le modèle (bloc constructeur…), sous l'identifiant du PID standard.
+     * [provisional] : parmi elles, celles dont l'échelle n'est pas encore vérifiée (signalé sous la valeur).
      */
-    fun gauges(sport: Boolean, values: Map<String, Double>, sup: Set<Int>?, provided: Set<String> = emptySet()): List<Gauge> {
+    fun gauges(sport: Boolean, values: Map<String, Double>, sup: Set<Int>?, provided: Set<String> = emptySet(), provisional: Set<String> = emptySet()): List<Gauge> {
         fun std(id: String) = StdPids.all.first { it.id == id }
         fun has(id: String) = sup == null || id in provided || StdPids.pidNumber(std(id)) in sup
         fun gauge(id: String) = Gauge(std(id), values[id], if (has(id)) null else MISSING)
@@ -45,8 +47,8 @@ object DashGauges {
             val lph = values["std5E"] ?: values["std10"]?.let { it / AFR * 3600 / FUEL_DENSITY }
             val conso = when {
                 lph == null -> Gauge(CONSO_100, null, if (has("std5E") || has("std10")) null else MISSING)
-                speed != null && speed >= 5 -> Gauge(CONSO_100, lph / speed * 100, null)
-                else -> Gauge(CONSO_H, lph, "À l'arrêt")
+                speed != null && speed >= 5 -> Gauge(CONSO_100, lph / speed * 100, PROVISIONAL.takeIf { "std5E" in provisional })
+                else -> Gauge(CONSO_H, lph, if ("std5E" in provisional) "À l'arrêt · calibration provisoire" else "À l'arrêt")
             }
             STANDARD_IDS.take(5).map { gauge(it) } + conso
         } else {

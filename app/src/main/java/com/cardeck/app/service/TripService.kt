@@ -20,6 +20,7 @@ import com.cardeck.app.R
 import com.cardeck.app.cardeck
 import com.cardeck.app.data.StdPids
 import com.cardeck.app.data.fr
+import com.cardeck.app.data.readable
 import com.cardeck.app.obd.ObdState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -249,6 +250,7 @@ class TripService : Service() {
     /**
      * Lecture permanente (contact mis, écran ouvert ou non), publiée pour les écrans et enregistrée pendant un trajet.
      * Les données moteur de [HOT_IDS] sont relues à chaque tour, et entre chaque paquet de 4 requêtes.
+     * Les données du modèle qui changent vite (rapport engagé, consommation) sont lues une fois par tour.
      * Les autres sont réparties sur 3 tours (chacune est lue un tour sur 3) ; les données lentes (compteurs,
      * kilométrage, huile, carburant…) sur 6 tours : elles ne bougent presque pas et certaines coûtent jusqu'à 1,2 s.
      */
@@ -259,12 +261,13 @@ class TripService : Service() {
             cardeck.repo.setSupportedPids(v.id, it)
         }
         val sup = obd.supported.value.orEmpty()
-        val all = StdPids.forSupported(sup) + v.template.pids
+        val all = v.template.readable(sup)
         val hot = all.filter { it.id in HOT_IDS && it.can == null && it.header == null }
-        val (slow, normal) = all.filter { it !in hot }.partition { it.slow }
+        val (often, others) = all.filter { it !in hot }.partition { it.often }
+        val (slow, normal) = others.partition { it.slow }
         fun share(defs: List<com.cardeck.app.data.PidDef>, turns: Int) =
             defs.groupBy { it.request to it.header }.values.chunked(4).filterIndexed { i, _ -> i % turns == cycle % turns }
-        val chunks = share(normal, 3) + share(slow, 6)
+        val chunks = share(often, 1) + share(normal, 3) + share(slow, 6)
 
         // Lit un paquet, le publie et l'enregistre ; false si la liaison est perdue (le tour s'arrête).
         suspend fun read(defs: List<com.cardeck.app.data.PidDef>): Boolean {

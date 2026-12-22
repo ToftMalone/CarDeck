@@ -167,7 +167,7 @@ Each launch greets you with a different message.
 | Model | Reverse-engineered |
 |---|---|
 | Suzuki Swift Sport ZC33S (K14C 1.4 BoosterJet, 140 hp) | ✅ Read-only (except clearing the codes you ask for), oil temperature, fuel (% and litres), outside temperature, odometer |
-| Kia Picanto II (TA) 1.0, 69 hp | 🚧 Reverse engineering in progress: CAN protocol known, 7 modules mapped and queried by the diagnosis (engine, ABS / ESP, power steering identified). No manufacturer data yet |
+| Kia Picanto II (TA) 1.0, 69 hp | 🚧 Reverse engineering in progress: CAN protocol known, 7 modules mapped and queried by the diagnosis (engine, ABS / ESP, power steering identified). Outside temperature, engaged gear, fuel consumption (provisional calibration). Oil temperature, fuel level and odometer not found yet |
 
 The list is a starting point: it hasn't been tested on every car, only on the Swift Sport and the Picanto.
 
