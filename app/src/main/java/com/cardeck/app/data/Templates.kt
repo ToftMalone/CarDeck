@@ -35,6 +35,8 @@ data class PidDef(
     val window: Long = 200,
     /** Libellés des états (0, 1, 2…) pour une donnée tout-ou-rien ou à plusieurs positions. */
     val states: List<String>? = null,
+    /** Libellés de valeurs particulières, en plus de [states] (cas que la voiture ne distingue pas). */
+    val labels: Map<Double, String> = emptyMap(),
     /** Garder la plus grande valeur vue pendant l'écoute (signal qui clignote). */
     val peak: Boolean = false,
     /** Relu à chaque tour de lecture (valeur qui change vite), au lieu d'un tour sur 3. */
@@ -44,7 +46,7 @@ data class PidDef(
     val decode: (IntArray) -> Double,
 ) {
     /** Valeur mise en forme pour l'affichage (état en clair ou nombre à la française), sans l'unité. */
-    fun text(v: Double): String = states?.getOrNull(v.toInt()) ?: fr(v, decimals)
+    fun text(v: Double): String = labels[v] ?: states?.getOrNull(v.toInt()) ?: fr(v, decimals)
 }
 
 /**
@@ -139,6 +141,28 @@ val SWIFT_SPORT_ZC33S = VehicleTemplate(
     ) + SWIFT_BUS,
 )
 
+/** Rapport 1 à basse vitesse : la première ou la marche arrière, que la voiture ne distingue pas. */
+internal const val GEAR_FIRST_OR_REVERSE = 0.5
+
+/** Moteur coupé : aucun rapport à afficher. */
+internal const val GEAR_NONE = 0.25
+
+/**
+ * Rapport de la Picanto, bloc moteur 21 14 (après l'écho) : octet 19 = rapport, octets 20-21 = vitesse × 128 (poids faible en
+ * premier). Le moteur ne connaît pas la position du levier : il déduit le rapport du régime et de la vitesse. D'où 0 presque
+ * à l'arrêt (sous 1,5 km/h, pas forcément au point mort), 1 en marche arrière comme en première, et 5 moteur coupé.
+ */
+internal fun picantoGear(d: IntArray): Double {
+    val gear = d[19]
+    val kmh = (d[20] + d[21] * 256) / 128.0
+    return when {
+        gear > 5 -> Double.NaN // jamais vu
+        kmh < 1.5 && gear >= 2 -> GEAR_NONE
+        gear == 1 && kmh < 8 -> GEAR_FIRST_OR_REVERSE
+        else -> gear.toDouble()
+    }
+}
+
 /** Données constructeur de la Picanto TA 1.0, confirmées sur 5 trajets de décembre 2026. */
 private val PICANTO_PIDS = listOf(
     // Trame de la climatisation, ~100/s. Octet 3 = valeur filtrée (l'octet 4, sonde brute, chauffe à l'arrêt) ; octet 7 = OU
@@ -150,11 +174,11 @@ private val PICANTO_PIDS = listOf(
     bus("std5E", "Consommation (provisoire)", "L/h", Icons.Rounded.LocalGasStation, 0x545, StdPids.FUEL, 8, 60, max = 30.0, decimals = 1) { d ->
         if (d.size == 8) (d[1] + d[2] * 256) * 0.04608 else Double.NaN
     }.copy(often = true, provisional = true),
-    // Bloc moteur 21 14, octet 19 après l'écho : 1 à 5, 0 à l'arrêt au point mort. Toute autre valeur (jamais vue) est ignorée.
     PidDef(
         "picanto_gear", "Rapport engagé", "", Icons.Rounded.Settings, request = "2114", header = "7E0",
-        max = 5.0, size = 20, category = "Transmission", states = listOf("Point mort", "1", "2", "3", "4", "5"), often = true,
-    ) { if (it[19] <= 5) it[19].toDouble() else Double.NaN },
+        max = 5.0, size = 22, category = "Transmission", states = listOf("À l'arrêt", "1", "2", "3", "4", "5"),
+        labels = mapOf(GEAR_FIRST_OR_REVERSE to "1 ou R", GEAR_NONE to "—"), often = true, decode = ::picantoGear,
+    ),
 )
 
 /**
