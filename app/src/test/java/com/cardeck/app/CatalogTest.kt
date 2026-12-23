@@ -269,16 +269,12 @@ class CatalogTest {
         assertTrue(kia.reverseInProgress)
         assertEquals("6", kia.elmProtocol)
         // Seulement ce qui est sûr : ni huile, ni carburant, ni kilométrage.
-        assertEquals(listOf("std46", "std5E", "picanto_gear"), kia.pids.map { it.id })
+        assertEquals(listOf("std46", "std5E"), kia.pids.map { it.id })
         // Le PID 46 (bloqué à 3 °C) est remplacé, pas lu en double ; les libellés propres à la Picanto restent chez elle.
         val read = kia.readable(setOf(0x0C, 0x46))
-        assertEquals(listOf("std0C", "std46", "std5E", "picanto_gear"), read.map { it.id })
+        assertEquals(listOf("std0C", "std46", "std5E"), read.map { it.id })
         assertEquals(0x350, read.first { it.id == "std46" }.can)
         assertEquals("Consommation", com.cardeck.app.data.pidById("std5E")!!.label)
-        // Rapport déduit par le moteur : la marche arrière donne 1, l'arrêt 0, le moteur coupé 5 (relevés du 22/12/2026).
-        val gear = com.cardeck.app.data.pidById("picanto_gear")!!
-        fun shown(raw: Int, kmh: Double) = gear.text(gear.decode(IntArray(59).also { it[19] = raw; val v = (kmh * 128).toInt(); it[20] = v and 0xFF; it[21] = v shr 8 }))
-        assertEquals(listOf("À l'arrêt", "1 ou R", "1", "2", "5", "—"), listOf(shown(0, 0.0), shown(1, 5.0), shown(1, 9.4), shown(2, 6.0), shown(5, 70.0), shown(5, 0.0)))
         // Tableau de bord : consommation affichée et signalée provisoire, huile et carburant « Non fourni par le véhicule ».
         val ids = kia.pids.map { it.id }.toSet()
         val g = com.cardeck.app.data.DashGauges.gauges(false, mapOf("std0D" to 50.0, "std5E" to 2.5), setOf(0x0C, 0x0D, 0x05), ids, setOf("std5E"))

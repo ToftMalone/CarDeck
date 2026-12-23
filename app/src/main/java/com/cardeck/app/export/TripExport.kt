@@ -103,7 +103,7 @@ object TripExport {
         append("\r\n")
         byTime.forEach { (t, row) ->
             append(fmt.format(Date(t))).append(';').append(num((t - trip.start) / 1000.0, 3))
-            cols.forEach { id -> append(';').append(row[id]?.let { v -> pidById(id)?.labels?.get(v)?.let(::csvCell) ?: num(v) } ?: "") }
+            cols.forEach { id -> append(';').append(row[id]?.let { num(it) } ?: "") }
             append("\r\n")
         }
     }

@@ -249,7 +249,7 @@ class TripService : Service() {
     /**
      * Lecture permanente (contact mis, écran ouvert ou non), publiée pour les écrans et enregistrée pendant un trajet.
      * Les données moteur de [HOT_IDS] sont relues à chaque tour, et entre chaque paquet de 4 requêtes.
-     * Les données du modèle qui changent vite (rapport engagé, consommation) sont lues une fois par tour.
+     * Les données du modèle qui changent vite (consommation) sont lues une fois par tour.
      * Les autres sont réparties sur 3 tours (chacune est lue un tour sur 3) ; les données lentes (compteurs,
      * kilométrage, huile, carburant…) sur 6 tours : elles ne bougent presque pas et certaines coûtent jusqu'à 1,2 s.
      */

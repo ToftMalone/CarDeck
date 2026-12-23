@@ -1665,8 +1665,6 @@ Combiné Hyundai / Kia (22 B0 xx)	Hyundai / Kia instrument cluster (22 B0 xx)	Hy
 Aucun calculateur CAN	No CAN ECU	Kein CAN-Steuergerät	Нет блоков CAN	Ninguna centralita CAN
 Consommation (provisoire)	Consumption (provisional)	Verbrauch (vorläufig)	Расход (предварительно)	Consumo (provisional)
 Calibration provisoire	Provisional calibration	Vorläufige Kalibrierung	Предварительная калибровка	Calibración provisional
-Rapport engagé	Engaged gear	Eingelegter Gang	Включённая передача	Marcha engranada
-1 ou R	1 or R	1 oder R	1 или R	1 o R
 À l'arrêt · calibration provisoire	Stationary · provisional calibration	Im Stand · vorläufige Kalibrierung	На месте · предварительная калибровка	Parado · calibración provisional
 Terminal OBD	OBD terminal	OBD-Terminal	Терминал OBD	Terminal OBD
 Terminal OBD en cours d'utilisation…	OBD terminal in use…	OBD-Terminal wird verwendet…	Используется терминал OBD…	Terminal OBD en uso…
