@@ -491,12 +491,6 @@ class Elm327(private val t: ObdTransport) {
     }
 
     /**
-     * Codes défaut d'un calculateur précis, en lecture seule. Essaie l'UDS (19 02, masque FF puis 0D) puis le KWP2000
-     * (18 00 FF 00 mémorisés, 18 02 FF 00 tous) ; si rien ne répond positivement, ouvre la session de diagnostic par défaut
-     * (10 81 KWP, 10 01 UDS) et recommence. Null si le calculateur ne répond à aucune de ces demandes.
-     * Seuls les codes présents ou mémorisés sont gardés (octet d'état non nul sur les bits de défaut).
-     */
-    /**
      * Dialogue avec un calculateur précis ([tx] → [rx], CAN 29 bits si [wide]), puis retour à l'état OBD de la voiture.
      * Calculateur dans l'autre format d'adresses que l'OBD (ex. 11 bits sur une voiture OBD en 29 bits) : protocole CAN
      * de même débit le temps du dialogue. Null hors CAN.
@@ -530,6 +524,12 @@ class Elm327(private val t: ObdTransport) {
     private fun finalAnswer(r: String): IntArray? = if (isError(r)) null
         else udsMessages(r).lastOrNull { !(it.size >= 3 && it[0] == 0x7F && it[2] == 0x78) }?.takeIf { it.isNotEmpty() }
 
+    /**
+     * Codes défaut d'un calculateur précis, en lecture seule. Essaie l'UDS (19 02, masque FF puis 0D) puis le KWP2000
+     * (18 00 FF 00 mémorisés, 18 02 FF 00 tous) ; si rien ne répond positivement, ouvre la session de diagnostic par défaut
+     * (10 81 KWP, 10 01 UDS) et recommence. Null si le calculateur ne répond à aucune de ces demandes.
+     * Seuls les codes présents ou mémorisés sont gardés (octet d'état non nul sur les bits de défaut).
+     */
     suspend fun ecuDtcs(tx: Int, rx: Int, ecu: String, wide: Boolean = false): List<FoundCode>? = addressed(tx, rx, wide) {
         fun final(r: String, service: Int): IntArray? = finalAnswer(r)?.takeIf { it[0] == service + 0x40 }
         suspend fun attempt(): List<FoundCode>? {

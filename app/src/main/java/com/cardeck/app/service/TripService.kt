@@ -18,7 +18,6 @@ import com.cardeck.app.MainActivity
 import com.cardeck.app.Perms
 import com.cardeck.app.R
 import com.cardeck.app.cardeck
-import com.cardeck.app.data.StdPids
 import com.cardeck.app.data.fr
 import com.cardeck.app.data.readable
 import com.cardeck.app.obd.ObdState

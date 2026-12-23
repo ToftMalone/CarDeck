@@ -241,7 +241,6 @@ object Explore {
         return n >= 4 && n >= 0.7 * b.size
     }
 
-    /** Octets d'écho en tête de réponse (service + identifiant répétés). */
     /**
      * Demandes de lecture des codes défaut d'un calculateur : UDS 19 02 (masques d'état du plus large au plus étroit, certains
      * calculateurs refusant FF), puis KWP2000 18 (tous groupes) et 13. Toutes en lecture seule.
@@ -276,6 +275,7 @@ object Explore {
         return codes.distinct()
     }
 
+    /** Octets d'écho en tête de réponse (service + identifiant répétés). */
     fun echoSize(req: String) = when {
         req.startsWith("22") || req.startsWith("24") -> 3
         req.take(2) in setOf("1A", "21", "41", "49", "46") -> 2

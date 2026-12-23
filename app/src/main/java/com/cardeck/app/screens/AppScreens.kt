@@ -54,7 +54,6 @@ import java.util.Date
 
 private fun dateFr(t: Long) = if (t == 0L) "" else SimpleDateFormat("d MMMM yyyy", com.cardeck.app.data.I18n.locale).format(Date(t))
 
-/** Notes d'une version : Markdown GitHub simplifié (titres et puces) en texte lisible. */
 /**
  * Notes d'une version dans la langue de l'appli. Sur GitHub, la note est en anglais ; ses traductions sont dans des
  * commentaires invisibles « <!-- lang:fr ... --> ». Sans traduction pour la langue, le texte visible (anglais) est gardé.
@@ -65,6 +64,7 @@ internal fun localizedNotes(md: String, lang: String = com.cardeck.app.data.I18n
     return blocks[lang] ?: block.replace(md, "").trim()
 }
 
+/** Notes d'une version : Markdown GitHub simplifié (titres et puces) en texte lisible. */
 internal fun notesText(raw: String): String = localizedNotes(raw).lines().joinToString("\n") { l ->
     val t = l.trim()
     when {

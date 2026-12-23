@@ -74,11 +74,11 @@ object BackupCrypto {
 
     private const val CHECK = 16
 
-    /** Empreinte de vérification de la clé, dans l'en-tête : distingue une autre clé d'un fichier abîmé. */
     /** Vrai si la clé [master] donne, avec le [salt] du fichier, l'empreinte [check] de son en-tête. */
     internal fun matches(master: ByteArray, salt: ByteArray, check: ByteArray): Boolean =
         salt.size == 32 && check.size == CHECK && MessageDigest.isEqual(check(fileKey(master, salt)), check)
 
+    /** Empreinte de vérification de la clé, dans l'en-tête : distingue une autre clé d'un fichier abîmé. */
     private fun check(key: SecretKeySpec): ByteArray =
         Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(key.encoded, "HmacSHA256")) }
             .doFinal("CarDeck vérification".toByteArray(Charsets.UTF_8)).copyOf(CHECK)

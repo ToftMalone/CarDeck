@@ -369,7 +369,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Résultat d'un scan ; [noAnswer] = boîtier joignable mais aucun calculateur ne répond (contact coupé). */
     private class ScanOut(val ecus: Int, val codes: List<FoundCode>, val ff: Pair<String, List<String>>?, val noAnswer: Boolean = false)
 
-    /** Journal du dernier diagnostic (tous les échanges avec le boîtier), à partager en cas de problème ; null s'il n'existe pas. */
     /** Journal du dernier scan de ce véhicule (un par véhicule, à part des exports qui sont vidés à chaque export de trajet). */
     private fun scanLogFile(vehicleId: Long) = java.io.File(java.io.File(ctx.cacheDir, "journaux"), "CarDeck-diagnostic-$vehicleId.txt")
 

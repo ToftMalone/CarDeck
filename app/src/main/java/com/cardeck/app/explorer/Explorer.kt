@@ -349,7 +349,6 @@ class Explorer(
         runSteps(steps, version, vehicle)
     }
 
-    /** Déroule les étapes ; une liaison perdue remet le boîtier à zéro et passe à l'étape suivante. Rapport écrit à la fin. */
     /**
      * Déroule les étapes ; une liaison perdue remet le boîtier à zéro et passe à l'étape suivante. Rapport écrit à la fin.
      * Reprise : l'étape en cours est notée (« reprise ») et enregistrée avant de la commencer, pour survivre même à
@@ -871,7 +870,7 @@ class Explorer(
 
     /**
      * Identifiants 22 B000 à B0FF de chaque calculateur CAN, combiné d'abord (7C6 sur les Hyundai / Kia) : là où le
-     * combiné range le kilométrage et le carburant (22 B002 sur la Picanto d'après OBDb). Le combiné ne répond pas aux
+     * combiné range le kilométrage et le carburant (22 B002 sur d'autres Hyundai / Kia, pas encore vu sur la Picanto). Le combiné ne répond pas aux
      * identifiants qu'il ne connaît pas : le test de présence du service 22 le croit muet, il est donc balayé quand même.
      * Repris là où il s'est arrêté.
      */

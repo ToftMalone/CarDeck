@@ -48,10 +48,6 @@ data class PidDef(
 }
 
 /**
- * Calculateur interrogé pour l'identification (références, logiciels, VIN), en lecture seule.
- * [rx] : adresse de réponse ; [uds] : UDS (22 xxxx, session 10 01) sinon KWP2000 (1A xx, session 10 81).
- */
-/**
  * Calculateur connu d'un modèle (relevé avec l'explorateur) : adresses de requête [tx] et de réponse [rx],
  * en CAN 29 bits si [wide]. [name] n'est renseigné que si le calculateur est identifié avec certitude.
  */

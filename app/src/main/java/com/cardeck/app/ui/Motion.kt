@@ -17,7 +17,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.SpringSpec
@@ -75,8 +74,6 @@ object Motion {
 
     /** Léger dépassement, pour les entrées (dock, cartes). */
     fun <T> bouncy(): SpringSpec<T> = spring(dampingRatio = 0.6f, stiffness = 500f)
-
-    fun <T> emphasized(ms: Int, delay: Int = 0): FiniteAnimationSpec<T> = tween(ms, delay, Emphasized)
 }
 
 /** Retours haptiques des maquettes. */
@@ -218,18 +215,6 @@ fun Modifier.pop(delayMs: Int = 0, key: Any? = Unit): Modifier {
         scaleX = s; scaleY = s
         rotationZ = -40f * (1f - v)
         alpha = v.coerceIn(0f, 1f)
-    }
-}
-
-/** Entrée d'un contenu de page : montée de 12 dp et fondu, 400 ms. */
-@Composable
-fun Modifier.fadeUp(delayMs: Int = 0): Modifier {
-    val play = LocalEntrance.current
-    val p = remember { Animatable(if (play) 0f else 1f) }
-    LaunchedEffect(Unit) { if (play) p.animateTo(1f, tween(400, delayMs, Motion.Emphasized)) }
-    return graphicsLayer {
-        translationY = (1f - p.value) * 12.dp.toPx()
-        alpha = p.value
     }
 }
 
