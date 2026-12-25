@@ -270,7 +270,6 @@ banc 1	bank 1	Bank 1	ряд 1	banco 1
 banc 3	bank 3	Bank 3	ряд 3	banco 3
 banc 2	bank 2	Bank 2	ряд 2	banco 2
 banc 4	bank 4	Bank 4	ряд 4	banco 4
-Correction sonde O2 secondaire {}	Secondary O2 sensor trim {}	Korrektur sekundäre Lambdasonde {}	Коррекция второго лямбда-зонда {}	Corrección de la sonda O2 secundaria {}
 Charge moteur	Engine load	Motorlast	Нагрузка двигателя	Carga del motor
 Charge absolue	Absolute load	Absolute Last	Абсолютная нагрузка	Carga absoluta
 Avance à l'allumage	Ignition advance	Zündwinkel	Опережение зажигания	Avance del encendido
@@ -1714,3 +1713,9 @@ Pas de réponse : mettez le contact	No answer: turn the ignition on	Keine Antwor
 pas de réponse : mettez le contact	no answer: turn the ignition on	keine Antwort: Zündung einschalten	нет ответа: включите зажигание	sin respuesta: ponga el contacto
 la voiture ne répond pas : mettez le contact	the car isn't answering: turn the ignition on	das Auto antwortet nicht: Zündung einschalten	автомобиль не отвечает: включите зажигание	el coche no responde: ponga el contacto
 Le boîtier OBD2 fonctionne, mais la voiture ne lui répond pas : mettez le contact. CarDeck réessaie en permanence.	The OBD2 adapter works, but the car isn't answering it: turn the ignition on. CarDeck keeps trying.	Der OBD2-Adapter funktioniert, aber das Auto antwortet ihm nicht: Zündung einschalten. CarDeck versucht es laufend weiter.	Адаптер OBD2 работает, но автомобиль ему не отвечает: включите зажигание. CarDeck продолжает попытки.	El adaptador OBD2 funciona, pero el coche no le responde: ponga el contacto. CarDeck sigue intentándolo.
+Correction sonde O2 secondaire CT banc 1	Secondary O2 sensor trim ST bank 1	Korrektur sekundäre Lambdasonde KZ Bank 1	Коррекция второго лямбда-зонда КС ряд 1	Corrección de la sonda O2 secundaria CP banco 1
+Correction sonde O2 secondaire LT banc 1	Secondary O2 sensor trim LT bank 1	Korrektur sekundäre Lambdasonde LZ Bank 1	Коррекция второго лямбда-зонда ДС ряд 1	Corrección de la sonda O2 secundaria LP banco 1
+Correction sonde O2 secondaire CT banc 2	Secondary O2 sensor trim ST bank 2	Korrektur sekundäre Lambdasonde KZ Bank 2	Коррекция второго лямбда-зонда КС ряд 2	Corrección de la sonda O2 secundaria CP banco 2
+Correction sonde O2 secondaire LT banc 2	Secondary O2 sensor trim LT bank 2	Korrektur sekundäre Lambdasonde LZ Bank 2	Коррекция второго лямбда-зонда ДС ряд 2	Corrección de la sonda O2 secundaria LP banco 2
+Cette voiture diesel ne donne pas sa consommation	This diesel car does not report its fuel consumption	Dieses Dieselfahrzeug liefert seinen Verbrauch nicht	Этот дизельный автомобиль не передаёт свой расход	Este coche diésel no facilita su consumo
+Trop faible pour être mesurée	Too low to be measured	Zu gering für eine Messung	Слишком мал для измерения	Demasiado bajo para medirse

@@ -62,6 +62,17 @@ class I18nTest {
     }
 
     @Test
+    fun consommationEtSondesTraduites() {
+        val fr = listOf(TripFuel.missing(FuelType.Gazole), TripFuel.missing(FuelType.E10), DashGauges.TOO_LOW, DashGauges.MISSING) +
+            listOf("std55", "std56", "std57", "std58").map { StdPids.byId(it)!!.label }
+        for (l in Lang.entries.drop(1)) {
+            I18n.lang = l
+            for (t in fr) assertTrue("${l.code} : $t", tr(t) != t && "banc " !in tr(t))
+        }
+        assertEquals("Secondary O2 sensor trim LT bank 2", en("Correction sonde O2 secondaire LT banc 2"))
+    }
+
+    @Test
     fun repriseDeLExplorateur() {
         assertEquals("↩️ Resuming at address 0x7C0: 3 already found", en("↩️ Reprise à l'adresse 0x7C0 : 3 déjà trouvé(s)"))
         assertEquals("   0x700 discarded: echo of another ECU", en("   0x700 écarté : écho d'un autre calculateur"))

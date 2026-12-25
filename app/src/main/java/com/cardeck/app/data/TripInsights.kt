@@ -43,9 +43,9 @@ object TrackColors {
     /** Distance minimale sur la fenêtre (en dessous, la voiture est à l'arrêt : pas de consommation aux 100 km). */
     private const val MIN_FUEL_DISTANCE_M = 30.0
 
-    /** Le trajet a-t-il de quoi calculer sa consommation le long du tracé (débit de carburant ou débit d'air) ? */
-    fun available(points: List<TripPoint>, samples: Map<String, List<Sample>>): Boolean =
-        points.size >= 2 && ((samples["std5E"]?.size ?: 0) >= 2 || (samples["std10"]?.size ?: 0) >= 2)
+    /** Le trajet a-t-il de quoi calculer sa consommation le long du tracé (voir [TripFuel.available]) ? */
+    fun available(points: List<TripPoint>, samples: Map<String, List<Sample>>, fuel: FuelType): Boolean =
+        points.size >= 2 && TripFuel.available(samples, fuel)
 
     /** Couleur (ARGB) de chaque point du tracé ; le segment qui part d'un point prend sa couleur. */
     fun colors(points: List<TripPoint>, samples: Map<String, List<Sample>>, fuel: FuelType): IntArray {
@@ -77,26 +77,20 @@ object TrackColors {
 
     /**
      * Consommation (L/100 km) autour de chaque point (null : inconnue) : carburant brûlé sur la fenêtre ÷ distance
-     * parcourue. Carburant : débit du PID 5E (L/h) si le véhicule le donne, sinon débit d'air ÷ rapport air/carburant ÷
-     * masse volumique, comme pour la consommation moyenne du trajet.
+     * parcourue. Carburant : même débit que pour la consommation moyenne du trajet (voir [TripFuel.flow]) ; un diesel dont
+     * le λ sort de l'échelle de la sonde n'a pas de consommation connue à cet endroit.
      */
     fun consumption(points: List<TripPoint>, samples: Map<String, List<Sample>>, fuel: FuelType): List<Double?> {
-        val direct = samples["std5E"].orEmpty()
-        val maf = samples["std10"].orEmpty()
-        val (s, perSecond) = when {
-            direct.size >= 2 -> direct to { v: Double -> v / 3600 }
-            maf.size >= 2 -> maf to { v: Double -> v / fuel.afr / fuel.density }
-            else -> return points.map { null }
-        }
-        if (points.size < 2) return points.map { null }
+        val s = TripFuel.flow(samples, fuel)
+        if (s.size < 2 || points.size < 2) return points.map { null }
         // Cumuls : litres et durée couverte par des mesures (aux instants des mesures), distance (aux points GPS).
         val ft = LongArray(s.size) { s[it].t }
         val liters = DoubleArray(s.size)
         val covered = DoubleArray(s.size)
         for (i in 1 until s.size) {
             val dt = s[i].t - s[i - 1].t
-            val ok = dt in 1..MAX_FUEL_GAP_MS
-            liters[i] = liters[i - 1] + if (ok) (perSecond(s[i - 1].v) + perSecond(s[i].v)) / 2 * dt / 1000.0 else 0.0
+            val ok = dt in 1..MAX_FUEL_GAP_MS && !s[i - 1].atMost && !s[i].atMost
+            liters[i] = liters[i - 1] + if (ok) (s[i - 1].perSecond + s[i].perSecond) / 2 * dt / 1000.0 else 0.0
             covered[i] = covered[i - 1] + if (ok) dt.toDouble() else 0.0
         }
         val pt = LongArray(points.size) { points[it].t }

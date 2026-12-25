@@ -28,29 +28,86 @@ object TripFuel {
     /** Au-delà, l'écart entre deux mesures est un trou (liaison perdue) : il est comblé au débit moyen. */
     private const val MAX_GAP_MS = 10_000L
 
+    /** λ mesuré par les sondes large bande, sonde 1 d'abord. Pas le PID 44 : c'est le λ demandé, pas le vrai. */
+    val LAMBDA: List<String> = (0..7).flatMap { n -> listOf("std%02X".format(0x24 + n), "std%02X".format(0x34 + n)) }
+
+    /** Données qui servent au calcul. */
+    val PIDS: List<String> = listOf("std5E", "std10") + LAMBDA
+
+    /** En dessous, la sonde n'est pas encore chaude (0) : aucun moteur ne tourne aussi riche. */
+    private const val MIN_LAMBDA = 0.5
+
+    /** Fond d'échelle de la mesure (la norme ne va que jusqu'à 2) : le vrai λ est quelque part au-dessus. */
+    const val MAX_LAMBDA = 1.99
+
+    /** λ est lu moins souvent que le débit d'air : au-delà de cet écart, il ne dit plus rien du mélange. */
+    private const val LAMBDA_MS = 15_000L
+
+    /** Part du carburant comptée à λ = [MAX_LAMBDA] au-delà de laquelle le total serait trop surestimé pour être donné. */
+    private const val MAX_VAGUE = 0.25
+
+    /** Débit de carburant (L/s) à l'instant [t] ; [atMost] : λ à fond d'échelle, le vrai débit est plus bas. */
+    internal class Flow(val t: Long, val perSecond: Double, val atMost: Boolean = false)
+
     /**
-     * Litres consommés : débit de carburant (PID 5E, L/h) si le véhicule le fournit, sinon débit d'air (MAF, g/s) ÷ rapport
-     * air/carburant ÷ masse volumique. Intégration par trapèzes ; null sans données exploitables.
+     * Débit de carburant (L/s) pour [air] g/s d'air : débit d'air ÷ rapport air/carburant ÷ masse volumique. Un diesel
+     * tourne avec un large excès d'air, très variable : sans λ mesuré, son débit d'air ne dit rien du carburant (null).
+     */
+    internal fun fromAir(air: Double, fuel: FuelType, lambda: Double?): Double? = when {
+        fuel != FuelType.Gazole -> air / fuel.afr / fuel.density
+        lambda == null || lambda < MIN_LAMBDA -> null
+        else -> air / lambda / fuel.afr / fuel.density
+    }
+
+    private fun lambda(samples: Map<String, List<Sample>>): List<Sample>? =
+        LAMBDA.firstNotNullOfOrNull { id -> samples[id]?.filter { it.v >= MIN_LAMBDA }?.takeIf { it.size >= 2 } }
+
+    /** Le trajet a-t-il de quoi calculer sa consommation : débit de carburant, ou débit d'air (et λ mesuré pour un diesel) ? */
+    fun available(samples: Map<String, List<Sample>>, fuel: FuelType): Boolean =
+        (samples["std5E"]?.size ?: 0) >= 2 || ((samples["std10"]?.size ?: 0) >= 2 && (fuel != FuelType.Gazole || lambda(samples) != null))
+
+    /** Débit de carburant le long du trajet : PID 5E (L/h) si le véhicule le fournit, sinon [fromAir]. Vide : inconnu. */
+    internal fun flow(samples: Map<String, List<Sample>>, fuel: FuelType): List<Flow> {
+        if (!available(samples, fuel)) return emptyList()
+        val direct = samples["std5E"].orEmpty()
+        if (direct.size >= 2) return direct.map { Flow(it.t, it.v / 3600) }
+        val maf = samples["std10"].orEmpty()
+        val l = if (fuel == FuelType.Gazole) lambda(samples).orEmpty() else return maf.map { Flow(it.t, fromAir(it.v, fuel, null)!!) }
+        var j = 0
+        return maf.mapNotNull { m ->
+            while (j < l.size && l[j].t < m.t) j++
+            val before = l.getOrNull(j - 1)?.takeIf { m.t - it.t <= LAMBDA_MS }
+            val after = l.getOrNull(j)?.takeIf { it.t - m.t <= LAMBDA_MS }
+            val v = if (before != null && after != null) before.v + (after.v - before.v) * (m.t - before.t) / (after.t - before.t)
+            else (before ?: after)?.v ?: return@mapNotNull null
+            fromAir(m.v, fuel, v)?.let { Flow(m.t, it, maxOf(before?.v ?: 0.0, after?.v ?: 0.0) >= MAX_LAMBDA) }
+        }
+    }
+
+    /**
+     * Litres consommés : intégration de [flow] par trapèzes ; null sans données exploitables, ou si un diesel a trop roulé
+     * avec un λ hors de portée de sa sonde.
      */
     fun liters(samples: Map<String, List<Sample>>, fuel: FuelType): Double? {
-        val direct = samples["std5E"].orEmpty()
-        val maf = samples["std10"].orEmpty()
-        val (s, perSecond) = when {
-            direct.size >= 2 -> direct to { v: Double -> v / 3600 }
-            maf.size >= 2 -> maf to { v: Double -> v / fuel.afr / fuel.density }
-            else -> return null
-        }
+        val s = flow(samples, fuel)
         var liters = 0.0
+        var vague = 0.0
         var covered = 0L
         for (i in 1 until s.size) {
             val dt = s[i].t - s[i - 1].t
             if (dt <= 0 || dt > MAX_GAP_MS) continue
-            liters += (perSecond(s[i - 1].v) + perSecond(s[i].v)) / 2 * dt / 1000.0
+            val l = (s[i - 1].perSecond + s[i].perSecond) / 2 * dt / 1000.0
+            liters += l
+            if (s[i - 1].atMost || s[i].atMost) vague += l
             covered += dt
         }
-        if (covered == 0L) return null
+        if (covered == 0L || vague > liters * MAX_VAGUE) return null
         return liters * (s.last().t - s.first().t) / covered
     }
+
+    /** Pourquoi [liters] ne donne rien, sous le « — » de la consommation. */
+    fun missing(fuel: FuelType): String =
+        if (fuel == FuelType.Gazole) "Cette voiture diesel ne donne pas sa consommation" else "Débit d'air non enregistré"
 }
 
 /** Prix d'un carburant : [perLiter] en €/L, [source] = d'où vient le prix (stations proches ou moyenne nationale). */

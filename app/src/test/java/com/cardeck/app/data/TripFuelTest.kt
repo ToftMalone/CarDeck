@@ -32,6 +32,78 @@ class TripFuelTest {
         assertNull(TripFuel.liters(emptyMap(), FuelType.SP98))
         assertNull(TripFuel.liters(mapOf("std10" to listOf(Sample(0, 10.0))), FuelType.SP98))
     }
+
+    @Test fun dieselSansDebitDeCarburant() {
+        // 40 g/s d'air pendant 1 h : compté comme une essence, 11,9 L, le double de la réalité. Mieux vaut ne rien donner.
+        val air = "std10" to steady(40.0, 3600)
+        assertNull(TripFuel.liters(mapOf(air), FuelType.Gazole))
+        // Le λ demandé (PID 44) n'est pas une mesure ; une sonde froide (0) non plus.
+        assertNull(TripFuel.liters(mapOf(air, "std44" to steady(1.6, 3600)), FuelType.Gazole))
+        assertNull(TripFuel.liters(mapOf(air, "std24" to steady(0.0, 3600)), FuelType.Gazole))
+        assertEquals("Cette voiture diesel ne donne pas sa consommation", TripFuel.missing(FuelType.Gazole))
+        assertEquals("Débit d'air non enregistré", TripFuel.missing(FuelType.E10))
+        // Une essence n'a pas besoin de λ, et n'en tient pas compte.
+        val sp = TripFuel.liters(mapOf(air), FuelType.SP98)!!
+        assertEquals(sp, TripFuel.liters(mapOf(air, "std24" to steady(1.6, 3600)), FuelType.SP98)!!, 0.0)
+    }
+
+    @Test fun dieselAvecDebitDeCarburantOuLambda() {
+        val air = "std10" to steady(40.0, 3600)
+        assertEquals(6.0, TripFuel.liters(mapOf(air, "std5E" to steady(6.0, 3600)), FuelType.Gazole)!!, 0.001)
+        // λ = 1,6 lu toutes les 4 s : 40 / 1,6 / 14,5 / 832 × 3600 = 7,46 L.
+        assertEquals(7.460, TripFuel.liters(mapOf(air, "std24" to steady(1.6, 3600, 4_000)), FuelType.Gazole)!!, 0.01)
+        // λ qui monte de 1 à 1,8 : interpolé entre deux lectures (consommation au milieu : λ = 1,4).
+        val ramp = TripFuel.flow(mapOf("std10" to listOf(Sample(0, 14.0), Sample(5_000, 14.0)), "std34" to listOf(Sample(0, 1.0), Sample(10_000, 1.8))), FuelType.Gazole)
+        assertEquals(10.0 / 14.5 / 832, ramp[1].perSecond, 1e-9)
+    }
+
+    @Test fun dieselLambdaHorsDePortee() {
+        // Au ralenti, un diesel dépasse λ = 2, que la sonde ne sait pas écrire : le débit calculé n'est qu'un maximum.
+        val high = 1.99997
+        fun trip(idle: Int, road: Int) = mapOf(
+            "std10" to steady(8.0, idle) + steady(40.0, road).map { Sample(it.t + idle * 1000L + 500, it.v) },
+            "std24" to steady(high, idle, 2_000) + steady(1.5, road, 2_000).map { Sample(it.t + idle * 1000L + 500, it.v) },
+        )
+        // Une minute de ralenti pour une demi-heure de route : négligeable.
+        assertEquals(1800 * 40 / 1.5 / 14.5 / 832, TripFuel.liters(trip(60, 1800), FuelType.Gazole)!!, 0.05)
+        // Une demi-heure de ralenti pour deux minutes de route : le total serait faux.
+        assertNull(TripFuel.liters(trip(1800, 120), FuelType.Gazole))
+    }
+
+    @Test fun historiqueLitToutesLesDonneesDuCalcul() {
+        assertEquals(listOf("std5E", "std10", "std24", "std34", "std25"), TripFuel.PIDS.take(5))
+        assertEquals(18, TripFuel.PIDS.size)
+        assertEquals(emptyList<String>(), TripFuel.PIDS.filter { StdPids.byId(it) == null })
+    }
+}
+
+class DashFuelTest {
+    private val sup = setOf(0x0C, 0x0D, 0x05, 0x10)
+
+    /** Consommation du tableau de bord à 100 km/h : le débit en L/h est aussi la consommation aux 100 km. */
+    private fun conso(fuel: FuelType, vararg more: Pair<String, Double>, pids: Set<Int> = sup) =
+        DashGauges.gauges(false, mapOf("std0D" to 100.0, "std10" to 20.0) + more, pids, fuel = fuel).last()
+
+    @Test fun carburantDuVehicule() {
+        // Essence : inchangée, SP95-E10 compris.
+        for (f in listOf(FuelType.SP95, FuelType.SP98, FuelType.E10)) assertEquals(20 / 14.7 * 3600 / 745, conso(f).value!!, 1e-9)
+        // E85 : même débit que dans le détail du trajet, 42 % de plus qu'une essence pour le même air.
+        assertEquals(20 / 9.8 * 3600 / 785, conso(FuelType.E85).value!!, 1e-9)
+    }
+
+    @Test fun diesel() {
+        val seul = conso(FuelType.Gazole)
+        assertNull(seul.value)
+        assertEquals(DashGauges.MISSING, seul.note)
+        assertEquals(6.2, conso(FuelType.Gazole, "std5E" to 6.2, pids = sup + 0x5E).value!!, 1e-9)
+        val lambda = sup + 0x34
+        assertEquals(20 / 1.6 / 14.5 * 3600 / 832, conso(FuelType.Gazole, "std34" to 1.6, pids = lambda).value!!, 1e-9)
+        // λ pas encore lu : pas de valeur, mais la donnée existe ; λ à fond d'échelle : dit à l'utilisateur.
+        assertNull(conso(FuelType.Gazole, pids = lambda).note)
+        val bas = conso(FuelType.Gazole, "std34" to 1.99997, pids = lambda)
+        assertNull(bas.value)
+        assertEquals(DashGauges.TOO_LOW, bas.note)
+    }
 }
 
 class TripMergeTest {

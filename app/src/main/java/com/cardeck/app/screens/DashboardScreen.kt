@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,7 @@ fun DashboardScreen(vm: AppViewModel) {
     val pause = readingPause(vm)
     val values = if (pause == null) lastValues else emptyMap()
     val sport = vm.dashSport
+    val fuel = remember(v) { vm.repo.fuelFor(v.id) }
 
     // Toutes les données sont lues en permanence par le service : l'écran affiche les dernières valeurs.
     LaunchedEffect(Unit) { vm.obd.keepReading() }
@@ -124,7 +126,7 @@ fun DashboardScreen(vm: AppViewModel) {
                             sport, label = "dash",
                             transitionSpec = { (fadeIn(tween(400, 90, Motion.Emphasized)) + androidx.compose.animation.slideInVertically(tween(400, 90, Motion.Emphasized)) { it / 30 }) togetherWith fadeOut(tween(90)) },
                         ) { isSport ->
-                            val gauges = DashGauges.gauges(isSport, values, sup, v.template.pids.map { it.id }.toSet(), v.template.pids.filter { it.provisional }.map { it.id }.toSet())
+                            val gauges = DashGauges.gauges(isSport, values, sup, v.template.pids.map { it.id }.toSet(), v.template.pids.filter { it.provisional }.map { it.id }.toSet(), fuel)
                             BoxWithConstraints(Modifier.fillMaxWidth()) {
                                 if (maxWidth < 600.dp) {
                                     // Téléphone en portrait : disposition d'origine, deux par ligne.

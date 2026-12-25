@@ -214,12 +214,29 @@ class TripInsightsTest {
     fun consommationCalculableSelonLesDonnees() {
         val pts = track(hold(15.0, 30))
         val flow = pts.map { Sample(it.t, 6.0) }
-        assertTrue(TrackColors.available(pts, mapOf("std5E" to flow)))
-        assertTrue(TrackColors.available(pts, mapOf("std10" to pts.map { Sample(it.t, 12.0) })))
+        val air = pts.map { Sample(it.t, 12.0) }
+        assertTrue(TrackColors.available(pts, mapOf("std5E" to flow), FuelType.E10))
+        assertTrue(TrackColors.available(pts, mapOf("std10" to air), FuelType.E10))
         // Ni débit de carburant ni débit d'air (le régime ne suffit pas), une seule mesure ou un seul point : rien à colorer.
-        assertFalse(TrackColors.available(pts, emptyMap()))
-        assertFalse(TrackColors.available(pts, mapOf("std0C" to pts.map { Sample(it.t, 2000.0) })))
-        assertFalse(TrackColors.available(pts, mapOf("std5E" to flow.take(1))))
-        assertFalse(TrackColors.available(pts.take(1), mapOf("std5E" to flow)))
+        assertFalse(TrackColors.available(pts, emptyMap(), FuelType.E10))
+        assertFalse(TrackColors.available(pts, mapOf("std0C" to pts.map { Sample(it.t, 2000.0) }), FuelType.E10))
+        assertFalse(TrackColors.available(pts, mapOf("std5E" to flow.take(1)), FuelType.E10))
+        assertFalse(TrackColors.available(pts.take(1), mapOf("std5E" to flow), FuelType.E10))
+        // Diesel : le débit d'air ne suffit pas sans λ mesuré.
+        assertTrue(TrackColors.available(pts, mapOf("std5E" to flow), FuelType.Gazole))
+        assertFalse(TrackColors.available(pts, mapOf("std10" to air), FuelType.Gazole))
+        assertTrue(TrackColors.available(pts, mapOf("std10" to air, "std24" to pts.map { Sample(it.t, 1.5) }), FuelType.Gazole))
+    }
+
+    @Test
+    fun consommationDUnDiesel() {
+        // 60 km/h, 40 g/s d'air : sans λ, rien ; avec λ = 1,6, 40 / 1,6 / 14,5 / 832 × 3600 = 7,46 L/h, soit 12,4 L/100 km.
+        val pts = track(hold(60 / 3.6, 120))
+        val air = "std10" to pts.map { Sample(it.t + 300, 40.0) }
+        assertTrue(TrackColors.consumption(pts, mapOf(air), FuelType.Gazole).all { it == null })
+        val v = TrackColors.consumption(pts, mapOf(air, "std34" to pts.map { Sample(it.t, 1.6) }), FuelType.Gazole)
+        for (i in 5 until 115) assertEquals(12.43, v[i]!!, 0.2)
+        // λ à fond d'échelle : consommation inconnue, pas surestimée.
+        assertTrue(TrackColors.consumption(pts, mapOf(air, "std34" to pts.map { Sample(it.t, 1.99997) }), FuelType.Gazole).all { it == null })
     }
 }

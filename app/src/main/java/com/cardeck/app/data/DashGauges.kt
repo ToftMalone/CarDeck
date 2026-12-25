@@ -17,11 +17,10 @@ object DashGauges {
     const val MISSING = "Non fourni par le véhicule"
     const val PROVISIONAL = "Calibration provisoire"
 
-    private const val BARO_DEFAULT_KPA = 101.3
+    /** Diesel à faible charge : la sonde ne mesure plus un mélange aussi pauvre. */
+    const val TOO_LOW = "Trop faible pour être mesurée"
 
-    /** Essence : rapport air/carburant stœchiométrique et masse volumique (g/L). */
-    private const val AFR = 14.7
-    private const val FUEL_DENSITY = 745.0
+    private const val BARO_DEFAULT_KPA = 101.3
 
     private fun pseudo(id: String, label: String, unit: String, icon: ImageVector, decimals: Int, min: Double, max: Double) =
         PidDef(id, label, unit, icon, "", decimals = decimals, min = min, max = max) { 0.0 }
@@ -36,17 +35,26 @@ object DashGauges {
      * [sup] : PIDs déclarés par le véhicule (null = pas encore connus, aucune donnée n'est marquée absente).
      * [provided] : données lues autrement par le modèle (bloc constructeur…), sous l'identifiant du PID standard.
      * [provisional] : parmi elles, celles dont l'échelle n'est pas encore vérifiée (signalé sous la valeur).
+     * [fuel] : carburant du véhicule, pour déduire la consommation du débit d'air comme dans les trajets (voir [TripFuel]).
      */
-    fun gauges(sport: Boolean, values: Map<String, Double>, sup: Set<Int>?, provided: Set<String> = emptySet(), provisional: Set<String> = emptySet()): List<Gauge> {
+    fun gauges(
+        sport: Boolean, values: Map<String, Double>, sup: Set<Int>?, provided: Set<String> = emptySet(), provisional: Set<String> = emptySet(),
+        fuel: FuelType = FuelType.SP95,
+    ): List<Gauge> {
         fun std(id: String) = StdPids.all.first { it.id == id }
         fun has(id: String) = sup == null || id in provided || StdPids.pidNumber(std(id)) in sup
         fun gauge(id: String) = Gauge(std(id), values[id], if (has(id)) null else MISSING)
         val list = if (!sport) {
-            // Consommation : débit de carburant (PID 5E) ou calcul à partir du débit d'air (MAF).
+            // Consommation : débit de carburant (PID 5E) ou calcul à partir du débit d'air (MAF), avec λ mesuré pour un diesel.
             val speed = values["std0D"]
-            val lph = values["std5E"] ?: values["std10"]?.let { it / AFR * 3600 / FUEL_DENSITY }
+            val lambda = TripFuel.LAMBDA.firstNotNullOfOrNull { values[it] }
+            // SP95-E10 : compté comme du SP95 pur, comme depuis toujours sur ce tableau (écart de 3 à 4 % avec les trajets).
+            val f = if (fuel == FuelType.E10) FuelType.SP95 else fuel
+            val lph = values["std5E"] ?: values["std10"]?.let { TripFuel.fromAir(it, f, lambda) }?.times(3600)
+            val tooLow = values["std5E"] == null && f == FuelType.Gazole && lambda != null && lambda >= TripFuel.MAX_LAMBDA
+            val known = has("std5E") || (has("std10") && (f != FuelType.Gazole || TripFuel.LAMBDA.any { has(it) }))
             val conso = when {
-                lph == null -> Gauge(CONSO_100, null, if (has("std5E") || has("std10")) null else MISSING)
+                lph == null || tooLow -> Gauge(CONSO_100, null, if (!known) MISSING else TOO_LOW.takeIf { tooLow })
                 speed != null && speed >= 5 -> Gauge(CONSO_100, lph / speed * 100, PROVISIONAL.takeIf { "std5E" in provisional })
                 else -> Gauge(CONSO_H, lph, if ("std5E" in provisional) "À l'arrêt · calibration provisoire" else "À l'arrêt")
             }

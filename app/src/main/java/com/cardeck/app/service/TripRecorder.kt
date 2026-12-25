@@ -6,6 +6,7 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Bundle
 import android.os.Looper
 import android.os.SystemClock
 import com.cardeck.app.Perms
@@ -76,6 +77,28 @@ internal class GpsPause(private val delayMs: Long = DELAY_MS) {
     }
 }
 
+/**
+ * Relevés GPS. Les quatre méthodes sont écrites, même vides : avant Android 11, l'interface ne leur donne pas de corps, et
+ * Android les appelle à la perte du signal ou quand la localisation est coupée. Avec une simple lambda, CarDeck plantait.
+ * Localisation coupée puis remise : la demande de positions reste inscrite, les relevés reprennent d'eux-mêmes.
+ */
+internal class GpsListener(private val onFix: (Location) -> Unit) : LocationListener {
+    override fun onLocationChanged(location: Location) = onFix(location)
+
+    override fun onProviderEnabled(provider: String) = Unit
+
+    override fun onProviderDisabled(provider: String) = Unit
+
+    @Deprecated("Plus appelée depuis Android 10")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+}
+
+/** Temps (ms) écoulé depuis la fin réelle [end] d'un trajet clos à [now] ; 0 si c'est invraisemblable (heure changée en route). */
+internal fun endDelay(end: Long, now: Long): Long = (now - end).takeIf { it in 0..MAX_END_DELAY_MS } ?: 0L
+
+/** Un trajet est clos une à deux minutes après sa fin réelle : bien au-delà, c'est l'horloge qui a changé. */
+private const val MAX_END_DELAY_MS = 15 * 60_000L
+
 /** Valeurs moteur lues à un instant (ms) : (id de donnée, valeur). */
 internal typealias SampleRow = Pair<Long, List<Pair<String, Double>>>
 
@@ -114,28 +137,30 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
     val start = System.currentTimeMillis()
     val tripId: Long = repo.startTrip(vehicleId, start)
 
-    @Volatile var gpsKm = 0.0
-        private set
-    @Volatile private var obdKm = 0.0
+    /** Distance (GPS et vitesse de la voiture), sur l'horloge [SystemClock.elapsedRealtime] : l'heure peut changer en route. */
+    private val distance = TripDistance(SystemClock.elapsedRealtime())
     @Volatile private var maxKmh = 0.0
-    private var lastObdT = 0L
+
+    /** Dernière position comptée dans la distance. */
     private var last: Location? = null
-    private var firstFix: Location? = null
 
     /** Dernière position retenue : répétée au départ quand le GPS reprend après un arrêt. */
     private var lastFix: Location? = null
     private val pending = mutableListOf<TripPoint>()
 
-    val distanceKm: Double get() = if (gpsKm > 0.05) gpsKm else obdKm
+    val distanceKm: Double get() = distance.km(SystemClock.elapsedRealtime())
 
-    private val listener = LocationListener { onLocation(it) }
+    private val listener = GpsListener { onLocation(it) }
 
-    /** GPS suivi pendant ce trajet (autorisation accordée et localisation activée au départ). */
+    /** Positions demandées pendant ce trajet (autorisation accordée), même si la localisation est coupée pour l'instant. */
     private var gpsOn = false
+    private var gpsTried = 0L
     private val gpsPause = GpsPause()
 
+    /** Localisation coupée au départ : la demande est faite quand même, le tracé commence dès qu'elle est activée. */
     fun begin() {
-        if (Perms.locationOk(ctx) && lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) gpsOn = startGps()
+        gpsTried = SystemClock.elapsedRealtime()
+        if (Perms.locationOk(ctx)) gpsOn = startGps()
     }
 
     /** Une position par seconde. */
@@ -161,16 +186,18 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
         if (rows.isNotEmpty()) runCatching { io.execute { runCatching { repo.addSamples(tripId, rows) } } }
     }
 
-    /** Vitesse lue sur le véhicule (PID 0D) : distance de secours sans GPS, vitesse max et GPS en pause à l'arrêt. */
+    /** Vitesse lue sur le véhicule (PID 0D) : distance là où il n'y a pas de position, vitesse max et GPS en pause à l'arrêt. */
     @Synchronized
     fun onObdSpeed(kmh: Int?) {
-        val now = System.currentTimeMillis()
+        if (finished) return
+        val now = SystemClock.elapsedRealtime()
         if (kmh != null) {
-            if (lastObdT > 0) obdKm += kmh / 3600.0 * ((now - lastObdT) / 1000.0)
+            distance.onSpeed(now, kmh.toDouble())
             maxKmh = maxOf(maxKmh, kmh.toDouble())
         }
-        lastObdT = now
-        if (gpsOn && !finished) follow(gpsPause.onSpeed(kmh, now, lastFix != null))
+        if (gpsOn) follow(gpsPause.onSpeed(kmh, now, lastFix != null))
+        // Autorisation donnée en cours de route : le tracé commence à ce moment-là.
+        else if (now - gpsTried > GPS_RETRY_MS) begin()
     }
 
     /** La vitesse n'est plus lue (liaison perdue, explorateur) : le GPS reprend s'il était en pause. */
@@ -186,6 +213,7 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
                 // Point d'arrêt répété à l'instant du départ : sur le tracé et le replay, la voiture reste immobile pendant
                 // la pause, et l'accélération du départ part bien de 0 km/h.
                 lastFix?.let { pending += TripPoint(gpsNow(it), it.latitude, it.longitude, 0.0) }
+                distance.onResume(SystemClock.elapsedRealtime())
                 gpsOn = startGps()
             }
             GpsPause.Action.Rien -> Unit
@@ -199,22 +227,17 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
 
     @Synchronized
     private fun onLocation(loc: Location) {
-        if (loc.hasAccuracy() && loc.accuracy > 35f) return
-        if (firstFix == null) firstFix = loc
+        if (finished || (loc.hasAccuracy() && loc.accuracy > 35f)) return
         lastFix = loc
-        val prev = last
         val kmh = if (loc.hasSpeed()) loc.speed * 3.6 else 0.0
-        if (prev == null) {
-            last = loc
-        } else {
-            val d = prev.distanceTo(loc)
-            // À l'arrêt (feu, bouchon), la position dérive de quelques mètres à chaque relevé : ces écarts ne comptent pas.
-            // Le point de référence ne bouge qu'avec un vrai déplacement, compté en entier une fois la dérive dépassée.
-            if (GpsDistance.counts(d, if (loc.hasSpeed()) loc.speed else null, if (loc.hasAccuracy()) loc.accuracy else null)) {
-                gpsKm += d / 1000.0
-                last = loc
-            }
-        }
+        val d = last?.distanceTo(loc)
+        // À l'arrêt (feu, bouchon), la position dérive de quelques mètres à chaque relevé : ces écarts ne comptent pas.
+        // Le point de référence ne bouge qu'avec un vrai déplacement, compté en entier une fois la dérive dépassée.
+        val moved = d != null && GpsDistance.counts(d, if (loc.hasSpeed()) loc.speed else null, if (loc.hasAccuracy()) loc.accuracy else null)
+        // Instant du relevé, pas de son arrivée : plusieurs relevés livrés d'un coup ne sont pas un trou.
+        val now = SystemClock.elapsedRealtime()
+        val t = if (loc.elapsedRealtimeNanos > 0) minOf(loc.elapsedRealtimeNanos / 1_000_000, now) else now
+        if (distance.onFix(t, d?.toDouble(), moved)) last = loc
         pending += TripPoint(loc.time, loc.latitude, loc.longitude, kmh)
         if (pending.size >= 10) flush()
     }
@@ -227,29 +250,37 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
         io.execute { repo.addPoints(tripId, batch) }
     }
 
-    /** Termine le trajet ; les trajets de moins de 200 m sont supprimés. */
+    /**
+     * Termine le trajet ; les trajets de moins de 200 m sont supprimés. [end] : instant réel de la fin (moteur arrêté,
+     * liaison perdue), souvent une minute avant d'en être sûr. Ce qui a été enregistré après (attente à l'arrêt, pas du
+     * conducteur qui s'éloigne) ne fait pas partie du trajet.
+     */
     @Synchronized
-    fun finish(onDone: (saved: Boolean, km: Double) -> Unit = { _, _ -> }) {
+    fun finish(end: Long = System.currentTimeMillis(), onDone: (saved: Boolean, km: Double) -> Unit = { _, _ -> }) {
         finished = true
         runCatching { lm?.removeUpdates(listener) }
         flush()
         // Avant la clôture (même file d'attente) : le prix du trajet relit la consommation enregistrée.
         write(samples.drain())
-        val end = System.currentTimeMillis()
-        val dist = distanceKm
-        val first = firstFix
-        val lastLoc = last
+        val now = System.currentTimeMillis()
+        val late = endDelay(end, now)
+        val stop = now - late
+        val dist = distance.km(SystemClock.elapsedRealtime() - late)
+        // Même instant sur l'horloge du tracé.
+        val stopGps = (lastFix?.let { gpsNow(it) } ?: now) - late
         val ptsMax = maxKmh
         io.execute {
             if (dist < 0.2) {
                 repo.deleteTrip(tripId)
                 onDone(false, dist)
             } else {
-                val hours = (end - start) / 3_600_000.0
-                val from = first?.let { place(it) } ?: "Position inconnue"
-                val to = lastLoc?.let { place(it) } ?: "Position inconnue"
-                val max = maxOf(ptsMax, repo.points(tripId).maxOfOrNull { it.speedKmh } ?: 0.0)
-                repo.finishTrip(tripId, end, dist, if (hours > 0) dist / hours else 0.0, max, from, to)
+                if (late > 1000) repo.trimTrip(tripId, stop, stopGps)
+                val hours = (stop - start) / 3_600_000.0
+                val pts = repo.points(tripId)
+                val from = pts.firstOrNull()?.let { place(it) } ?: "Position inconnue"
+                val to = pts.lastOrNull()?.let { place(it) } ?: "Position inconnue"
+                val max = maxOf(ptsMax, pts.maxOfOrNull { it.speedKmh } ?: 0.0)
+                repo.finishTrip(tripId, stop, dist, if (hours > 0) dist / hours else 0.0, max, from, to)
                 onDone(true, dist)
                 // Coût : prix du carburant du jour, près de l'arrivée (sinon obtenu à la première ouverture du trajet).
                 runCatching { repo.trip(tripId)?.let { FuelPrices.priceTrip(repo, it, repo.fuelFor(vehicleId)) } }
@@ -261,13 +292,18 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
     /** Attend la fin de l'enregistrement (données, clôture, prix du carburant), au plus [ms] millisecondes. */
     fun awaitDone(ms: Long) = io.awaitTermination(ms, java.util.concurrent.TimeUnit.MILLISECONDS)
 
-    private fun place(l: Location): String = try {
+    private fun place(l: TripPoint): String = try {
         @Suppress("DEPRECATION")
-        val a = Geocoder(ctx, Locale.FRANCE).getFromLocation(l.latitude, l.longitude, 1)?.firstOrNull()
+        val a = Geocoder(ctx, Locale.FRANCE).getFromLocation(l.lat, l.lon, 1)?.firstOrNull()
         listOfNotNull(a?.thoroughfare, a?.locality).joinToString(", ").ifBlank { coords(l) }
     } catch (_: Exception) {
         coords(l)
     }
 
-    private fun coords(l: Location) = "%.4f, %.4f".format(Locale.FRANCE, l.latitude, l.longitude)
+    private fun coords(l: TripPoint) = "%.4f, %.4f".format(Locale.FRANCE, l.lat, l.lon)
+
+    private companion object {
+        /** Sans autorisation de localisation, délai avant de regarder à nouveau si elle a été accordée. */
+        const val GPS_RETRY_MS = 30_000L
+    }
 }

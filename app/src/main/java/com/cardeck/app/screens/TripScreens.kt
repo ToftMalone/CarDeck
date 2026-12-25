@@ -505,7 +505,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
     var colors by remember(id) { mutableStateOf<IntArray?>(null) }
     LaunchedEffect(points, samples, samplesReady, fuel) {
         val pts = points
-        colors = if (pts == null || !samplesReady || fuel == null || !TrackColors.available(pts, samples)) null
+        colors = if (pts == null || !samplesReady || fuel == null || !TrackColors.available(pts, samples, fuel)) null
         else withContext(Dispatchers.Default) { TrackColors.colors(pts, samples, fuel) }
     }
     // Évènements de conduite, repérés sur le tracé GPS (null : pas encore calculés ou pas de tracé).
@@ -691,7 +691,7 @@ private fun FuelCards(vm: AppViewModel, t: Trip, samples: Map<String, List<Sampl
         Column(Modifier.weight(1f).rise(2).clip(RoundedCornerShape(20.dp)).background(c.sf3).padding(horizontal = 16.dp, vertical = 12.dp)) {
             T("Conso. moyenne", 12, c.onv)
             T(conso?.let { "${fr(it, 1)} L/100 km" } ?: "—", 20, weight = 500, modifier = Modifier.padding(top = 2.dp), lineHeight = 28)
-            T(liters?.let { "${fr(it, 1)} L consommés" } ?: "Débit d'air non enregistré", 11, c.onv, lineHeight = 14)
+            T(liters?.let { "${fr(it, 1)} L consommés" } ?: TripFuel.missing(fuel), 11, c.onv, lineHeight = 14)
         }
         Column(Modifier.weight(1f).rise(2).clip(RoundedCornerShape(20.dp)).background(c.pc).clickable { if (failed) price(fuel) else choose = true }.padding(horizontal = 16.dp, vertical = 12.dp)) {
             T("Coût du trajet", 12, c.opc)

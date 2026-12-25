@@ -105,6 +105,11 @@ class CatalogTest {
         assertNull(tesla.brand)
         // Constructeur inconnu.
         assertNull(com.cardeck.app.data.Vin.decode("ZZZ3E1EA7KF317000", 2026)!!.maker)
+        // Volvo fabriquées en Chine (LVY, LYV) ; LVV est Chery, absent du catalogue.
+        for (w in listOf("LVY", "LYV")) assertEquals("Volvo", com.cardeck.app.data.Vin.decode("${w}ZZZ1KZKW123456", 2026)!!.brand)
+        val chery = com.cardeck.app.data.Vin.decode("LVVZZZ1KZKW123456", 2026)!!
+        assertEquals("Chery", chery.maker)
+        assertNull(chery.brand)
     }
 
     @Test

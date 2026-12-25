@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
+import com.cardeck.app.service.TripDistance
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -269,9 +270,11 @@ class Repo(ctx: Context) {
         }
     }
 
-    /** Débits utiles au calcul de la consommation (carburant PID 5E, air PID 10) : bien plus léger que [samples]. */
-    fun fuelSamples(tripId: Long): Map<String, List<Sample>> =
-        db.rawQuery("SELECT pid, t, value FROM trip_samples WHERE trip_id=? AND pid IN ('std5E', 'std10') ORDER BY t", arrayOf(tripId.toString())).use { c ->
+    /** Données utiles au calcul de la consommation (voir [TripFuel.PIDS]) : bien plus léger que [samples]. */
+    fun fuelSamples(tripId: Long): Map<String, List<Sample>> = samplesOf(tripId, TripFuel.PIDS)
+
+    private fun samplesOf(tripId: Long, pids: List<String>): Map<String, List<Sample>> =
+        db.rawQuery("SELECT pid, t, value FROM trip_samples WHERE trip_id=? AND pid IN (${pids.joinToString(",") { "?" }}) ORDER BY t", arrayOf(tripId.toString(), *pids.toTypedArray())).use { c ->
             val out = LinkedHashMap<String, MutableList<Sample>>()
             while (c.moveToNext()) out.getOrPut(c.getString(0)) { mutableListOf() }.add(Sample(c.getLong(1), c.getDouble(2)))
             out
@@ -290,6 +293,15 @@ class Repo(ctx: Context) {
             put("end_t", end); put("distance_km", distanceKm); put("avg_kmh", avgKmh); put("max_kmh", maxKmh); put("from_label", from); put("to_label", to)
         }, "id=?", arrayOf(id.toString()))
         bump()
+    }
+
+    /**
+     * Retire d'un trajet ce qui a été enregistré après sa fin [end] : mesures (heure de l'appareil) et tracé (heure du GPS :
+     * [endGps] est le même instant sur son horloge).
+     */
+    fun trimTrip(id: Long, end: Long, endGps: Long) {
+        db.delete("trip_samples", "trip_id=? AND t>?", arrayOf(id.toString(), end.toString()))
+        db.delete("trip_points", "trip_id=? AND t>?", arrayOf(id.toString(), endGps.toString()))
     }
 
     fun deleteTrip(id: Long) {
@@ -377,18 +389,19 @@ class Repo(ctx: Context) {
         if (c.moveToFirst()) tripFrom(c) else null
     }
 
-    /** Clôture les trajets restés ouverts (service arrêté brutalement). */
+    /**
+     * Clôture les trajets restés ouverts (service arrêté brutalement) : distance, fin et vitesse max d'après le tracé et la
+     * vitesse de la voiture, comme à la fin normale. Seuls les trajets de moins de 200 m sont supprimés.
+     */
     fun recoverUnfinished() {
         val open = db.rawQuery("SELECT id, start FROM trips WHERE end_t IS NULL", null).use { c ->
             buildList { while (c.moveToNext()) add(c.long("id") to c.long("start")) }
         }
         open.forEach { (id, start) ->
-            val pts = points(id)
-            val dist = pathKm(pts)
-            if (pts.size < 2 || dist < 0.2) { deleteTrip(id); return@forEach }
-            val end = pts.last().t
-            val hours = (end - start) / 3_600_000.0
-            finishTrip(id, end, dist, if (hours > 0) dist / hours else 0.0, pts.maxOf { it.speedKmh }, "Position inconnue", "Position inconnue")
+            val r = TripDistance.recover(start, points(id), samplesOf(id, listOf("std0D"))["std0D"].orEmpty())
+            if (r == null) { deleteTrip(id); return@forEach }
+            val hours = (r.end - start) / 3_600_000.0
+            finishTrip(id, r.end, r.km, if (hours > 0) r.km / hours else 0.0, r.maxKmh, "Position inconnue", "Position inconnue")
         }
     }
 
@@ -438,6 +451,4 @@ fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double 
     val a = sin(dLat / 2).pow(2) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2)
     return 2 * r * asin(sqrt(a))
 }
-
-fun pathKm(pts: List<TripPoint>): Double = pts.zipWithNext { a, b -> haversineKm(a.lat, a.lon, b.lat, b.lon) }.sum()
 

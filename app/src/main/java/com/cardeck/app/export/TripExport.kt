@@ -75,6 +75,9 @@ object TripExport {
 
     fun fileName(trip: Trip): String = "CarDeck_trajet_" + local("yyyy-MM-dd_HH'h'mm").format(Date(trip.start)) + ".zip"
 
+    /** Degrés au centimètre près, jamais en notation scientifique (« 4.5E-4 » près du méridien de Greenwich) : le GPX l'interdit. */
+    private fun deg(v: Double): String = BigDecimal(v).setScale(7, RoundingMode.HALF_UP).toPlainString()
+
     /** Tracé GPS au format GPX 1.1 (vitesse en m/s dans les extensions). */
     fun gpx(trip: Trip, points: List<TripPoint>, name: String): String = buildString {
         val t = utc()
@@ -83,7 +86,7 @@ object TripExport {
         append("  <metadata><name>").append(xml(name)).append("</name><time>").append(t.format(Date(trip.start))).append("</time></metadata>\n")
         append("  <trk><name>").append(xml("${trip.from} → ${trip.to}")).append("</name><trkseg>\n")
         points.filter { it.lat.isFinite() && it.lon.isFinite() }.forEach { p ->
-            append("    <trkpt lat=\"").append(p.lat).append("\" lon=\"").append(p.lon).append("\"><time>").append(t.format(Date(p.t)))
+            append("    <trkpt lat=\"").append(deg(p.lat)).append("\" lon=\"").append(deg(p.lon)).append("\"><time>").append(t.format(Date(p.t)))
                 .append("</time><extensions><speed>").append(BigDecimal((p.speedKmh.takeIf { it.isFinite() } ?: 0.0) / 3.6).setScale(2, RoundingMode.HALF_UP).toPlainString()).append("</speed></extensions></trkpt>\n")
         }
         append("  </trkseg></trk>\n</gpx>\n")

@@ -56,7 +56,7 @@ object Vin {
         add("Maserati", "Maserati", "ZAM")
         add("Lamborghini", "Lamborghini", "ZHW")
         add("Jeep", "Jeep", "1J4", "1J8", "1C4", "ZAC", "3C4")
-        add("Volvo", "Volvo", "YV1", "YV4", "LVV")
+        add("Volvo", "Volvo", "YV1", "YV4", "LVY", "LYV")
         add("Toyota", "Toyota", "JTD", "JTE", "JTM", "JTN", "JTK", "JT1", "JT2", "JT3", "JT4", "JT6", "JT7", "JT8", "SB1", "VNK", "NMT", "MR0", "AHT", "4T1", "5TD", "2T1", "TW1", "6T1")
         add("Lexus", "Lexus", "JTH", "JTJ", "2T2")
         add("Honda", "Honda", "JHM", "JHL", "JHG", "SHH", "SHS", "1HG", "2HG", "MRH", "NLA", "93H")
@@ -88,6 +88,7 @@ object Vin {
         add("McLaren", "McLaren", "SBM")
         add("Rolls-Royce", "Rolls-Royce", "SCA")
         add("Rover", "Rover", "SAR")
+        add("Chery", null, "LVV")
         add("Geely / Polestar", null, "LB3", "LPS", "YSM")
         add("Smart / Mercedes", null, "WMX")
     }

@@ -75,7 +75,8 @@ object StdPids {
         )
     }
 
-    private val secondaryO2: List<PidDef> = listOf(0x55 to "banc 1", 0x56 to "banc 3", 0x57 to "banc 2", 0x58 to "banc 4").map { (pid, b) ->
+    /** Court terme (CT) et long terme (LT). Seul le premier octet est lu : bancs 1 et 2 (le second, bancs 3 et 4, est rare). */
+    private val secondaryO2: List<PidDef> = listOf(0x55 to "CT banc 1", 0x56 to "LT banc 1", 0x57 to "CT banc 2", 0x58 to "LT banc 2").map { (pid, b) ->
         p(pid, "Correction sonde O2 secondaire $b", "%", Icons.Rounded.Sensors, LAMBDA, -25.0, 25.0, decimals = 1) { trim(it[0]) }
     }
 

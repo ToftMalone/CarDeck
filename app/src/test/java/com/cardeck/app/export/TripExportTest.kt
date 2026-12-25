@@ -35,6 +35,12 @@ class TripExportTest {
         assertTrue(json.contains("\"distance_km\": 1.2") && json.contains("\"arrivee\": \"Rue B; Reims\""))
     }
 
+    @Test fun gpxPresDuMeridien() {
+        // Moins d'un millième de degré : toujours en chiffres, jamais « 4.5E-4 ».
+        val gpx = TripExport.gpx(trip, listOf(TripPoint(t0, 43.29, 0.00045, 0.0), TripPoint(t0 + 1000, 43.2900001, -0.0000123, 0.0)), "A64")
+        assertTrue(gpx, gpx.contains("lat=\"43.2900000\" lon=\"0.0004500\"") && gpx.contains("lat=\"43.2900001\" lon=\"-0.0000123\""))
+    }
+
     @Test fun archive() {
         val dir = File(System.getProperty("java.io.tmpdir"), "cardeck-export-test").apply { deleteRecursively() }
         val zip = TripExport.writeZip(dir, trip, null, points, samples)

@@ -41,7 +41,8 @@ each at its own pace.
 | 🐢 **1 round in 6** | Fuel level (in % and estimated litres), ethanol content, outside temperature, odometer, engine run time, distance with the warning light on, oil temperature |
 
 Only these values are read, and only if your car provides them. Instant fuel consumption, manifold pressure in bar, and a trip's fuel
-consumption and cost are **calculated** from these measurements.
+consumption and cost are **calculated** from these measurements. A diesel runs with a lot of excess air, so its air flow alone says
+nothing about its consumption: without its fuel rate (or a measured air-fuel ratio), CarDeck shows no consumption rather than a wrong one.
 
 **Explorer** (tile on the home screen): a single button that adapts to the car when you start it, for **every car**
 and **read-only** (only read services are sent: never clearing, writing, actuator control or unlocking; the airbags, addresses
@@ -105,6 +106,9 @@ for 5 minutes. After the first two, CarDeck goes to sleep, without any notificat
 after 5 minutes without a trip, once you leave it. Switching to another vehicle ends the trip in progress: it stays with the car that
 made it.
 To save battery, the GPS pauses after 20 seconds at a standstill (traffic lights, queues) and starts again as soon as the car moves.
+Where there is no GPS position (first seconds of a trip, tunnel, covered car park, location off), the distance comes from the car's
+speed. If you turn location on during a trip, the track starts from there. A trip cut short (phone or head unit losing power) is
+recovered the next time you open the app, with or without a GPS track.
 
 For each trip: GPS track on an OpenStreetMap map, distance, durations, speeds, **average fuel consumption**, **trip cost** (at the
 day's fuel price near the destination, from prix-carburants.gouv.fr, so in France only for now; fuel type chosen per vehicle), plus
