@@ -11,6 +11,8 @@ import androidx.lifecycle.viewModelScope
 import com.cardeck.app.data.AdapterConfig
 import com.cardeck.app.data.VehicleTemplate
 import com.cardeck.app.obd.Elm327
+import com.cardeck.app.obd.ObdManager
+import com.cardeck.app.obd.ObdUser
 import com.cardeck.app.data.FoundCode
 import com.cardeck.app.data.Prefs
 import com.cardeck.app.explorer.ExplorerUi
@@ -21,8 +23,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 sealed interface Screen {
     data object Welcome : Screen
@@ -204,13 +208,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Liaison en cours avec le boîtier du véhicule actif [vehicleId] : coupée, pour repartir avec ses nouveaux réglages. */
     private fun dropLinkOf(vehicleId: Long) {
         if (repo.active?.id != vehicleId) return
-        viewModelScope.launch(Dispatchers.IO) { obd.disconnect() }
+        // Le suivi a pu déjà la refaire avec les nouveaux réglages : elle est alors gardée.
+        viewModelScope.launch(Dispatchers.IO) { obd.disconnect { repo.active?.let { obd.linkedTo(it) } != true } }
     }
 
     /** Retire le boîtier OBD2 associé à un véhicule (la liaison en cours est coupée). */
     fun unpair(vehicleId: Long) {
-        dropLinkOf(vehicleId)
         repo.clearAdapter(vehicleId)
+        dropLinkOf(vehicleId)
         showSnack("Boîtier dissocié")
     }
 
@@ -290,10 +295,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         vinBusy = true
         viewModelScope.launch {
-            val vin = withContext(Dispatchers.IO) { obd.use { e -> if (e.probe()) e.vin() else null } }
-            vinAdapter = connected
-            applyVin(vin)
+            val r = withContext(Dispatchers.IO) { obd.useNow(ObdUser.Diagnostic) { e -> if (e.probe()) e.vin() else null } }
             vinBusy = false
+            when (r) {
+                is ObdManager.Now.Busy -> showSnack(r.reason)
+                is ObdManager.Now.Done -> { vinAdapter = connected; applyVin(r.value) }
+            }
         }
     }
 
@@ -332,10 +339,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var connectJob: Job? = null
+
+    /** « Se connecter » : le suivi, seul maître de la liaison, essaie aussitôt ; la raison d'un échec est affichée. */
     fun connectNow() {
         val a = repo.active?.adapter ?: return
-        viewModelScope.launch(Dispatchers.IO) { obd.connect(a) }
+        obd.users.value.firstOrNull()?.let { showSnack(it.refusal); return }
+        if (a.transport != com.cardeck.app.data.Transport.Wifi && !Perms.bluetoothOk(ctx)) {
+            showSnack("CarDeck n'a pas l'autorisation d'utiliser le Bluetooth")
+            return
+        }
+        val before = obd.attempts.value.count
         TripService.start(ctx)
+        connectJob?.cancel()
+        connectJob = viewModelScope.launch {
+            val tried = withTimeoutOrNull(60_000) { obd.attempts.first { it.count != before } }
+            // Aucun essai en une minute (suivi refusé par Android…) : dit aussi, sauf si la liaison est là.
+            val why = if (tried != null) tried.error else "Connexion impossible".takeIf { obd.state.value !is com.cardeck.app.obd.ObdState.Connected }
+            if (why != null) showSnack(why)
+        }
     }
 
     // ---- Diagnostic ----
@@ -387,7 +409,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startScan() {
-        if (scanning) return
+        if (scanning || clearing) return
         if (obd.exploring) { showSnack("Exploration en cours : arrêtez-la avant de lancer un diagnostic"); return }
         val v = repo.active ?: return
         val full = diagFull
@@ -397,8 +419,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         query = ""
         viewModelScope.launch {
             val log = StringBuilder()
-            val out = withContext(Dispatchers.IO) {
+            // Le suivi laisse le boîtier au diagnostic dès maintenant, et les écrans le disent.
+            obd.diagnosing = true
+            val out = try { withContext(Dispatchers.IO) {
                 obd.use { e ->
+                    obd.diagnosing = true
                     val date = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm:ss", java.util.Locale.FRANCE).format(java.util.Date())
                     log.append("CarDeck ${BuildConfig.VERSION_NAME} · diagnostic ${if (full) "complet" else "simple"} du $date\nVéhicule : ${v.nickname} (${v.template.fullName})\n\n")
                     e.trace = log
@@ -462,7 +487,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         e.trace = null
                     }
                 }
-            }
+            } } finally { obd.diagnosing = false }
             withContext(Dispatchers.IO) {
                 // Boîtier non connecté : rien n'a été échangé, le journal du scan précédent est gardé.
                 // Journal destiné à être partagé : numéro de série du VIN masqué.
@@ -618,7 +643,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         readinessBusy = true
         viewModelScope.launch {
             val out = withContext(Dispatchers.IO) {
-                obd.use { e ->
+                obd.useNow(ObdUser.Diagnostic) { e ->
                     val payloads = e.pid01All(0x01)
                     val km = e.pid01(0x31)?.takeIf { it.size >= 2 }?.let { it[0] * 256 + it[1] }
                     val warmups = e.pid01(0x30)?.firstOrNull()
@@ -626,10 +651,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             readinessBusy = false
+            if (out is ObdManager.Now.Busy) { showSnack(out.reason); return@launch }
+            val read = (out as ObdManager.Now.Done).value
             when {
-                out == null -> showSnack("Boîtier OBD2 non connecté")
-                out[0] == null -> showSnack("La voiture n'a pas donné l'état de ses tests antipollution : mettez le contact et réessayez.")
-                else -> readiness = v.id to out[0]!!
+                read == null -> showSnack("Boîtier OBD2 non connecté")
+                read[0] == null -> showSnack("La voiture n'a pas donné l'état de ses tests antipollution : mettez le contact et réessayez.")
+                else -> readiness = v.id to read[0]!!
             }
         }
     }
@@ -640,6 +667,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * complet, les calculateurs connus du modèle. La liste de l'appli est mise à jour aussitôt : les codes des calculateurs
      * qui ont confirmé l'effacement disparaissent (les codes « permanents » OBD ne s'effacent pas par ce moyen :
      * ils disparaissent seuls après quelques trajets sans défaut).
+     * Tout de suite ou pas du tout : boîtier pris (exploration, terminal) ou voiture qui roule, l'effacement est refusé avec
+     * la raison, et n'est jamais fait plus tard, quand plus personne ne s'y attend.
      */
     fun clearFaults(full: Boolean) {
         if (clearing || scanning) return
@@ -649,17 +678,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         readiness = null
         viewModelScope.launch {
             var notScanned = false
-            val r = withContext(Dispatchers.IO) {
-                obd.use { e ->
+            var moving = false
+            val turn = withContext(Dispatchers.IO) {
+                obd.useNow(ObdUser.Diagnostic) { e ->
+                    if (e.foundProtocol != null && (e.speed() ?: 0) > 0) { moving = true; return@useNow null }
                     // Effacement complet : seulement les calculateurs relevés par un scan de ce véhicule, sur cette connexion.
                     val bound = scanBound?.let { (id, elm) -> id == v.id && elm.get() === e } == true
-                    if (full && !bound) { notScanned = true; return@use null }
+                    if (full && !bound) { notScanned = true; return@useNow null }
                     val targets = if (!full) emptyList() else scanEcus.ifEmpty { v.template.ecus }
                     val obdOk = e.clearDtcs()
                     obdOk to targets.map { it.label to e.clearEcu(it.tx, it.rx, it.wide) }
                 }
             }
             clearing = false
+            if (turn is ObdManager.Now.Busy) { showSnack(turn.reason); return@launch }
+            if (moving) { showSnack("Effacement refusé : la voiture roule. Arrêtez-vous, puis réessayez"); return@launch }
+            val r = (turn as ObdManager.Now.Done).value
             if (notScanned) { showSnack("Effacement complet : lancez d'abord un diagnostic de cette voiture, puis effacez"); return@launch }
             if (r == null) { showSnack("Boîtier non connecté ou liaison perdue : reconnectez-le et réessayez"); return@launch }
             val (obdOk, per) = r

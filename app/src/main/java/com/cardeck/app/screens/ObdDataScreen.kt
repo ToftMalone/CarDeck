@@ -27,6 +27,7 @@ import com.cardeck.app.AppViewModel
 import com.cardeck.app.data.PidDef
 import com.cardeck.app.data.StdPids
 import com.cardeck.app.data.standard
+import com.cardeck.app.obd.EcuState
 import com.cardeck.app.obd.ObdState
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.T
@@ -43,12 +44,16 @@ fun ObdDataScreen(vm: AppViewModel) {
     val tpl = v.template
     val (connLabel, connKind) = connStatus(vm, v)
     val st by vm.obd.state.collectAsState()
-    val ecu by vm.obd.ecuOnline.collectAsState()
+    val ecu by vm.obd.ecu.collectAsState()
     val protocol by vm.obd.protocol.collectAsState()
     val connected = connKind == ConnKind.Ok
     // Toutes les données sont lues en permanence par le service de suivi : l'écran affiche ses dernières mesures.
-    val values by vm.obd.live.collectAsState()
-    val supported by vm.obd.supported.collectAsState()
+    // Rien d'une autre voiture, ni aucune valeur figée : seulement si le boîtier de ce véhicule est connecté, et lu en ce moment.
+    val pause = readingPause(vm)
+    val lastValues by vm.obd.live.collectAsState()
+    val values = if (connected && pause == null) lastValues else emptyMap()
+    val lastSupported by vm.obd.supported.collectAsState()
+    val supported = lastSupported.takeIf { connected }
 
     val scroll = rememberScrollState()
     val a = v.adapter
@@ -60,10 +65,13 @@ fun ObdDataScreen(vm: AppViewModel) {
                 TextBtn("Associer un boîtier", { vm.pairActive() })
             } else {
                 com.cardeck.app.ui.InfoLine("Boîtier", "${a.name} · ${a.transport.label}")
-                com.cardeck.app.ui.InfoLine("Interface", (st as? ObdState.Connected)?.version ?: "—")
+                com.cardeck.app.ui.InfoLine("Interface", (st as? ObdState.Connected)?.version.takeIf { connected } ?: "—")
                 com.cardeck.app.ui.InfoLine("Protocole", if (connected) protocol ?: "—" else "—")
-                com.cardeck.app.ui.InfoLine("Véhicule", if (!connected) "—" else if (ecu) "Calculateur moteur joignable" else "Contact coupé")
+                com.cardeck.app.ui.InfoLine("Véhicule", if (connected) ecuText(ecu) else "—")
                 com.cardeck.app.ui.InfoLine("VIN", v.vin ?: "Non lu")
+                if (connected && ecu == EcuState.Silent) {
+                    T("Le boîtier OBD2 fonctionne, mais la voiture ne lui répond pas : mettez le contact. CarDeck réessaie en permanence.", 13, c.onv, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp), lineHeight = 18)
+                }
                 (st as? ObdState.Failed)?.takeIf { it.adapter.address == a.address }?.let {
                     T(it.message, 13, c.e, modifier = Modifier.padding(top = 8.dp), lineHeight = 18)
                 }
@@ -85,6 +93,7 @@ fun ObdDataScreen(vm: AppViewModel) {
         com.cardeck.app.ui.Text("Toutes les valeurs du véhicule", Modifier.padding(start = 4.dp, top = if (wide) 6.dp else 24.dp, bottom = 4.dp), style = com.cardeck.app.ui.gs(22, 28, 500), color = c.on)
         when {
             !connected -> T("Boîtier non connecté : les valeurs s'afficheront dès la connexion.", 13, c.onv, lineHeight = 18, modifier = Modifier.padding(bottom = 4.dp))
+            pause != null -> T(pause, 13, c.onv, lineHeight = 18, modifier = Modifier.padding(bottom = 4.dp))
             supported == null -> T("Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.", 13, c.onv, lineHeight = 18, modifier = Modifier.padding(bottom = 4.dp))
         }
         if (std.isEmpty()) EmptyNote(Icons.Rounded.HourglassEmpty, "Aucune donnée standard", "Ce véhicule ne déclare aucun PID OBD2 standard.")

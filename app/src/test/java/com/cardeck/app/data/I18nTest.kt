@@ -75,6 +75,21 @@ class I18nTest {
     }
 
     @Test
+    fun etatDeLaLiaisonTraduit() {
+        val texts = com.cardeck.app.obd.ObdUser.entries.flatMap { listOf(it.pause, it.refusal) } +
+            com.cardeck.app.obd.EcuState.entries.map { com.cardeck.app.screens.ecuText(it) }
+        for (l in Lang.entries.drop(1)) {
+            I18n.lang = l
+            for (t in texts) assertTrue("${l.code} : $t", tr(t) != t)
+        }
+        // Notification (nom du véhicule repris tel quel) et page d'appairage (version du boîtier, tension).
+        assertEquals("Ma BMW · no answer: turn the ignition on", en("Ma BMW · pas de réponse : mettez le contact"))
+        assertEquals("Ma BMW · looking for the ECU…", en("Ma BMW · recherche du calculateur…"))
+        assertEquals("Ma BMW · adapter connected, ignition off", en("Ma BMW · boîtier connecté, contact coupé"))
+        assertEquals("ELM327 v2.2 · 12,4 V · the car isn't answering: turn the ignition on", en("ELM327 v2.2 · 12,4 V · la voiture ne répond pas : mettez le contact"))
+    }
+
+    @Test
     fun pluriels() {
         assertEquals("Backup CarDeck.cdbak saved · 2 vehicles, 1 trip", en("Sauvegarde CarDeck.cdbak enregistrée · 2 véhicules, 1 trajet"))
         I18n.lang = Lang.Ru

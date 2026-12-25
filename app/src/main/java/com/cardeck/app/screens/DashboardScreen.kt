@@ -70,7 +70,11 @@ fun DashboardScreen(vm: AppViewModel) {
     val (_, connKind) = connStatus(vm, v)
     val connected = connKind == ConnKind.Ok
     val supported by vm.obd.supported.collectAsState()
-    val values by vm.obd.live.collectAsState()
+    val lastValues by vm.obd.live.collectAsState()
+    val ecu by vm.obd.ecu.collectAsState()
+    // Boîtier pris par une exploration, le terminal ou un diagnostic : aucune jauge figée sur une ancienne valeur.
+    val pause = readingPause(vm)
+    val values = if (pause == null) lastValues else emptyMap()
     val sport = vm.dashSport
 
     // Toutes les données sont lues en permanence par le service : l'écran affiche les dernières valeurs.
@@ -89,6 +93,10 @@ fun DashboardScreen(vm: AppViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val sup = supported
+                // Jauges vides : la raison est dite (lecture en pause, ou voiture qui ne répond plus).
+                if (connected && sup != null) (pause ?: ecuText(ecu).takeIf { ecu != com.cardeck.app.obd.EcuState.Online })?.let {
+                    T(it, 13, c.onv, lineHeight = 18, modifier = Modifier.padding(start = 4.dp))
+                }
                 // Non connecté → lecture des données disponibles → jauges : passage en fondu, pas d'un coup.
                 val phase = when { !connected -> 0; sup == null -> 1; else -> 2 }
                 com.cardeck.app.ui.StateSwap(phase) { ph -> when {
@@ -106,8 +114,8 @@ fun DashboardScreen(vm: AppViewModel) {
                         }
                     }
                     ph == 1 || sup == null -> com.cardeck.app.ui.EmptyStateCard(
-                        Icons.Rounded.HourglassEmpty, "Lecture des données disponibles…",
-                        "Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.",
+                        Icons.Rounded.HourglassEmpty, pause ?: if (ecu == com.cardeck.app.obd.EcuState.Online) "Lecture des données disponibles…" else ecuText(ecu),
+                        if (pause != null) "Les valeurs reviendront dès que le boîtier sera libre." else "Mettez le contact. CarDeck interroge le véhicule pour savoir quelles données il fournit.",
                     )
                     else -> {
                         // Changement Standard / Sport : les cartes se renouvellent en fondu enchaîné. Chaque tableau calcule ses

@@ -76,7 +76,7 @@ class TerminalSession(private val obd: ObdManager, private val scope: CoroutineS
                         withContext(Dispatchers.Main) { add(entry); busy = false }
                     }
                 } finally {
-                    withContext(NonCancellable) { e.reset() }
+                    withContext(NonCancellable) { e.reset(search = false) }
                 }
                 true
             }

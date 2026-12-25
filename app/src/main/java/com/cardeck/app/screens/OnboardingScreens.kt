@@ -213,6 +213,8 @@ fun PairScreen(vm: AppViewModel) {
         vm.obd.pairing = true
         onDispose { vm.obd.pairing = false }
     }
+    // Boîtier BLE encore connecté : il n'émet plus d'annonces et manquerait à la liste. Il est libéré, le suivi étant en pause.
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { vm.obd.releaseBle() } }
     LaunchedEffect(mode) { if (mode < 2 && !btGranted) permLauncher.launch(Perms.bluetooth) }
 
     // Bluetooth classique : appareils appairés + découverte
@@ -282,8 +284,10 @@ fun PairScreen(vm: AppViewModel) {
         scope.launch {
             runCatching { bt?.cancelDiscovery() }
             scanning = false
-            val r = withContext(Dispatchers.IO) { vm.obd.connect(a) }
+            val r = withContext(Dispatchers.IO) { vm.obd.connect(a, vehicle.takeIf { !vm.vinPairing }) }
             if (r.isSuccess) {
+                // Le boîtier marche : dit aussitôt, la recherche de la voiture pouvant durer une trentaine de secondes.
+                info = listOf(r.getOrNull() ?: "ELM327", "recherche du calculateur…").joinToString(" · ")
                 val details = withContext(Dispatchers.IO) {
                     vm.obd.use { e ->
                         val ecu = e.probe()
@@ -294,7 +298,7 @@ fun PairScreen(vm: AppViewModel) {
                 vin = details?.first
                 val parts = mutableListOf(r.getOrNull() ?: "ELM327")
                 details?.second?.let { parts += fr(it, 1) + " V" }
-                if (details?.third == false) parts += "contact coupé"
+                if (details?.third == false) parts += "la voiture ne répond pas : mettez le contact"
                 info = parts.joinToString(" · ")
             } else {
                 error = r.exceptionOrNull()?.message ?: "Connexion impossible"

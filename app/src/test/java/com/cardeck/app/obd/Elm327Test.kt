@@ -583,6 +583,7 @@ class Elm327Test {
         }
         val e = Elm327(bus)
         e.init(); e.probe()
+        bus.sent.clear()
         val clio = com.cardeck.app.data.VehicleTemplate(
             "test-29", "Test", "29 bits", "", "", "", "", protocol = "", pids = emptyList(),
             ecus = listOf(

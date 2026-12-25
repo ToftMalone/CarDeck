@@ -4,6 +4,8 @@ import com.cardeck.app.data.DtcStatus
 import com.cardeck.app.data.FoundCode
 import com.cardeck.app.data.fr
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
@@ -31,13 +33,38 @@ class Elm327(private val t: ObdTransport) {
 
     /**
      * Réponse rapide : un « 1 » ajouté aux requêtes OBD dont la réponse tient dans une trame évite d'attendre
-     * la fin du délai (~200 ms) prévu pour d'autres calculateurs. Activé seulement si le boîtier l'accepte.
+     * la fin du délai (~200 ms) prévu pour d'autres calculateurs. Activé seulement si le boîtier l'accepte et si un seul
+     * calculateur répond : avec deux (moteur et boîte d'une BMW), la réponse du plus lent, arrivée après coup, serait prise
+     * pour celle de la demande suivante.
      */
     var fast = false
         private set
 
-    /** Protocole imposé par le modèle de véhicule (null = recherche automatique). */
-    private var forcedProtocol: String? = null
+    /** Calculateurs qui ont répondu à la dernière prise de contact (0 : aucun contact encore). */
+    var responders = 0
+        private set
+
+    /** Protocole essayé en premier : celui du modèle ou le dernier trouvé pour cette voiture, sinon le CAN 11 bits à 500 kb/s. */
+    private var firstProtocol = DEFAULT_PROTOCOL
+
+    /** Protocole réglé dans le boîtier (dernier ATSP accepté, « 0 » = recherche automatique), null s'il est inconnu. */
+    private var selected: String? = null
+
+    /** Protocole sur lequel la voiture a répondu pendant cette liaison (« 6 »…), null sinon. */
+    val foundProtocol: String? get() = protocolNum.takeLast(1).ifEmpty { null }
+
+    /** Commande partie sans que le boîtier ait rendu la main (échange abandonné) : la suivante doit d'abord l'interrompre. */
+    private var pending = false
+
+    /** Avant chaque commande : échange abandonné interrompu (sinon le boîtier avalerait le début de celle-ci), restes jetés. */
+    private suspend fun ready() {
+        if (pending) stopListening(waitMs = PROMPT_MS)
+        while (t.incoming.tryReceive().isSuccess) { /* purge */ }
+        pending = true
+    }
+
+    /** PIDs que la voiture ne donne pas dans une demande groupée : nombre d'échecs d'affilée (voir [readAll]). */
+    private val groupMisses = HashMap<Int, Int>()
 
     /** Commandes AT propres au modèle (rejouées après un dialogue avec un autre calculateur). */
     private var extraInit: List<String> = emptyList()
@@ -63,25 +90,37 @@ class Elm327(private val t: ObdTransport) {
     /** Ajoute une ligne de résumé au journal. */
     fun note(s: String) { trace?.append("# ")?.append(s)?.append('\n') }
 
-    /** Envoie une commande et renvoie la réponse nettoyée (lignes non vides, sans écho ni « SEARCHING… »). */
-    suspend fun raw(cmd: String, timeoutMs: Long = 8000, keepInit: Boolean = false): String {
+    /**
+     * Envoie une commande et renvoie la réponse nettoyée (lignes non vides, sans écho ni « SEARCHING… »).
+     * Au bout de [timeoutMs] (ou dès que [stop] le demande), l'échange est interrompu par un espace et la réponse, incomplète,
+     * compte comme une erreur : c'est la voiture qui ne répond pas (recherche de protocole trop longue…). Seule l'absence
+     * d'invite « > » après cette interruption veut dire que le boîtier lui-même est perdu (IOException).
+     */
+    suspend fun raw(cmd: String, timeoutMs: Long = 8000, keepInit: Boolean = false, stop: (() -> Boolean)? = null): String {
         if (!allowed(cmd)) { trace?.append("> ")?.append(cmd)?.append("\nBLOQUÉ (lecture seule)\n"); return BLOCKED }
-        while (t.incoming.tryReceive().isSuccess) { /* purge */ }
+        ready()
         buf.clear()
         t.send((cmd + "\r").toByteArray(Charsets.US_ASCII))
         val done = withTimeoutOrNull(timeoutMs) {
             while (true) {
-                val chunk = t.incoming.receiveCatching().getOrNull() ?: throw IOException("Connexion au boîtier perdue")
+                if (stop?.invoke() == true) return@withTimeoutOrNull false
+                val chunk = (if (stop == null) t.incoming.receiveCatching() else receiveOrTick() ?: continue)
+                    .getOrNull() ?: throw IOException("Connexion au boîtier perdue")
                 buf.append(String(chunk, Charsets.US_ASCII))
                 if (chunk.any { it == '>'.code.toByte() }) break
                 // Un vrai boîtier répond en quelques kilo-octets : un flot sans fin (faux boîtier, Wi-Fi pirate) saturerait la mémoire.
                 if (buf.length > MAX_ANSWER) throw IOException("Réponse du boîtier anormalement longue : liaison coupée")
             }
+            true
         }
-        if (done == null) {
-            trace?.append("> ")?.append(cmd)?.append("\n(pas de réponse du boîtier)\n")
-            throw IOException("Le boîtier ne répond pas ($cmd)")
+        if (done != true) {
+            stopListening(buf, PROMPT_MS)
+            if ('>' !in buf) {
+                trace?.append("> ")?.append(cmd)?.append("\n(pas de réponse du boîtier)\n")
+                throw IOException("Le boîtier ne répond pas ($cmd)")
+            }
         }
+        pending = false
         val text = buf.substring(0, buf.indexOf(">"))
         confirm(cmd, text)
         trace?.takeIf { it.length < 2_000_000 }?.append("> ")?.append(cmd)?.append('\n')
@@ -91,6 +130,10 @@ class Elm327(private val t: ObdTransport) {
             .joinToString("\n")
     }
 
+    /** Morceau suivant de la réponse, ou null après un court instant sans rien (le temps de revoir s'il faut s'arrêter). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private suspend fun receiveOrTick() = select { t.incoming.onReceiveCatching { it }; onTimeout(250) { null } }
+
     /**
      * Retour au formatage CAN automatique, compté seulement quand le boîtier l'a confirmé : « OK » à ATCAF1 ou ATD, réponse
      * normale à ATZ ou ATWS. Une commande perdue (boîtier resté en écoute, liaison coupée) laisse la lecture seule bloquer
@@ -98,6 +141,8 @@ class Elm327(private val t: ObdTransport) {
      */
     private fun confirm(cmd: String, reply: String) {
         val c = cmd.uppercase().replace(" ", "")
+        if (c.startsWith("ATSP") || c.startsWith("ATTP")) selected = c.drop(4).takeIf { !isError(reply) }
+        if (c == "ATZ" || c == "ATWS" || c == "ATD") selected = null
         val ok = when (c) {
             "ATCAF1", "ATD" -> !isError(reply) && reply.contains("OK", ignoreCase = true)
             "ATZ", "ATWS" -> !isError(reply)
@@ -111,7 +156,7 @@ class Elm327(private val t: ObdTransport) {
         return r.isBlank() || listOf(BLOCKED, "NO DATA", "UNABLE", "ERROR", "STOPPED", "?", "BUFFER FULL", "BUS BUSY", "NOT CONNECTED").any { u.contains(it) }
     }
 
-    /** [protocol] : protocole connu du modèle (ex. « 6 » = CAN 11 bits 500 kb/s), sinon recherche automatique. */
+    /** [protocol] : protocole connu de la voiture (ex. « 6 » = CAN 11 bits 500 kb/s), essayé en premier par [probe] et [contact]. */
     suspend fun init(protocol: String? = null, extra: List<String> = emptyList()) {
         // État du boîtier inconnu (il a pu rester en écoute ou en trames brutes) : aucune demande tant qu'ATZ n'a pas répondu.
         rawFrames = true
@@ -122,43 +167,61 @@ class Elm327(private val t: ObdTransport) {
             z = raw("ATZ", 6000)
         }
         version = z.lines().lastOrNull { it.contains("ELM", true) || it.contains("v", true) }?.trim() ?: "ELM327"
-        forcedProtocol = protocol
+        firstProtocol = protocol ?: DEFAULT_PROTOCOL
         // Requêtes OBD en adressage fonctionnel (7DF) : certains moteurs refusent le service 01 adressé directement.
-        raw("ATE0"); raw("ATL0"); raw("ATS1"); raw("ATH0"); raw("ATAT1"); raw("ATST32"); raw("ATSP${protocol ?: "0"}")
+        raw("ATE0"); raw("ATL0"); raw("ATS1"); raw("ATH0"); raw("ATAT1"); raw("ATST32"); raw("ATSP$firstProtocol")
         extraInit = extra
         extra.forEach { raw(it) }
         sessions.clear()
+        groupMisses.clear()
     }
 
-    /** Remet le boîtier dans un état connu (ATZ puis réglages du modèle) et interroge le véhicule. */
-    suspend fun reset(): Boolean {
-        init(forcedProtocol, extraInit)
-        return probe()
+    /**
+     * Remet le boîtier dans un état connu (ATZ puis réglages du modèle) et interroge le véhicule. [search] false : seulement
+     * sur le protocole le plus probable, sans recherche automatique (boîtier rendu au suivi, qui reprend contact lui-même).
+     */
+    suspend fun reset(search: Boolean = true): Boolean {
+        init(firstProtocol, extraInit)
+        return if (search) probe() else contact(search = false)
     }
 
-    /** Interroge le véhicule (0100). Renvoie true si au moins un calculateur répond (contact mis). */
-    suspend fun probe(): Boolean {
-        var r = raw("0100", 15000)
-        var ok = !isError(r) && tokens(r).windowed(2).any { it[0] == "41" && it[1] == "00" }
-        if (!ok && forcedProtocol != null && !r.contains(BLOCKED)) {
-            // Protocole du modèle refusé (boîtier ou véhicule différent) : retour à la recherche automatique.
-            forcedProtocol = null
+    /**
+     * Interroge le véhicule (0100). Renvoie true si au moins un calculateur répond (contact mis). La recherche automatique
+     * n'est faite que si la voiture n'a pas déjà répondu pendant cette liaison : son protocole est alors connu.
+     */
+    suspend fun probe(): Boolean = contact(search = foundProtocol == null)
+
+    /**
+     * Prise de contact avec la voiture : le protocole le plus probable d'abord, avec un délai court ; puis, si rien ne répond
+     * et si [search], la recherche automatique du boîtier. Elle essaie aussi les protocoles lents (ligne K réveillée à
+     * 5 bauds…) et peut durer bien plus qu'une demande ordinaire : [stop] permet de l'abandonner. Une voiture muette
+     * (contact coupé) ne coupe jamais la liaison avec le boîtier.
+     */
+    suspend fun contact(search: Boolean, stop: () -> Boolean = { false }): Boolean {
+        if (selected != firstProtocol) raw("ATSP$firstProtocol")
+        var r = raw("0100", if (firstProtocol in SLOW_PROTOCOLS) SLOW_MS else QUICK_MS, stop = stop)
+        if (!answered(r) && search && r != BLOCKED && !stop()) {
             raw("ATSP0")
-            r = raw("0100", 15000)
-            ok = !isError(r) && tokens(r).windowed(2).any { it[0] == "41" && it[1] == "00" }
+            r = raw("0100", SEARCH_MS, stop = stop)
         }
-        if (ok) {
-            protocolNum = raw("ATDPN").trim().uppercase()
-            protocolName = raw("ATDP").trim()
-            // Réponse rapide, testée une fois : en CAN, la réponse à 0100 tient dans une trame.
-            fast = false
-            if (isCan) {
-                val f = raw("01001", 3000)
-                fast = !isError(f) && tokens(f).windowed(2).any { it[0] == "41" && it[1] == "00" }
-            }
-        }
-        return ok
+        if (!answered(r)) return false
+        // Boîtier qui ne sait pas dire son protocole : celui qu'on vient d'imposer, s'il y en a un.
+        protocolNum = raw("ATDPN").trim().uppercase().takeIf { PROTOCOL.matches(it) } ?: selected?.takeIf { it != "0" }.orEmpty()
+        protocolName = raw("ATDP").trim().takeIf { !isError(it) }.orEmpty()
+        foundProtocol?.let { firstProtocol = it }
+        // Protocole trouvé par la recherche automatique : imposé ensuite, pour qu'une demande sans réponse (contact coupé) ne
+        // relance pas toute la recherche. Pas sur la ligne K, qu'il faudrait réveiller une deuxième fois aussitôt.
+        if (firstProtocol !in SLOW_PROTOCOLS && selected != firstProtocol) raw("ATSP$firstProtocol")
+        val answers = pid01Answers(r, 0)
+        responders = if (answers.any { it.size > 4 }) maxOf(2, answers.size) else answers.size
+        // Réponse rapide, testée une fois : en CAN, la réponse à 0100 tient dans une trame.
+        fast = false
+        if (isCan && responders == 1) fast = answered(raw("01001", 3000))
+        return true
     }
+
+    /** Au moins un calculateur a répondu à 0100. */
+    private fun answered(r: String) = !isError(r) && tokens(r).windowed(2).any { it[0] == "41" && it[1] == "00" }
 
     /** « 1 » final (réponse rapide) si la réponse du PID tient dans une trame CAN. */
     private fun quick(pid: Int): String = if (fast && (PID_LEN[pid] ?: 99) <= 5) "1" else ""
@@ -241,7 +304,8 @@ class Elm327(private val t: ObdTransport) {
 
     /**
      * Lit chaque requête une seule fois puis décode toutes les valeurs qui en dépendent.
-     * Sans réponse rapide, les PIDs standard sont groupés par 6 dans une même requête (un seul délai d'attente).
+     * Sans réponse rapide, les PIDs standard sont groupés dans une même requête (un seul délai d'attente), voir [pidGroups].
+     * Un PID que la voiture ne donne pas ainsi deux fois d'affilée est ensuite demandé seul, sans refaire l'échec à chaque tour.
      */
     suspend fun readAll(all: List<com.cardeck.app.data.PidDef>): List<Pair<String, Double>> {
         val (bus, defs) = all.partition { it.can != null }
@@ -249,15 +313,21 @@ class Elm327(private val t: ObdTransport) {
         fun decode(group: List<com.cardeck.app.data.PidDef>, bytes: IntArray) =
             group.mapNotNull { p -> if (bytes.size < p.size) null else runCatching { p.decode(bytes) }.getOrNull()?.takeIf { !it.isNaN() }?.let { p.id to it } }
         val groupable = if (fast || !isCan) emptyList() else byReq.keys.filter { (req, hdr) ->
-            hdr == null && req.length == 4 && req.startsWith("01") && req.substring(2).toIntOrNull(16)?.let { it in PID_LEN && it % 0x20 != 0 } == true
+            hdr == null && req.length == 4 && req.startsWith("01") &&
+                req.substring(2).toIntOrNull(16)?.let { it in PID_LEN && it % 0x20 != 0 && (groupMisses[it] ?: 0) < MAX_GROUP_MISSES } == true
         }
         val out = mutableListOf<Pair<String, Double>>()
-        for (chunk in groupable.chunked(6)) {
-            val pids = chunk.map { it.first.substring(2).toInt(16) }
+        val keyOf = groupable.associateBy { it.first.substring(2).toInt(16) }
+        for (pids in pidGroups(keyOf.keys.toList(), short = responders > 1)) {
             val got = multi01(pids)
-            for (key in chunk) {
-                val bytes = got[key.first.substring(2).toInt(16)] ?: query(key.first, null) ?: continue
-                out += decode(byReq.getValue(key), bytes)
+            for (pid in pids) {
+                val key = keyOf.getValue(pid)
+                val grouped = got[pid]
+                val bytes = grouped ?: query(key.first, null)
+                // Compté seulement si la voiture répondait bien : une coupure passagère ne condamne pas les demandes groupées.
+                if (grouped != null) groupMisses.remove(pid)
+                else if (pids.size > 1 && (got.isNotEmpty() || bytes != null)) groupMisses.merge(pid, 1, Int::plus)
+                out += decode(byReq.getValue(key), bytes ?: continue)
             }
         }
         for ((key, group) in byReq) {
@@ -318,7 +388,7 @@ class Elm327(private val t: ObdTransport) {
     /** ATMA pendant [ms], puis un espace pour l'arrêter (jamais un retour chariot seul : il répète la commande). */
     private suspend fun listen(ms: Long): String {
         if (!allowed("ATMA")) return ""
-        while (t.incoming.tryReceive().isSuccess) { /* purge */ }
+        ready()
         val sb = StringBuilder()
         t.send("ATMA\r".toByteArray(Charsets.US_ASCII))
         try {
@@ -332,14 +402,15 @@ class Elm327(private val t: ObdTransport) {
         } finally {
             // Arrêt de l'écoute même si l'appelant est annulé : sinon le boîtier resterait en écoute, en trames brutes.
             withContext(NonCancellable) { stopListening(sb) }
+            pending = false
         }
         return sb.toString().replace(">", "")
     }
 
     /** Arrête une écoute du bus (un espace, jamais un retour chariot seul) et attend l'invite « > » ; [sb] reçoit la fin. */
-    private suspend fun stopListening(sb: StringBuilder? = null) {
+    private suspend fun stopListening(sb: StringBuilder? = null, waitMs: Long = 3000) {
         t.send(" ".toByteArray(Charsets.US_ASCII))
-        withTimeoutOrNull(3000) {
+        withTimeoutOrNull(waitMs) {
             while (true) {
                 val chunk = t.incoming.receiveCatching().getOrNull() ?: throw IOException("Connexion au boîtier perdue")
                 if (sb != null && sb.length <= MAX_LISTEN) sb.append(String(chunk, Charsets.US_ASCII))
@@ -361,7 +432,8 @@ class Elm327(private val t: ObdTransport) {
                 val pid = m[i]
                 val len = PID_LEN[pid] ?: break
                 if (pid !in pids || i + 1 + len > m.size) break
-                out[pid] = m.copyOfRange(i + 1, i + 1 + len)
+                // Deux calculateurs donnent la même valeur : la première réponse compte, comme pour une demande seule.
+                out.putIfAbsent(pid, m.copyOfRange(i + 1, i + 1 + len))
                 i += 1 + len
             }
         }
@@ -377,6 +449,7 @@ class Elm327(private val t: ObdTransport) {
 
     /** Numéro d'identification du véhicule (service 09, PID 02). */
     suspend fun vin(): String? {
+        if (isCan && responders > 1) vinByEcu()?.let { return it }
         val r = raw("0902", 10000)
         if (isError(r)) return vinKwp()
         val tk = tokens(r)
@@ -390,6 +463,17 @@ class Elm327(private val t: ObdTransport) {
         }
         val vin = out.toString().filter { it.isLetterOrDigit() }
         return if (vin.length >= 17) vin.takeLast(17) else vinKwp()
+    }
+
+    /** VIN quand plusieurs calculateurs répondent : leurs trames arrivent mélangées, seuls les en-têtes permettent de les trier. */
+    private suspend fun vinByEcu(): String? {
+        raw("ATH1")
+        val r = try { raw("0902", 10000) } finally { raw("ATH0") }
+        if (isError(r)) return null
+        return canMessages(r).sortedBy { it.first }.firstNotNullOfOrNull { (_, m) ->
+            if (m.size < 20 || m[0] != 0x49 || m[1] != 0x02) null
+            else m.drop(3).filter { it in 0x30..0x5A }.map { it.toChar() }.filter { it.isLetterOrDigit() }.joinToString("").takeIf { it.length >= 17 }?.takeLast(17)
+        }
     }
 
     /** VIN par l'identification KWP2000 du moteur (1A 90), quand le service 09 ne le donne pas (Suzuki…). */
@@ -610,7 +694,7 @@ class Elm327(private val t: ObdTransport) {
      */
     suspend fun terminal(cmd: String, timeoutMs: Long, maxChars: Int = 20_000, until: (CharSequence) -> Boolean = { false }): TerminalReply {
         if (!allowed(cmd)) return TerminalReply(BLOCKED, false)
-        while (t.incoming.tryReceive().isSuccess) { /* purge */ }
+        ready()
         val sb = StringBuilder()
         t.send((cmd + "\r").toByteArray(Charsets.US_ASCII))
         val done = withTimeoutOrNull(timeoutMs) {
@@ -623,9 +707,10 @@ class Elm327(private val t: ObdTransport) {
             false
         } ?: false
         if (!done) {
-            stopListening(sb)
+            stopListening(sb, PROMPT_MS)
             if ('>' !in sb) throw IOException("Le boîtier ne répond pas ($cmd)")
         }
+        pending = false
         val text = sb.substring(0, sb.indexOf(">")).replace('\u0000', ' ').replace('\r', '\n').lines().map { it.trimEnd() }.filter { it.isNotEmpty() }.joinToString("\n")
         confirm(cmd, text)
         return TerminalReply(text, !done)
@@ -713,6 +798,9 @@ class Elm327(private val t: ObdTransport) {
 
     /** Effacement des codes défaut OBD et du voyant moteur (service 04, diffusé). */
     suspend fun clearDtcs(): Boolean = clearing {
+        // Protocole encore inconnu : l'en-tête 7DF (CAN 11 bits) posé sur une ligne K ou un CAN 29 bits ferait échouer
+        // l'effacement et toutes les lectures suivantes. Aucune réponse à 0100 : contact coupé, rien n'est envoyé.
+        if (protocolNum.isBlank() && !probe()) return@clearing false
         if (isCan) restoreObdHeader()
         tokens(raw("04", 12000)).contains("44").also { note("Effacement OBD (04) : " + if (it) "fait" else "refusé ou pas de réponse") }
     }
@@ -803,6 +891,41 @@ class Elm327(private val t: ObdTransport) {
             for (id in ids.sorted()) {
                 val g = groups.firstOrNull { Integer.bitCount(0x7FF and busMask(it + id).inv()) <= 2 }
                 if (g != null) g += id else groups += mutableListOf(id)
+            }
+            return groups
+        }
+
+        /** CAN 11 bits à 500 kb/s : presque toutes les voitures depuis 2008. */
+        const val DEFAULT_PROTOCOL = "6"
+
+        /** Ligne K (ISO 9141-2, KWP2000) : le bus doit d'abord être réveillé, ce qui prend plusieurs secondes. */
+        private val SLOW_PROTOCOLS = setOf("3", "4", "5")
+
+        /** Numéro de protocole donné par ATDPN, « A » devant s'il vient de la recherche automatique. */
+        private val PROTOCOL = Regex("A?[1-9A-C]")
+
+        /** Attente de la réponse à 0100 : protocole précis (CAN, J1850), ligne K, puis recherche automatique parmi tous. */
+        internal const val QUICK_MS = 3_000L
+        internal const val SLOW_MS = 10_000L
+        internal const val SEARCH_MS = 30_000L
+
+        /** Attente de l'invite « > » après l'interruption d'un échange. */
+        private const val PROMPT_MS = 5_000L
+
+        private const val MAX_GROUP_MISSES = 2
+
+        /**
+         * PIDs du service 01 réunis dans une même demande, 6 au plus. [short] (plusieurs calculateurs répondent) : chaque
+         * réponse doit tenir dans une seule trame, soit 6 octets de PIDs et de données. Au-delà, les trames des calculateurs
+         * arrivent mélangées et, en-têtes masqués, rien ne dit à qui appartient chaque suite : les valeurs seraient fausses.
+         */
+        internal fun pidGroups(pids: List<Int>, short: Boolean): List<List<Int>> {
+            if (!short) return pids.chunked(6)
+            fun size(p: Int) = 1 + (PID_LEN[p] ?: 6)
+            val groups = mutableListOf<MutableList<Int>>()
+            for (p in pids.sortedByDescending { size(it) }) {
+                val g = groups.firstOrNull { it.sumOf { q -> size(q) } + size(p) <= 6 }
+                if (g != null) g += p else groups += mutableListOf(p)
             }
             return groups
         }

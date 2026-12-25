@@ -1,0 +1,103 @@
+package com.cardeck.app.service
+
+/**
+ * Début et fin d'un trajet d'après ce que répond la voiture. Aucune horloge ni appel à Android ici : [now] vient de l'appelant.
+ */
+internal class TripWatch(
+    /** Calculateur muet : contact coupé. */
+    private val silentMs: Long = 3_000L,
+    /** Moteur coupé et voiture arrêtée, calculateur qui répond : arrêt automatique au feu, hybride, ou contact laissé mis. */
+    private val stoppedMs: Long = 5 * 60_000L,
+    /** Liaison avec le boîtier perdue. */
+    private val lostMs: Long = 60_000L,
+) {
+    enum class Verdict {
+        Rien,
+        Debut,
+
+        /** Contact coupé, ou boîtier perdu pour de bon : le trajet est clos, CarDeck n'a plus rien à attendre. */
+        Fin,
+
+        /** Moteur coupé depuis longtemps, mais la voiture répond encore : le trajet est clos, sans mise en veille. */
+        FinArret,
+    }
+
+    /** Depuis quand le calculateur ne répond plus (0 : il répond). */
+    var engineOffSince = 0L
+        private set
+
+    /** Depuis quand le moteur est coupé, voiture arrêtée (0 : il tourne ou elle roule). */
+    var stoppedSince = 0L
+        private set
+
+    /** Depuis quand la liaison avec le boîtier est perdue (0 : elle est là). */
+    var lostSince = 0L
+        private set
+
+    /** Fin réelle du trajet : début du premier des trois comptes depuis que la voiture roulait encore (null : elle roule). */
+    var endedAt: Long? = null
+        private set
+
+    /**
+     * Régime et vitesse lus à l'instant [now], null si la voiture ne les donne pas. Une voiture hybride ou électrique roule
+     * moteur arrêté : une vitesse suffit pour commencer le trajet et le garder ouvert.
+     */
+    fun onEngine(rpm: Double?, speed: Int?, now: Long, recording: Boolean): Verdict {
+        lostSince = 0L
+        if ((rpm ?: 0.0) > RUNNING_RPM || (speed ?: 0) > 0) {
+            engineOffSince = 0L
+            stoppedSince = 0L
+            endedAt = null
+            return if (recording) Verdict.Rien else Verdict.Debut
+        }
+        if (!recording) return Verdict.Rien
+        if (endedAt == null) endedAt = now
+        if (rpm == null && speed == null) {
+            if (engineOffSince == 0L) engineOffSince = now
+            return if (now - engineOffSince > silentMs) Verdict.Fin else Verdict.Rien
+        }
+        engineOffSince = 0L
+        if (stoppedSince == 0L) stoppedSince = now
+        return if (now - stoppedSince > stoppedMs) Verdict.FinArret else Verdict.Rien
+    }
+
+    /** Liaison avec le boîtier perdue pendant un trajet. */
+    fun onLinkLost(now: Long): Verdict {
+        if (lostSince == 0L) lostSince = now
+        if (endedAt == null) endedAt = now
+        return if (now - lostSince > lostMs) Verdict.Fin else Verdict.Rien
+    }
+
+    /** Comptes remis à zéro : trajet clos, ou boîtier pris par un diagnostic (la voiture a pu repartir entre-temps). */
+    fun reset() {
+        engineOffSince = 0L
+        stoppedSince = 0L
+        lostSince = 0L
+        endedAt = null
+    }
+
+    companion object {
+        /** Au-dessus, le moteur tourne. */
+        const val RUNNING_RPM = 300.0
+    }
+}
+
+/**
+ * Rythme des recherches de protocole tant que la voiture ne répond pas. Le protocole le plus probable est essayé à chaque
+ * tour (l'utilisateur met le contact et attend) ; la recherche automatique, qui occupe le boîtier jusqu'à 30 s, seulement de
+ * temps en temps : tout de suite, puis chaque minute. Protocole déjà [known] : la voiture répondra dessus dès le contact
+ * mis, et une recherche en cours à ce moment-là ne ferait que retarder la réponse ; elle est donc rare (boîtier changé de voiture).
+ */
+internal class ContactPlan(private val known: Boolean, start: Long) {
+    private var next = if (known) start + KNOWN_MS else start
+
+    fun search(now: Long): Boolean = now >= next
+
+    /** Recherche menée à son terme, sans réponse. */
+    fun searched(now: Long) { next = now + if (known) KNOWN_MS else UNKNOWN_MS }
+
+    companion object {
+        const val UNKNOWN_MS = 60_000L
+        const val KNOWN_MS = 3 * 60_000L
+    }
+}

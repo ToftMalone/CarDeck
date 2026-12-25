@@ -21,7 +21,9 @@ Two live dashboards, switched with one tap:
 
 ### 📟 OBD2 data
 Every engine value your vehicle provides, sorted by category, along with the state of the link to the adapter.
-The list stays visible even when the adapter is disconnected (values show up as soon as it connects).
+The list stays visible even when the adapter is disconnected (values show up as soon as it connects). The page tells an adapter problem
+from a car problem: adapter not connected (with the reason), looking for the ECU, no answer from the car, or ignition off. While the
+Explorer, the terminal or a diagnosis is using the adapter, it says so instead of showing old values.
 
 **OBD terminal** (button on this page): type a command, such as `0904` (CAL ID), `0906` (CVN) or an adapter command such as `ATRV`.
 CarDeck shows the raw answer of each module, and its meaning when it is known (VIN, CAL ID, CVN, fault codes, standard values, refusals).
@@ -76,7 +78,8 @@ most of them with the detection condition from the Swift Sport ZC33S workshop ma
 
 **Clearing faults** after a diagnosis, also in two levels: **basic** (engine OBD codes, warning light, freeze frame) or **full** (every
 module that had codes as well). Cleared codes disappear from the app straight away; if a module refuses (engine running, for example),
-CarDeck says which one and why, and its codes stay listed.
+CarDeck says which one and why, and its codes stay listed. Clearing happens right away or not at all: it is refused while the car is
+moving or while the adapter is busy (Explorer, terminal), and never runs later on its own.
 
 **Full diagnosis**: the adapter is reset first, then CarDeck reads the OBD2 codes of every module, also queries the engine module
 directly, searches every module on the CAN network (engine, ABS…) and reads the fault codes of each one (UDS and KWP2000). The scan
@@ -95,10 +98,12 @@ and how to drive so they complete.
 investigate a fault that wasn't found. The car's serial number is masked in it (see below).
 
 ### 🗺️ Trips
-Open CarDeck (or let it wake up over Bluetooth, see below): the trip starts **on its own** as soon as the engine runs.
-A stalled engine doesn't end it. It ends when the ignition is switched off, when the engine is off and the car stationary for
-1 minute, or when the link to the adapter is lost for 1 minute. CarDeck then goes to sleep, without any notification.
-If you open the app without driving, it also goes to sleep after 5 minutes without a trip, once you leave it.
+Open CarDeck (or let it wake up over Bluetooth, see below): the trip starts **on its own** as soon as the engine runs or the car
+moves (a hybrid driving on electricity counts too). A stalled engine, start-stop at a red light or a queue doesn't end it. It ends
+when the ignition is switched off, when the link to the adapter is lost for 1 minute, or when the engine is off and the car stationary
+for 5 minutes. After the first two, CarDeck goes to sleep, without any notification, unless it is on screen. It also goes to sleep
+after 5 minutes without a trip, once you leave it. Switching to another vehicle ends the trip in progress: it stays with the car that
+made it.
 To save battery, the GPS pauses after 20 seconds at a standstill (traffic lights, queues) and starts again as soon as the car moves.
 
 For each trip: GPS track on an OpenStreetMap map, distance, durations, speeds, **average fuel consumption**, **trip cost** (at the
@@ -120,7 +125,8 @@ of each test is kept (shortest distance for braking). Only on a track or a road 
 
 ### ⏰ Automatic wake-up
 For each vehicle, you choose whether CarDeck wakes up when the phone connects over Bluetooth to your car's head unit, or never
-(you then open the app yourself). For the wake-up to work, Android must let CarDeck ignore battery optimisation: the app asks you
+(you then open the app yourself). If CarDeck is already open and waiting for another car, it switches to this one, unless a trip is
+being recorded. For the wake-up to work, Android must let CarDeck ignore battery optimisation: the app asks you
 when you turn the option on.
 
 ### 💾 Backup
@@ -166,7 +172,7 @@ Each launch greets you with a different message.
 - **A list of more than 4,200 engines** from 54 brands (Peugeot, Renault, Citroën, Volkswagen, Toyota, Suzuki, BMW, Audi, Porsche,
   Ferrari…) with their models, generations and petrol, diesel, hybrid and LPG engines.
 - These vehicles use **standard OBD2 data** (RPM, speed, temperatures, pressures, fault diagnosis, trips and cost). The protocol is
-  detected automatically on connection.
+  detected automatically on connection, then remembered for the next ones.
 - Your vehicle isn't listed? Pick **Other vehicle**: every petrol car since 2001 and diesel car since 2004 has an OBD2 port.
 - Some vehicles are **reverse-engineered** by CarDeck, with model-specific data:
 
@@ -187,6 +193,8 @@ Language. Translations live in `app/src/main/assets/i18n/strings.tsv` (one Frenc
 
 CarDeck works with an **ELM327** adapter over **classic Bluetooth**, **Bluetooth LE** or **Wi-Fi**. Plug it into the diagnostic port
 (under the steering wheel), switch the ignition on, then pair it with your vehicle from the app.
+If the adapter is connected but the car doesn't answer, CarDeck keeps the link and keeps asking: values show up a few seconds after the
+ignition is switched on. The very first connection to a car with an unusual protocol can take about 30 seconds.
 
 Can't find the port? **Where is the OBD2 port?** (on the pairing screen, and on the dashboard while no adapter is paired) shows the
 socket and a drawing of the cabin with the usual places to look, from the most common (under the steering wheel) to the rarest.

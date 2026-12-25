@@ -49,6 +49,18 @@ fun connStatus(vm: AppViewModel, v: VehicleProfile?): Pair<String, ConnKind> {
     }
 }
 
+/** Réponse de la voiture, une fois le boîtier connecté : un boîtier qui marche et une voiture muette sont deux pannes différentes. */
+fun ecuText(ecu: com.cardeck.app.obd.EcuState) = when (ecu) {
+    com.cardeck.app.obd.EcuState.Searching -> "Recherche du calculateur…"
+    com.cardeck.app.obd.EcuState.Silent -> "Pas de réponse : mettez le contact"
+    com.cardeck.app.obd.EcuState.Off -> "Contact coupé"
+    com.cardeck.app.obd.EcuState.Online -> "Calculateur moteur joignable"
+}
+
+/** Raison pour laquelle les valeurs ne sont plus lues (exploration, terminal, diagnostic), null si elles le sont. */
+@Composable
+fun readingPause(vm: AppViewModel): String? = vm.obd.users.collectAsState().value.firstOrNull()?.pause
+
 /** Couleur du point d'état de la liaison. */
 @Composable
 fun connDot(kind: ConnKind) = when (kind) { ConnKind.Ok -> Cd.c.g; ConnKind.Busy -> Cd.c.w; ConnKind.Off -> Cd.c.ol }

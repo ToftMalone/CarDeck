@@ -28,7 +28,6 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.data.PerfConditions
 import com.cardeck.app.data.PerfKind
@@ -109,6 +109,7 @@ fun PerfScreen(vm: AppViewModel) {
     val (connLabel, connKind) = connStatus(vm, v)
     val connected = connKind == ConnKind.Ok
     val supported by vm.obd.supported.collectAsState()
+    val pause = readingPause(vm)
     val changes by vm.repo.changes.collectAsState()
     var kind by rememberSaveable { mutableStateOf(PerfKind.ZeroTo100) }
     var st by remember { mutableStateOf(PerfTimer.State()) }
@@ -118,9 +119,10 @@ fun PerfScreen(vm: AppViewModel) {
     val scroll = rememberScrollState()
 
     LaunchedEffect(Unit) { vm.obd.keepReading() }
-    DisposableEffect(Unit) {
+    // Seulement page visible : CarDeck en arrière-plan ou écran verrouillé, le suivi relit tout (consommation du trajet…).
+    LifecycleStartEffect(Unit) {
         vm.obd.perfMode = true
-        onDispose { vm.obd.perfMode = false; vm.obd.perfBusy = false }
+        onStopOrDispose { vm.obd.perfMode = false; vm.obd.perfBusy = false }
     }
     LaunchedEffect(v.id, changes) { runs = withContext(Dispatchers.IO) { vm.repo.perfRuns(v.id) } }
 
@@ -209,6 +211,9 @@ fun PerfScreen(vm: AppViewModel) {
                     }
                     sup != null && 0x0D !in sup -> com.cardeck.app.ui.EmptyStateCard(
                         Icons.Rounded.Speed, "Vitesse non fournie", "Ce véhicule ne donne pas sa vitesse par la prise OBD2 : impossible de chronométrer.",
+                    )
+                    pause != null -> com.cardeck.app.ui.EmptyStateCard(
+                        Icons.Rounded.Speed, pause, "Les valeurs reviendront dès que le boîtier sera libre.",
                     )
                     else -> LiveCard(kind, st, elapsed, record, lastConditions)
                 }

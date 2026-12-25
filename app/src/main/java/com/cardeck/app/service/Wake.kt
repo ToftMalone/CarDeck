@@ -26,9 +26,15 @@ object Wake {
     /** Un trajet a démarré : les réveils suivants sont de nouveau acceptés aussitôt. */
     fun tripStarted(ctx: Context) = store(ctx).edit().clear().apply()
 
-    /** Sort le véhicule de veille : il devient le véhicule actif et le suivi démarre. */
+    /** Un trajet s'enregistre, ou l'utilisateur se sert du boîtier (diagnostic, exploration, appairage…) : ne pas changer de voiture. */
+    internal fun busy(ctx: Context) = TripService.recording || ctx.cardeck.obd.run { pairing || users.value.isNotEmpty() }
+
+    /**
+     * Sort le véhicule de veille : il devient le véhicule actif et le suivi démarre. Suivi déjà lancé, sans trajet (CarDeck
+     * attend encore une autre voiture, ou va s'endormir) : il passe à ce véhicule et son délai de veille repart de zéro.
+     */
     fun wake(ctx: Context, vehicleId: Long) {
-        if (TripService.live.value != null) return
+        if (busy(ctx)) return
         val sp = store(ctx)
         val now = System.currentTimeMillis()
         val misses = sp.getInt("misses", 0)
@@ -42,7 +48,7 @@ object Wake {
 /** Connexion Bluetooth du téléphone : réveil si c'est l'appareil choisi pour un véhicule. */
 class WakeReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED || TripService.live.value != null) return
+        if (intent.action != BluetoothDevice.ACTION_ACL_CONNECTED || Wake.busy(ctx)) return
         val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
         val repo = ctx.cardeck.repo
         repo.vehicles.value.firstOrNull { repo.wake(it.id).let { w -> w.btReady && w.btAddress.equals(device.address, ignoreCase = true) } }

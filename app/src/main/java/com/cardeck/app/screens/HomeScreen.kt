@@ -69,7 +69,7 @@ import com.cardeck.app.AppViewModel
 import com.cardeck.app.LocalOrigins
 import com.cardeck.app.Perms
 import com.cardeck.app.Screen
-import com.cardeck.app.obd.ObdState
+import com.cardeck.app.obd.EcuState
 import com.cardeck.app.service.TripService
 import com.cardeck.app.ui.AccentRoles
 import com.cardeck.app.ui.Cd
@@ -385,9 +385,11 @@ private fun TileIcon(t: Tile, roles: AccentRoles) {
 @Composable
 private fun ConnectionStrip(vm: AppViewModel) {
     val c = Cd.c
-    val st by vm.obd.state.collectAsState()
-    val ecu by vm.obd.ecuOnline.collectAsState()
-    val obdOk = st is ObdState.Connected
+    val v = rememberActiveVehicle(vm)
+    val ecuState by vm.obd.ecu.collectAsState()
+    val ecu = ecuState == EcuState.Online
+    // Le boîtier du véhicule affiché, pas celui d'une autre voiture encore connecté.
+    val obdOk = connStatus(vm, v).second == ConnKind.Ok
     // Écran large : bandeau limité et centré (pas de liaisons longues de plusieurs centaines de dp) ; plus bas sur un autoradio.
     Box(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), contentAlignment = Alignment.Center) {
         Row(
