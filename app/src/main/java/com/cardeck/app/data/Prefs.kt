@@ -71,6 +71,9 @@ class Prefs(ctx: Context) {
     fun setSupported(vehicleId: Long, pids: Set<Int>) =
         sp.edit { putString("supported_$vehicleId", pids.sorted().joinToString(",") { "%02X".format(it) }) }
 
+    /** Efface les réglages propres à un véhicule supprimé. */
+    fun forget(vehicleId: Long) = sp.edit { listOf("fuel_", "wakeBt_", "wakeBtDevice_", "supported_").forEach { remove(it + vehicleId) } }
+
     var activeVehicleId: Long
         get() = safe(-1L) { sp.getLong("activeVehicle", -1L) }
         set(v) = sp.edit { putLong("activeVehicle", v) }

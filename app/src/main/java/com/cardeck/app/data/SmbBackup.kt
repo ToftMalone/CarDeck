@@ -117,9 +117,6 @@ class SmbProblem(message: String) : Exception(message)
 object SmbBackup {
     private const val EXT = ".cdbak"
 
-    /** Taille maximale d'une sauvegarde relue depuis le serveur (comme la limite de lecture d'une sauvegarde). */
-    const val MAX_DOWNLOAD = 2L * 1024 * 1024 * 1024
-
     private fun config(): SmbConfig = SmbConfig.builder()
         .withTimeout(20, TimeUnit.SECONDS)
         .withSoTimeout(20, TimeUnit.SECONDS)
@@ -229,13 +226,13 @@ object SmbBackup {
         }
     }
 
-    /** Télécharge la sauvegarde [name] du serveur dans [out] (refusée au-delà de [maxBytes]). */
-    fun download(s: SmbServer, name: String, out: File, maxBytes: Long = MAX_DOWNLOAD) {
+    /** Télécharge la sauvegarde [name] du serveur dans [out] (refusée au-delà de [maxBytes], la place disponible). */
+    fun download(s: SmbServer, name: String, out: File, maxBytes: Long = Backup.room(out.parentFile!!)) {
         if (!safeName(name)) throw SmbProblem("Nom de fichier incorrect")
         withShare(s) { share ->
             share.openFile(s.pathOf(name), EnumSet.of(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
                 val size = f.fileInformation.standardInformation.endOfFile
-                if (size > maxBytes) throw SmbProblem("Fichier anormalement volumineux : téléchargement refusé")
+                if (size > maxBytes) throw SmbProblem(Backup.NO_SPACE)
                 var total = 0L
                 f.inputStream.use { input ->
                     out.outputStream().use { o ->
@@ -244,7 +241,7 @@ object SmbBackup {
                             val n = input.read(buf)
                             if (n < 0) break
                             total += n
-                            if (total > maxBytes) throw SmbProblem("Fichier anormalement volumineux : téléchargement refusé")
+                            if (total > maxBytes) throw SmbProblem(Backup.NO_SPACE)
                             o.write(buf, 0, n)
                         }
                     }

@@ -135,6 +135,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Suivi automatique des trajets du véhicule actif.
         if (vm.onboarded) TripService.start(this)
+        vm.onForeground(true)
+    }
+
+    override fun onPause() {
+        vm.onForeground(false)
+        super.onPause()
     }
 }
 

@@ -115,8 +115,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Avancement du téléchargement (null = aucun en cours). */
     var updateProgress by mutableStateOf<Float?>(null)
         private set
-    /** Proposition affichée au lancement (masquée par « Plus tard » jusqu'au prochain lancement). */
+    /** Proposition affichée au lancement (masquée par « Plus tard » jusqu'au prochain lancement), puis suivi du téléchargement. */
     var updatePrompt by mutableStateOf(false)
+    /** Échec du téléchargement ou de l'installation, affiché dans la fenêtre et dans Paramètres. */
+    var updateFailure by mutableStateOf<String?>(null)
+        private set
+    /** L'APK est prêt, mais un trajet est en cours : l'installation, qui arrête CarDeck, attend sa fin. */
+    var updateWaiting by mutableStateOf(false)
+        private set
+    /** APK vérifié dont l'installation est demandée et pas encore ouverte. */
+    private var updateReady: Pair<java.io.File, com.cardeck.app.data.Release>? = null
+    private var installJob: Job? = null
+    /** CarDeck est affichée : Android bloque, sans rien signaler, un écran ouvert depuis l'arrière-plan. */
+    private var foreground = false
 
     /** Version plus récente que celle installée, avec un APK à télécharger. */
     val update: com.cardeck.app.data.Release?
@@ -136,20 +147,63 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun installUpdate() {
         val u = update ?: return
+        if (updateReady != null) { openInstaller(); return }
         if (updateProgress != null) return
-        updatePrompt = false
+        updateFailure = null
         updateProgress = 0f
         viewModelScope.launch {
             val f = withContext(Dispatchers.IO) {
                 runCatching {
-                    com.cardeck.app.data.Updater.download(ctx, u) { p -> viewModelScope.launch { updateProgress = p } }
-                        .also { com.cardeck.app.data.Updater.verify(ctx, it, u) }
+                    com.cardeck.app.data.Updater.cached(ctx, u)
+                        ?: com.cardeck.app.data.Updater.download(ctx, u) { p -> viewModelScope.launch { updateProgress = p } }
+                            .also { com.cardeck.app.data.Updater.verify(ctx, it, u) }
                 }
             }
             updateProgress = null
-            f.onSuccess { runCatching { com.cardeck.app.data.Updater.install(ctx, it) }.onFailure { e -> showSnack("Installation impossible : ${e.message}") } }
-                .onFailure { showSnack(it.message ?: "Téléchargement impossible") }
+            f.onSuccess { updateReady = it to u; openInstaller() }.onFailure { updateFailed(it.message ?: "Téléchargement impossible") }
         }
+    }
+
+    private fun updateFailed(msg: String) {
+        updateFailure = msg
+        if (!updatePrompt) showSnack(msg)
+    }
+
+    /**
+     * Ouvre l'installeur d'Android sur l'APK prêt. L'installation arrête CarDeck : jamais pendant un trajet, dont la suite ne
+     * serait pas enregistrée. Appli à l'arrière-plan : repris au retour ([onForeground]).
+     */
+    private fun openInstaller() {
+        if (installJob?.isActive == true) return
+        installJob = viewModelScope.launch {
+            val (apk, release) = updateReady ?: return@launch
+            while (true) {
+                updateWaiting = TripService.recording
+                if (updateWaiting) { delay(2_000); continue }
+                if (!foreground) return@launch
+                // Le fichier a pu attendre longtemps : vérifié à nouveau juste avant d'être installé.
+                val ok = withContext(Dispatchers.IO) { runCatching { com.cardeck.app.data.Updater.verify(ctx, apk, release) } }
+                if (ok.isFailure) { updateReady = null; updateFailed(ok.exceptionOrNull()?.message ?: "Téléchargement impossible"); return@launch }
+                if (!TripService.recording && foreground) break
+            }
+            updateReady = null
+            runCatching { com.cardeck.app.data.Updater.install(ctx, apk) }
+                .onSuccess { updatePrompt = false }.onFailure { updateFailed("Installation impossible : ${it.message}") }
+        }
+    }
+
+    /** Renonce à l'installation en attente ; l'APK téléchargé est gardé pour la prochaine fois. */
+    fun cancelInstall() {
+        installJob?.cancel()
+        updateReady = null
+        updateWaiting = false
+        updatePrompt = false
+    }
+
+    /** CarDeck passe au premier plan ou le quitte. */
+    fun onForeground(on: Boolean) {
+        foreground = on
+        if (on && updateReady != null) openInstaller()
     }
 
     // ---- Apparence ----
@@ -276,6 +330,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var vinBusy by mutableStateOf(false)
         private set
 
+    /** Numéro de la dernière lecture demandée : le résultat d'une lecture abandonnée ne s'applique pas au véhicule suivant. */
+    @Volatile private var vinRequest = 0
+
     /** Profil déjà au garage portant ce VIN, s'il existe. */
     val vinExisting: com.cardeck.app.data.VehicleProfile?
         get() = vinResult?.let { r -> repo.vehicles.value.firstOrNull { it.vin.equals(r.vin, ignoreCase = true) } }
@@ -294,8 +351,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         vinBusy = true
+        val mine = ++vinRequest
         viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) { obd.useNow(ObdUser.Diagnostic) { e -> if (e.probe()) e.vin() else null } }
+            // Lecture abandonnée (retour) : elle n'est pas coupée au milieu d'un échange avec le boîtier, mais son résultat est ignoré.
+            val r = withContext(Dispatchers.IO) { obd.useNow(ObdUser.Diagnostic) { e -> if (mine == vinRequest && e.probe()) e.vin() else null } }
+            if (mine != vinRequest) return@launch
             vinBusy = false
             when (r) {
                 is ObdManager.Now.Busy -> showSnack(r.reason)
@@ -326,16 +386,61 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearVin() {
+        vinRequest++
         vinResult = null; vinFailed = false; vinAdapter = null; vinBusy = false
     }
 
+    // ---- Suppression d'un véhicule ou d'un trajet ----
+    /** Suppression en cours : sa fenêtre reste ouverte, boutons bloqués. */
+    var deleting by mutableStateOf(false)
+        private set
+
+    /** Suppression refusée ou ratée, affichée dans la fenêtre de confirmation. */
+    var deleteError by mutableStateOf<String?>(null)
+        private set
+
+    fun clearDeleteError() { deleteError = null }
+
+    /**
+     * Supprime un véhicule et tout ce qui lui est propre : trajets, diagnostics, réglages, découvertes de l'explorateur et
+     * journal du diagnostic. Hors du fil principal : des mois de trajets demandent plusieurs secondes.
+     */
     fun deleteVehicle(id: Long) {
-        repo.deleteVehicle(id)
-        if (repo.vehicles.value.isEmpty()) {
-            prefs.onboarded = false
-            onboarded = false
-            stack.clear()
-            stack.add(Screen.Welcome)
+        if (deleting) return
+        deleteError = carBusyMessage(scanning, clearing, explorer.running || obd.exploring)
+            ?: if (TripService.recording) "Trajet en cours : supprimez ce véhicule une fois le moteur arrêté" else null
+        if (deleteError != null) return
+        deleting = true
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    repo.deleteVehicle(id)
+                    runCatching { explorerFolders.delete(id); scanLogFile(id).delete() }
+                }
+            }
+            deleting = false
+            r.onFailure { deleteError = "Suppression impossible : ${it.message}" }
+            if (repo.vehicles.value.isEmpty()) {
+                prefs.onboarded = false
+                onboarded = false
+                stack.clear()
+                stack.add(Screen.Welcome)
+            }
+        }
+    }
+
+    /** Supprime un trajet depuis sa page, puis la quitte. */
+    fun deleteTrip(id: Long) {
+        if (deleting) return
+        deleting = true
+        deleteError = null
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { repo.deleteTrip(id) } }
+            deleting = false
+            r.onSuccess {
+                stack.removeAll { it == Screen.Trip(id) }
+                if (stack.isEmpty()) stack.add(Screen.Home)
+            }.onFailure { deleteError = "Suppression impossible : ${it.message}" }
         }
     }
 
@@ -498,8 +603,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else if (out.noAnswer) {
                 showSnack("Aucun calculateur ne répond : branchez le boîtier et mettez le contact")
             } else {
-                withContext(Dispatchers.IO) { repo.saveScan(v.id, System.currentTimeMillis(), out.ecus, out.codes, out.ff?.first, out.ff?.second) }
-                filter = "all"
+                // Un véhicule disparu entre-temps ne doit pas faire planter l'appli à la fin du scan.
+                val saved = withContext(Dispatchers.IO) { runCatching { repo.saveScan(v.id, System.currentTimeMillis(), out.ecus, out.codes, out.ff?.first, out.ff?.second) } }
+                saved.onSuccess { filter = "all" }.onFailure { e ->
+                    showSnack(if (repo.vehicles.value.none { it.id == v.id }) "Diagnostic non enregistré : ce véhicule n'est plus dans le garage" else "Diagnostic non enregistré : ${e.message}")
+                }
             }
             scanDetail = null
             scanning = false
@@ -513,6 +621,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val terminal = com.cardeck.app.obd.TerminalSession(obd, viewModelScope)
 
     private var explorerJob: Job? = null
+
+    private val explorerFolders = com.cardeck.app.data.ExplorerFolders(ctx.filesDir)
+
+    init { viewModelScope.launch(Dispatchers.IO) { runCatching { explorerFolders.match(repo.createdDates()) } } }
+
+    /** Explorations mises de côté (véhicules absents du garage depuis une restauration), voir [com.cardeck.app.data.ExplorerFolders]. */
+    var asideExplorations by mutableIntStateOf(0)
+        private set
+
+    fun loadAsideExplorations() {
+        viewModelScope.launch { asideExplorations = withContext(Dispatchers.IO) { runCatching { explorerFolders.asideCount() }.getOrDefault(0) } }
+    }
+
+    fun deleteAsideExplorations() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { explorerFolders.deleteAside() } }
+            loadAsideExplorations()
+        }
+    }
 
     /** Dossier des découvertes d'un véhicule. */
     fun explorerDir(vehicleId: Long) = java.io.File(ctx.filesDir, "explorateur/$vehicleId")
@@ -705,7 +832,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val last = repo.lastScan(v.id)
                 if (last != null) {
                     val left = com.cardeck.app.data.ClearedCodes.remaining(last.codes, obdEcuNames, obdOk, done.toSet())
-                    repo.saveScan(v.id, System.currentTimeMillis(), last.ecus, left, if (obdOk) null else last.ffCode, if (obdOk) null else last.ff)
+                    runCatching { repo.saveScan(v.id, System.currentTimeMillis(), last.ecus, left, if (obdOk) null else last.ffCode, if (obdOk) null else last.ff) }
                 }
             }
             val parts = mutableListOf<String>()
@@ -737,29 +864,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun backupName(): String = "CarDeck-" + java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.FRANCE).format(java.util.Date()) + ".cdbak"
 
     /** Écrit la sauvegarde dans le fichier [uri] (supprimé si l'écriture échoue). */
-    private fun backupTo(uri: android.net.Uri, lock: com.cardeck.app.data.BackupLock) {
-        if (backupBusy != null) return
+    private suspend fun backupTo(uri: android.net.Uri, lock: com.cardeck.app.data.BackupLock) {
         // Seulement un document du système (jamais un fichier « file:// » qui désignerait un fichier privé de l'appli).
         if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) { showSnack("Sauvegarde impossible : emplacement refusé"); return }
-        backupBusy = "Sauvegarde en cours…"
-        viewModelScope.launch {
-            val r = withContext(Dispatchers.IO) {
-                runCatching {
-                    val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Fichier inaccessible")
-                    com.cardeck.app.data.Backup.write(ctx, repo, out, lock)
-                }
-            }
-            backupBusy = null
-            val kind = when (lock) {
-                com.cardeck.app.data.BackupLock.None -> "en clair"
-                is com.cardeck.app.data.BackupLock.Personal -> "chiffrée avec votre clé"
-            }
-            r.onSuccess { showSnack("Sauvegarde $kind enregistrée · ${it.vehicles} véhicule${if (it.vehicles > 1) "s" else ""}, ${it.trips} trajet${if (it.trips > 1) "s" else ""}") }
-                .onFailure {
-                    runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
-                    showSnack("Sauvegarde impossible : ${it.message}")
-                }
+        val r = withContext(Dispatchers.IO) {
+            runCatching {
+                val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Fichier inaccessible")
+                com.cardeck.app.data.Backup.write(ctx, repo, out, lock)
+            }.onFailure { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
         }
+        val kind = when (lock) {
+            com.cardeck.app.data.BackupLock.None -> "en clair"
+            is com.cardeck.app.data.BackupLock.Personal -> "chiffrée avec votre clé"
+        }
+        r.onSuccess { showSnack("Sauvegarde $kind enregistrée · ${it.vehicles} véhicule${if (it.vehicles > 1) "s" else ""}, ${it.trips} trajet${if (it.trips > 1) "s" else ""}") }
+            .onFailure { showSnack("Sauvegarde impossible : ${it.message}") }
     }
 
     // ---- Clé personnelle des sauvegardes (fichier-clé) ----
@@ -776,6 +895,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Empreinte de la clé personnelle du téléphone (« A1B2-C3D4 »), null s'il n'en a pas. */
     var backupKeyPrint by mutableStateOf<String?>(null)
         private set
+
+    /** Création ou enregistrement de la clé raté : affiché aussi dans la fenêtre de protection, qui cacherait le message du bas de l'écran. */
+    var backupKeyError by mutableStateOf<String?>(null)
+        private set
+
+    fun clearBackupKeyError() { backupKeyError = null }
+
+    private fun keyFailed(msg: String) { backupKeyError = msg; showSnack(msg) }
 
     private fun setKey(key: ByteArray?) {
         backupKey = key
@@ -797,9 +924,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun ensureBackupKey(then: (String) -> Unit) {
         if (keyJob?.isActive == true) return
+        backupKeyError = null
         keyJob = viewModelScope.launch {
             val stored = withContext(Dispatchers.IO) { runCatching { keyStore.load() } }
-            if (stored.isFailure) { showSnack("Création de la clé impossible sur ce téléphone"); return@launch }
+            if (stored.isFailure) { keyFailed("Création de la clé impossible sur ce téléphone"); return@launch }
             val key = stored.getOrNull()?.also { setKey(it) }
                 ?: pendingKey ?: com.cardeck.app.data.BackupKey.generate().also { pendingKey = it }
             then(com.cardeck.app.data.BackupKey.fileName(key))
@@ -810,12 +938,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun exportBackupKey(uri: android.net.Uri) {
         val key = backupKey ?: pendingKey
         val isNew = backupKey == null
-        if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) { showSnack("Enregistrement du fichier-clé impossible : emplacement refusé"); return }
+        backupKeyError = null
+        if (uri.scheme != android.content.ContentResolver.SCHEME_CONTENT) { keyFailed("Enregistrement du fichier-clé impossible : emplacement refusé"); return }
         viewModelScope.launch {
             if (key == null) {
                 // Clé en attente perdue pendant le choix de l'emplacement (appli fermée par Android) : rien n'a été créé.
                 withContext(Dispatchers.IO) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) } }
-                showSnack("Création de la clé interrompue : relancez-la")
+                keyFailed("Création de la clé interrompue : relancez-la")
                 return@launch
             }
             val r = withContext(Dispatchers.IO) {
@@ -832,7 +961,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
                 .onFailure {
                     runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, uri) }
-                    showSnack("Enregistrement du fichier-clé impossible : ${it.message}")
+                    keyFailed("Enregistrement du fichier-clé impossible : ${it.message}")
                 }
         }
     }
@@ -866,26 +995,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Fichier-clé choisi pour la sauvegarde à restaurer : accepté seulement si c'est bien sa clé. */
     fun provideRestoreKey(uri: android.net.Uri) {
         val req = restoreRequest ?: return
+        restoreError = null
         viewModelScope.launch {
             val key = withContext(Dispatchers.IO) { readKeyFile(uri) }
             when {
-                key == null -> showSnack("Ce fichier n'est pas un fichier-clé CarDeck")
-                !req.header.opensWith(key) -> showSnack("Ce fichier-clé n'est pas celui de cette sauvegarde")
-                restoreRequest === req -> restoreRequest = RestoreRequest(req.file, req.header, key)
+                key == null -> restoreError = "Ce fichier n'est pas un fichier-clé CarDeck"
+                !req.header.opensWith(key) -> restoreError = "Ce fichier-clé n'est pas celui de cette sauvegarde"
+                restoreRequest === req -> restoreRequest = RestoreRequest(req.file, req.header, key, req.explored)
             }
         }
     }
 
     /**
      * Restauration en préparation : fichier choisi et en-tête lu, en attente de confirmation. [key] : clé personnelle
-     * vérifiée pour cette sauvegarde (celle du téléphone ou celle d'un fichier-clé), null tant qu'elle manque.
+     * vérifiée pour cette sauvegarde (celle du téléphone ou celle d'un fichier-clé), null tant qu'elle manque. [explored] : ce
+     * téléphone a des découvertes de l'explorateur, qui ne sont pas dans les sauvegardes.
      */
-    class RestoreRequest(val file: java.io.File, val header: com.cardeck.app.data.BackupHeader, val key: ByteArray? = null) {
+    class RestoreRequest(val file: java.io.File, val header: com.cardeck.app.data.BackupHeader, val key: ByteArray? = null, val explored: Boolean = false) {
         /** Sauvegarde chiffrée avec une clé personnelle que CarDeck n'a pas encore : le fichier-clé est à choisir. */
         val needsKey get() = header.mode == com.cardeck.app.data.BackupCrypto.MODE_KEY && key == null
     }
 
     var restoreRequest by mutableStateOf<RestoreRequest?>(null)
+        private set
+
+    /** Ce qui empêche de restaurer pour l'instant, affiché dans la fenêtre de restauration (un message du bas de l'écran serait derrière). */
+    var restoreError by mutableStateOf<String?>(null)
         private set
 
     /**
@@ -898,6 +1033,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Copie le fichier choisi (document du système seulement) dans la copie privée, puis lit son en-tête avant de demander confirmation. */
     fun prepareRestore(uri: android.net.Uri) {
         if (backupBusy != null) return
+        // Occupé pendant toute la copie : un second fichier choisi entre-temps s'écrirait au même endroit.
+        backupBusy = "Lecture de la sauvegarde…"
         viewModelScope.launch {
             val copy = restoreCopy()
             val r = withContext(Dispatchers.IO) {
@@ -906,12 +1043,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     (ctx.contentResolver.openInputStream(uri) ?: error("Fichier inaccessible")).use { inp ->
                         copy.outputStream().use { out ->
                             val buf = ByteArray(64 * 1024)
+                            val room = com.cardeck.app.data.Backup.room(copy.parentFile!!)
                             var total = 0L
                             while (true) {
                                 val n = inp.read(buf)
                                 if (n < 0) break
                                 total += n
-                                if (total > com.cardeck.app.data.SmbBackup.MAX_DOWNLOAD) throw com.cardeck.app.data.BackupCrypto.BadBackup("Sauvegarde anormalement volumineuse : restauration refusée")
+                                if (total > room) throw com.cardeck.app.data.BackupCrypto.BadBackup(com.cardeck.app.data.Backup.NO_SPACE)
                                 out.write(buf, 0, n)
                             }
                         }
@@ -920,6 +1058,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             r.onSuccess { prepareCopied(copy) }
                 .onFailure { copy.delete(); showSnack(if (it is com.cardeck.app.data.BackupCrypto.BadBackup) it.message ?: "Sauvegarde illisible" else "Fichier illisible : ${it.message}") }
+            backupBusy = null
         }
     }
 
@@ -929,7 +1068,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Clé personnelle : celle du téléphone est essayée d'abord ; sinon le fichier-clé sera demandé.
         r.onSuccess { h ->
             val own = withContext(Dispatchers.IO) { runCatching { keyStore.load() }.getOrNull() }?.takeIf { h.opensWith(it) }
-            restoreRequest = RestoreRequest(copy, h, own)
+            val explored = withContext(Dispatchers.IO) { runCatching { repo.vehicles.value.any { explorerDir(it.id).isDirectory } }.getOrDefault(false) }
+            restoreError = null
+            restoreRequest = RestoreRequest(copy, h, own, explored)
         }
             .onFailure { copy.delete(); showSnack(if (it is com.cardeck.app.data.BackupCrypto.BadBackup) it.message ?: "Sauvegarde illisible" else "Fichier illisible : ${it.message}") }
     }
@@ -939,13 +1080,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Restaure la sauvegarde de [restoreRequest]. */
     fun restoreFrom() {
         val req = restoreRequest ?: return
-        if (backupBusy != null || req.needsKey) return
-        if (com.cardeck.app.service.TripService.recording) { req.file.delete(); restoreRequest = null; showSnack("Trajet en cours : restaurez une fois le moteur arrêté"); return }
+        if (backupBusy != null || deleting || req.needsKey) return
+        // Fenêtre gardée ouverte : il suffit de réessayer ensuite, sans choisir à nouveau le fichier.
+        restoreError = carBusyMessage(scanning, clearing, explorer.running || obd.exploring)
+            ?: if (com.cardeck.app.service.TripService.recording) "Trajet en cours : restaurez une fois le moteur arrêté" else null
+        if (restoreError != null) return
         backupBusy = "Restauration en cours…"
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
+                    // Dossiers de l'explorateur marqués avec le garage actuel : après la restauration, un même numéro peut désigner une autre voiture.
+                    explorerFolders.match(repo.createdDates())
                     com.cardeck.app.data.Backup.read(ctx, repo, req.file.inputStream(), req.key, req.header.mode).also {
+                        runCatching { explorerFolders.match(repo.createdDates()) }
+                        // Journaux de diagnostic : aucun ne correspond plus au dernier diagnostic affiché.
+                        scanLogFile(0).parentFile?.listFiles()?.forEach { it.delete() }
                         // Nouveau téléphone : la clé du fichier-clé devient celle du téléphone (jamais une deuxième clé).
                         if (req.key != null && keyStore.load() == null) runCatching { keyStore.save(req.key) }
                     }
@@ -959,6 +1108,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 themeMode = prefs.themeMode
                 palette = prefs.palette
                 dashSport = prefs.dashMode == "sport"
+                diagFull = prefs.diagFull
+                // Tout ce qui était gardé par numéro de véhicule : le même numéro peut désigner une autre voiture.
+                tripsCache = null
+                scanCache = null
+                readiness = null
+                scanBound = null
+                scanEcus = emptyList()
+                obdEcuNames = emptySet()
+                explorer.reset()
+                loadAsideExplorations()
                 obd.supported.value = null
                 if (repo.vehicles.value.isNotEmpty()) {
                     prefs.onboarded = true
@@ -970,7 +1129,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     onboarded = false
                     stack.clear(); stack.add(Screen.Welcome)
                 }
-                showSnack("Sauvegarde restaurée · ${s.vehicles} véhicule${if (s.vehicles > 1) "s" else ""}, ${s.trips} trajet${if (s.trips > 1) "s" else ""}")
+                val sum = "Sauvegarde restaurée · ${s.vehicles} véhicule${if (s.vehicles > 1) "s" else ""}, ${s.trips} trajet${if (s.trips > 1) "s" else ""}"
+                showSnack(if (s.orphans == 0) sum else "$sum · données incomplètes ignorées : ${s.orphans}")
             }.onFailure {
                 showSnack(if (it is com.cardeck.app.data.BackupCrypto.BadBackup) it.message ?: "Sauvegarde illisible" else "Restauration impossible : ${it.message}")
             }
@@ -1123,10 +1283,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             com.cardeck.app.data.BackupPlace.Server -> backupToSmb(lock)
             com.cardeck.app.data.BackupPlace.Folder -> {
                 val tree = backupFolder ?: return
+                // Occupé dès maintenant : créer le fichier peut être long (stockage en ligne, clé USB), un second appui en créerait un autre, vide.
+                backupBusy = "Sauvegarde en cours…"
                 viewModelScope.launch {
                     val r = withContext(Dispatchers.IO) { runCatching { com.cardeck.app.data.BackupFolder.create(ctx, tree, backupName()) } }
                     r.onSuccess { uri -> backupFiles = null; backupTo(uri, lock) }
                         .onFailure { showSnack("Sauvegarde impossible dans ce dossier : ${it.message}") }
+                    backupBusy = null
                 }
             }
             null -> Unit
@@ -1191,9 +1354,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val tmp = restoreCopy()
             val r = withContext(Dispatchers.IO) { runCatching { com.cardeck.app.data.SmbBackup.download(s, file.name, tmp) } }
-            backupBusy = null
             r.onSuccess { prepareCopied(tmp) }
                 .onFailure { tmp.delete(); showSnack("Téléchargement impossible : ${com.cardeck.app.data.SmbBackup.describe(it)}") }
+            backupBusy = null
         }
     }
 
@@ -1212,4 +1375,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         /** Sauvegarde envoyée au serveur, le temps de l'envoi (dossier de cache privé de l'appli). */
         const val SMB_TMP = "serveur.cdbak.tmp"
     }
+}
+
+/**
+ * Travail en cours avec la voiture qui interdit de supprimer un véhicule ou de remplacer les données : son résultat serait perdu,
+ * ou rangé sur une autre voiture. null si rien ne l'empêche.
+ */
+internal fun carBusyMessage(scanning: Boolean, clearing: Boolean, exploring: Boolean): String? = when {
+    scanning -> "Diagnostic en cours : attendez la fin, puis réessayez"
+    clearing -> "Effacement des défauts en cours : attendez la fin, puis réessayez"
+    exploring -> "Exploration en cours : arrêtez-la, puis réessayez"
+    else -> null
 }

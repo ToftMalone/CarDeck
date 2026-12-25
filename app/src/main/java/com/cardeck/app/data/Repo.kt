@@ -25,6 +25,9 @@ fun purgeRemovedPids(db: SQLiteDatabase) {
 }
 
 private class DbHelper(ctx: Context) : SQLiteOpenHelper(ctx, "cardeck.db", null, DB_VERSION) {
+    // Journal WAL, qu'Android n'active pas de lui-même : une lecture longue (sauvegarde) ne bloque plus les écritures (trajet).
+    init { setWriteAheadLoggingEnabled(true) }
+
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -135,6 +138,28 @@ class Repo(ctx: Context) {
     /** Accès direct à la base, pour la sauvegarde et la restauration. */
     internal val sql: SQLiteDatabase get() = db
 
+    /**
+     * Image figée de la base, pour la sauvegarde : une connexion à part, en lecture seule, garde l'état du début jusqu'à la fin
+     * de [read]. Le trajet en cours continue de s'enregistrer et une fusion peut passer : la sauvegarde n'en voit rien.
+     * « SAVEPOINT » plutôt que beginTransaction, qui prendrait sur Android le verrou d'écriture et arrêterait l'enregistrement.
+     * Si Android n'a pas pu passer en WAL : une seule transaction, et les écritures attendent la fin.
+     */
+    internal fun <T> snapshot(read: (SQLiteDatabase) -> T): T {
+        SQLiteDatabase.openDatabase(db.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS) { /* fichier abîmé : jamais effacé d'ici */ }.use { own ->
+            val mode = android.database.DatabaseUtils.stringForQuery(own, "PRAGMA journal_mode", null)
+            if (mode.equals("wal", ignoreCase = true)) {
+                own.execSQL("SAVEPOINT sauvegarde")
+                return read(own)
+            }
+        }
+        return db.transaction(exclusive = false) { read(this) }
+    }
+
+    /** Date de création de chaque véhicule du garage : avec son numéro, elle désigne le même profil avant et après une restauration. */
+    fun createdDates(): Map<Long, Long> = db.rawQuery("SELECT id, created FROM vehicles", null).use { c ->
+        buildMap { while (c.moveToNext()) put(c.getLong(0), c.getLong(1)) }
+    }
+
     /** Après une restauration : profils, véhicule actif et écrans rechargés. */
     fun afterRestore() {
         prefs.purgeObsolete()
@@ -234,6 +259,7 @@ class Repo(ctx: Context) {
 
     fun deleteVehicle(id: Long) {
         db.delete("vehicles", "id=?", arrayOf(id.toString()))
+        prefs.forget(id)
         reloadVehicles()
         if (_activeId.value == id) _vehicles.value.firstOrNull()?.let { select(it.id) }
         bump()

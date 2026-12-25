@@ -561,7 +561,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                     if (file == null) vm.showSnack("Échec de l'export du trajet") else shareFile(ctx, file, "application/zip", "Exporter le trajet")
                 }
             }, Modifier.shadow(4.dp, CircleShape), c.on, c.sf3)
-            IconBtn(Icons.Rounded.Delete, { confirmDelete = true }, Modifier.shadow(4.dp, CircleShape), c.on, c.sf3)
+            IconBtn(Icons.Rounded.Delete, { vm.clearDeleteError(); confirmDelete = true }, Modifier.shadow(4.dp, CircleShape), c.on, c.sf3)
         }
         // Sous le bouton retour : légende de la consommation.
         if (colors != null && (points?.size ?: 0) >= 2) Box(Modifier.padding(top = 68.dp)) { TrackLegend() }
@@ -652,14 +652,20 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
         }
     }
 
-    if (confirmDelete) {
+    // La fenêtre se ferme avec la page, une fois le trajet supprimé.
+    if (confirmDelete && vm.stack.any { it == Screen.Trip(id) }) {
         AlertDialog(
-            onDismissRequest = { confirmDelete = false },
+            onDismissRequest = { if (!vm.deleting) confirmDelete = false },
             containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
             title = { T("Supprimer ce trajet ?", 22, lineHeight = 28) },
-            text = { T("Le tracé et les données de ce trajet seront définitivement supprimés.", 14, c.onv, lineHeight = 20) },
-            confirmButton = { TextButton({ confirmDelete = false; vm.repo.deleteTrip(id); vm.back() }) { T("Supprimer", 14, c.e, 600) } },
-            dismissButton = { TextButton({ confirmDelete = false }) { T("Annuler", 14, c.p, 500) } },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    T("Le tracé et les données de ce trajet seront définitivement supprimés.", 14, c.onv, lineHeight = 20)
+                    DeleteStatus(vm)
+                }
+            },
+            confirmButton = { TextButton({ vm.deleteTrip(id) }, enabled = !vm.deleting) { T("Supprimer", 14, if (vm.deleting) c.onv else c.e, 600) } },
+            dismissButton = { TextButton({ confirmDelete = false }, enabled = !vm.deleting) { T("Annuler", 14, c.p, 500) } },
         )
     }
 }

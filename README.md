@@ -61,7 +61,7 @@ and **read-only** (only read services are sent: never clearing, writing, actuato
   counters are set aside, the small time lag is searched, and each lead comes with its formula (e.g. `speed ≈ x / 100`), in
   `PISTES.md` and the report. Method adapted from [CANExplorer](https://github.com/AKJ7/CANExplorer) (MIT licence).
 - Result: a **report** (modules, live blocks, plain-text answers, refused identifiers, **decoding leads by correlation**,
-  **engine maps**) plus all the raw data, to **export** as one file.
+  **engine maps**) plus all the raw data, to **export** as one file. The results belong to one vehicle: they are deleted with it.
 
 ### 🩺 Diagnosis
 Reads fault codes (stored, pending, permanent) and freeze frame data, with a built-in code database **translated into the app's
@@ -144,6 +144,11 @@ found there, newest first (**Other file…** opens a backup stored elsewhere). E
   remembers it; on another device, CarDeck asks for the key file to restore. Without it, the backup is unreadable.
 - 🔓 **No protection**: plain file, no password. Anyone who gets the file can read all your data, GPS tracks included.
 
+A backup is a snapshot: you can keep using CarDeck meanwhile, and a trip being recorded carries on. The **Explorer** results are not
+part of it: after a restore, those of a vehicle that is no longer in the garage are set aside (you can erase them from
+**Settings → Backup**) and come back when their vehicle is restored. Restoring and deleting a vehicle are refused while a trip, a
+diagnosis or an exploration is in progress.
+
 A modified or damaged encrypted file is rejected on restore. Backups from CarDeck 0.1 to 0.18 that used an older protection
 (a key built into the app, a password, or tied to a device) are no longer supported. CarDeck doesn't use Android's automatic backup
 (Google Drive) for your data.
@@ -213,7 +218,8 @@ socket and a drawing of the cabin with the usual places to look, from the most c
   model, year, plant) stay readable, the last 6, the serial number that identifies your car, become `******`, in plain text and
   in the raw bytes of the adapter's answers.
 - 🔐 Your backups are **encrypted with your own key**, or plain if you want, in a file or on your own SMB server.
-- 🔄 Updates are offered at launch and can be installed from **Settings → App**, where you'll also find the changelog.
+- 🔄 Updates are offered at launch (never during a trip) and can be installed from **Settings → App**, where you'll also find the
+  changelog. The download shows its progress; the installation waits for the end of the trip, then opens when CarDeck is on screen.
 
 ## Install
 

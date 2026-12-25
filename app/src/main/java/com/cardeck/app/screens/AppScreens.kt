@@ -24,6 +24,9 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +40,7 @@ import com.cardeck.app.BuildConfig
 import com.cardeck.app.Screen
 import com.cardeck.app.data.Release
 import com.cardeck.app.data.Updater
+import com.cardeck.app.service.TripService
 import com.cardeck.app.ui.BackBar
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Ico
@@ -74,12 +78,21 @@ internal fun notesText(raw: String): String = localizedNotes(raw).lines().joinTo
     }.replace("**", "").replace("`", "")
 }.trim()
 
-/** Proposition de mise à jour au lancement (« Plus tard » : reste disponible dans Paramètres). */
+/**
+ * Proposition de mise à jour au lancement (« Plus tard » : reste disponible dans Paramètres). Après « Installer », la fenêtre reste
+ * ouverte : avancement du téléchargement, attente de la fin du trajet, ou erreur.
+ */
 @Composable
 fun UpdateDialog(vm: AppViewModel) {
     val u = vm.update ?: return
+    // Pendant un trajet, la proposition attend la fin (relu à chaque changement du suivi).
+    val live by TripService.live.collectAsState()
+    val driving = remember(live) { TripService.recording }
     if (!vm.updatePrompt) return
     val c = Cd.c
+    val progress = vm.updateProgress
+    val failure = vm.updateFailure
+    if (driving && progress == null && !vm.updateWaiting && failure == null) return
     AlertDialog(
         onDismissRequest = { vm.updatePrompt = false },
         containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv, iconContentColor = c.p,
@@ -89,13 +102,36 @@ fun UpdateDialog(vm: AppViewModel) {
             Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 com.cardeck.app.ui.RefuseObscuredTouches()
                 T("CarDeck ${u.version} est disponible (version installée : ${BuildConfig.VERSION_NAME}).", 14, c.onv, lineHeight = 20)
+                when {
+                    progress != null -> {
+                        T("Téléchargement de la version ${u.version}…", 14, c.p, 500, Modifier.padding(top = 12.dp), lineHeight = 20)
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), color = c.p, trackColor = c.sf4)
+                    }
+                    vm.updateWaiting -> T(UPDATE_WAITS, 14, c.p, 500, Modifier.padding(top = 12.dp), lineHeight = 20)
+                    failure != null -> T(failure, 14, c.e, 500, Modifier.padding(top = 12.dp), lineHeight = 20)
+                }
                 if (u.notes.isNotBlank()) T(notesText(u.notes), 13, c.onv, lineHeight = 18, modifier = Modifier.padding(top = 12.dp))
             }
         },
-        confirmButton = { TextButton({ vm.installUpdate() }) { T("Installer", 14, c.p, 600) } },
-        dismissButton = { TextButton({ vm.updatePrompt = false }) { T("Plus tard", 14, c.p, 500) } },
+        confirmButton = {
+            when {
+                // Masquée, la fenêtre laisse le téléchargement et l'attente continuer (suivi dans Paramètres).
+                progress != null || vm.updateWaiting -> TextButton({ vm.updatePrompt = false }) { T("Masquer", 14, c.p, 600) }
+                else -> TextButton({ vm.installUpdate() }) { T(if (failure != null) "Réessayer" else "Installer", 14, c.p, 600) }
+            }
+        },
+        dismissButton = {
+            when {
+                progress != null -> Unit
+                vm.updateWaiting -> TextButton({ vm.cancelInstall() }) { T("Annuler", 14, c.p, 500) }
+                else -> TextButton({ vm.updatePrompt = false }) { T("Plus tard", 14, c.p, 500) }
+            }
+        },
     )
 }
+
+/** Installer arrête CarDeck : la suite du trajet ne serait pas enregistrée. */
+private const val UPDATE_WAITS = "Téléchargement terminé. Un trajet est en cours : l'installation s'ouvrira à la fin du trajet."
 
 /** Section « Application » des paramètres : mise à jour, journal des nouveautés, à propos. */
 @Composable
@@ -113,6 +149,7 @@ fun AppSection(vm: AppViewModel) {
                     T(
                         when {
                             vm.updateProgress != null -> "Téléchargement de la version ${u?.version}…"
+                            vm.updateWaiting -> UPDATE_WAITS
                             u != null -> "Version ${u.version} disponible (installée : ${BuildConfig.VERSION_NAME})"
                             vm.updateChecking -> "Recherche de mises à jour…"
                             vm.updateError != null -> "Version ${BuildConfig.VERSION_NAME} installée · vérification impossible"
@@ -125,8 +162,10 @@ fun AppSection(vm: AppViewModel) {
                 if (vm.updateChecking) Spinner()
             }
             vm.updateProgress?.let { p -> LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), color = c.p, trackColor = c.sf4) }
+            vm.updateFailure?.takeIf { vm.updateProgress == null }?.let { T(it, 13, c.e, 500, Modifier.padding(top = 8.dp), lineHeight = 18) }
             when {
                 vm.updateProgress != null -> {}
+                vm.updateWaiting -> TextBtn("Annuler", { vm.cancelInstall() })
                 vm.update != null -> TextBtn("Installer la version ${vm.update?.version}", { vm.installUpdate() })
                 !vm.updateChecking -> TextBtn("Rechercher une mise à jour", { vm.checkUpdate() })
             }

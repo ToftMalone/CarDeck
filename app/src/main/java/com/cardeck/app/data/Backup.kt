@@ -2,6 +2,7 @@ package com.cardeck.app.data
 
 import android.content.Context
 import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
 import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
 import com.cardeck.app.BuildConfig
@@ -22,7 +23,17 @@ object Backup {
     /** Tables sauvegardées, dans l'ordre de restauration (parents avant enfants). */
     private val TABLES = listOf("vehicles", "trips", "trip_points", "trip_samples", "scans", "scan_codes", "perf_runs")
 
-    class Summary(val vehicles: Int, val trips: Int)
+    /** Table parente de chaque table liée : colonne qui la désigne, puis son nom. */
+    private val PARENTS = mapOf(
+        "trips" to ("vehicle_id" to "vehicles"), "trip_points" to ("trip_id" to "trips"), "trip_samples" to ("trip_id" to "trips"),
+        "scans" to ("vehicle_id" to "vehicles"), "scan_codes" to ("scan_id" to "scans"), "perf_runs" to ("vehicle_id" to "vehicles"),
+    )
+
+    /** Lignes lues à la fois : une tranche tient dans une fenêtre de curseur d'Android (2 Mo). */
+    private const val SLICE = 5_000
+
+    /** Contenu d'une sauvegarde ; [orphans] : lignes ignorées à la restauration, faute de la ligne à laquelle elles se rattachent. */
+    class Summary(val vehicles: Int, val trips: Int, val orphans: Int = 0)
 
     /** En-tête de la sauvegarde (mode de protection), sans rien déchiffrer. */
     fun header(input: InputStream): BackupHeader = input.use { BackupCrypto.header(it) }
@@ -34,22 +45,64 @@ object Backup {
             val prefs = Prefs(ctx).raw.all.filterValues { it != null }
             d.writeInt(prefs.size)
             prefs.forEach { (k, v) -> d.writeUTF(k); writeValue(d, v) }
-            val db = repo.sql
             d.writeInt(TABLES.size)
-            for (t in TABLES) {
-                d.writeUTF(t)
-                db.rawQuery("SELECT * FROM $t", null).use { c ->
-                    d.writeInt(c.columnCount)
-                    c.columnNames.forEach { d.writeUTF(it) }
-                    while (c.moveToNext()) {
-                        d.writeBoolean(true)
-                        for (i in 0 until c.columnCount) writeValue(d, cell(c, i))
-                    }
-                    d.writeBoolean(false)
-                }
+            // Toutes les tables dans le même état : une mesure n'y est jamais sans son trajet, même si des trajets sont fusionnés entre-temps.
+            return repo.snapshot { db ->
+                val rows = TABLES.associateWith { writeTable(d, db, it) }
+                Summary(rows.getValue("vehicles"), rows.getValue("trips"))
             }
         }
-        return Summary(repo.vehicles.value.size, count(repo, "trips"))
+    }
+
+    /** Écrit une table (noms des colonnes, puis lignes) ; renvoie son nombre de lignes. */
+    private fun writeTable(d: DataOutputStream, db: SQLiteDatabase, table: String): Int {
+        d.writeUTF(table)
+        var total = 0
+        var named = false
+        slices(SLICE) { after ->
+            db.rawQuery("SELECT rowid, * FROM $table WHERE rowid > ? ORDER BY rowid LIMIT $SLICE", arrayOf(after.toString())).use { c ->
+                if (!named) {
+                    d.writeInt(c.columnCount - 1)
+                    c.columnNames.drop(1).forEach { d.writeUTF(it) }
+                    named = true
+                }
+                var last = after
+                while (c.moveToNext()) {
+                    last = c.getLong(0)
+                    d.writeBoolean(true)
+                    for (i in 1 until c.columnCount) writeValue(d, cell(c, i))
+                }
+                total += c.count
+                c.count to last
+            }
+        }
+        d.writeBoolean(false)
+        return total
+    }
+
+    /**
+     * Parcourt une table par tranches de [size] lignes, dans l'ordre de leur numéro interne : [read] lit la tranche qui suit la
+     * ligne donnée et renvoie son nombre de lignes et le numéro de la dernière. Un seul curseur sur toute la table serait relu
+     * depuis la première ligne à chaque fenêtre : la durée augmenterait avec le carré du nombre de mesures.
+     */
+    internal inline fun slices(size: Int, read: (after: Long) -> Pair<Int, Long>) {
+        var after = Long.MIN_VALUE
+        do {
+            val (n, last) = read(after)
+            after = last
+        } while (n >= size)
+    }
+
+    /**
+     * Ajout d'une ligne. Une ligne liée n'est ajoutée que si sa ligne parente existe : les sauvegardes d'avant la lecture en une
+     * fois pouvaient contenir des mesures sans leur trajet (fusion pendant la sauvegarde), et tout était refusé pour elles.
+     */
+    internal fun insertSql(table: String, cols: List<String>): String {
+        val into = "INSERT INTO $table(${cols.joinToString(",")})"
+        val values = cols.indices.joinToString(",") { "?${it + 1}" }
+        val (key, parent) = PARENTS[table] ?: return "$into VALUES($values)"
+        val k = cols.indexOf(key)
+        return if (k < 0) "$into VALUES($values)" else "$into SELECT $values WHERE EXISTS(SELECT 1 FROM $parent WHERE id=?${k + 1})"
     }
 
     /**
@@ -67,7 +120,9 @@ object Backup {
         val packed = Counted(plain)
         // Un fichier en clair n'a pas d'authentification : un fichier qui n'est pas du gzip est signalé simplement.
         val gz = try { GZIPInputStream(packed, 64 * 1024) } catch (_: java.util.zip.ZipException) { throw BackupCrypto.BadBackup("Sauvegarde illisible") }
-        val d = DataInputStream(Limited(gz, packed).buffered(64 * 1024))
+        val disk = java.io.File(repo.sql.path).parentFile
+        val d = DataInputStream(Limited(gz, { packed.n }) { disk?.usableSpace ?: Long.MAX_VALUE }.buffered(64 * 1024))
+        var orphans = 0
         val prefs = d.use {
             if (d.readUTF() != "CarDeck" || d.readInt() != FORMAT) throw BackupCrypto.BadBackup("Sauvegarde illisible")
             if (d.readInt() > DB_VERSION) throw BackupCrypto.BadBackup("Sauvegarde d'une version plus récente de CarDeck : mettez l'application à jour")
@@ -95,9 +150,7 @@ object Backup {
                         buildMap { while (c.moveToNext()) put(c.getString(1), c.getString(2).uppercase(java.util.Locale.ROOT)) }
                     } else emptyMap()
                     val keep = cols.indices.filter { cols[it] in types && !(table == "vehicles" && !trusted && cols[it] in ADAPTER_COLS) }
-                    val stmt = if (keep.isEmpty()) null else db.compileStatement(
-                        "INSERT INTO $table(${keep.joinToString(",") { cols[it] }}) VALUES(${keep.joinToString(",") { "?" }})",
-                    )
+                    val stmt = if (keep.isEmpty()) null else db.compileStatement(insertSql(table, keep.map { cols[it] }))
                     while (d.readBoolean()) {
                         val row = cols.map { readValue(d) }
                         if (stmt == null) continue
@@ -110,7 +163,7 @@ object Backup {
                                 else -> stmt.bindString(j + 1, v as String)
                             }
                         }
-                        stmt.executeInsert()
+                        if (stmt.executeInsert() < 0) orphans++
                     }
                     stmt?.close()
                 }
@@ -132,7 +185,7 @@ object Backup {
             }
         }
         repo.afterRestore()
-        return Summary(repo.vehicles.value.size, count(repo, "trips"))
+        return Summary(repo.vehicles.value.size, count(repo, "trips"), orphans)
     }
 
     /** Colonnes du boîtier OBD2 d'un véhicule, non reprises d'une sauvegarde en clair. */
@@ -206,7 +259,9 @@ object Backup {
      * Limites de lecture : une sauvegarde peut venir de n'importe où (en clair, ou chiffrée avec la clé de l'utilisateur).
      * Sans elles, un petit fichier compressé fabriqué exprès ferait allouer des centaines de Mo, ou remplirait le stockage.
      * Une vraie sauvegarde n'a que de petites valeurs (textes, nombres) et se compresse au plus d'une dizaine de fois : le contenu
-     * décompressé est limité à [MAX_RATIO] fois le fichier, plus [MAX_FREE] ; des années de trajets restent bien en dessous.
+     * décompressé est limité à [MAX_RATIO] fois le fichier, plus [MAX_FREE]. Pas de taille maximale : une sauvegarde que CarDeck a
+     * écrite doit toujours pouvoir être reprise, même après des années de trajets. La restauration s'arrête seulement, sans rien
+     * modifier, quand il ne reste plus que [MIN_SPACE] sur le téléphone (regardé tous les [CHECK_EVERY] de contenu).
      */
     private const val MAX_VALUE = 64 * 1024
     private const val MAX_TEXT = 64 * 1024
@@ -215,7 +270,12 @@ object Backup {
     private const val MAX_SET = 1_000
     private const val MAX_RATIO = 40L
     private const val MAX_FREE = 32L * 1024 * 1024
-    private const val MAX_CONTENT = 2L * 1024 * 1024 * 1024
+    private const val MIN_SPACE = 100L * 1024 * 1024
+    private const val CHECK_EVERY = 64L * 1024 * 1024
+    internal const val NO_SPACE = "Espace libre insuffisant sur le téléphone pour restaurer cette sauvegarde"
+
+    /** Taille maximale de la copie de travail d'une sauvegarde à restaurer dans [dir] : l'espace libre, moins une réserve. */
+    fun room(dir: java.io.File): Long = maxOf(CHECK_EVERY, dir.usableSpace - MIN_SPACE)
 
     /** Nombre d'éléments annoncé par le fichier, refusé s'il est négatif ou dépasse [max]. */
     private fun count(d: DataInputStream, max: Int): Int =
@@ -229,13 +289,18 @@ object Backup {
         override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) n += it }
     }
 
-    /** Contenu décompressé limité à [MAX_RATIO] fois les octets compressés lus ([packed]) plus [MAX_FREE], et à [MAX_CONTENT]. */
-    private class Limited(input: InputStream, private val packed: Counted) : java.io.FilterInputStream(input) {
+    /** Contenu décompressé limité à [MAX_RATIO] fois les octets compressés lus ([packed]) plus [MAX_FREE], et par l'espace libre ([free]). */
+    internal class Limited(input: InputStream, private val packed: () -> Long, private val free: () -> Long) : java.io.FilterInputStream(input) {
         private var n = 0L
+        private var check = CHECK_EVERY
         private fun add(k: Int): Int {
             if (k > 0) {
                 n += k
-                if (n > MAX_CONTENT || n > packed.n * MAX_RATIO + MAX_FREE) throw BackupCrypto.BadBackup("Sauvegarde anormalement volumineuse : restauration refusée")
+                if (n > packed() * MAX_RATIO + MAX_FREE) throw BackupCrypto.BadBackup("Sauvegarde anormalement volumineuse : restauration refusée")
+                if (n >= check) {
+                    check = n + CHECK_EVERY
+                    if (free() < MIN_SPACE) throw BackupCrypto.BadBackup(NO_SPACE)
+                }
             }
             return k
         }

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -105,7 +106,7 @@ fun SettingsScreen(vm: AppViewModel) {
                         T(v.adapter?.let { "Boîtier : ${it.name} (${it.transport.label})" } ?: "Aucun boîtier associé", 12, c.onv, maxLines = 1)
                     }
                     Box(Modifier.size(40.dp).clip(CircleShape).clickable { vm.go(Screen.EditVehicle(v.id)) }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Edit, 22, c.onv) }
-                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { toDelete = v }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.DeleteOutline, 22, c.onv) }
+                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { vm.clearDeleteError(); toDelete = v }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.DeleteOutline, 22, c.onv) }
                 }
             }
             Row(
@@ -158,16 +159,30 @@ fun SettingsScreen(vm: AppViewModel) {
         }
     }
 
-    toDelete?.let { v ->
+    // La fenêtre se ferme quand le véhicule a disparu du garage.
+    toDelete?.takeIf { v -> vm.deleting || vehicles.any { it.id == v.id } }?.let { v ->
         AlertDialog(
-            onDismissRequest = { toDelete = null },
+            onDismissRequest = { if (!vm.deleting) toDelete = null },
             containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
             title = { T("Supprimer « ${v.nickname} » ?", 22, lineHeight = 28) },
-            text = { T("Le profil et toutes ses données (trajets, diagnostics, boîtier associé) seront définitivement supprimés.", 14, c.onv, lineHeight = 20) },
-            confirmButton = { TextButton({ toDelete = null; vm.deleteVehicle(v.id) }) { T("Supprimer", 14, c.e, 600) } },
-            dismissButton = { TextButton({ toDelete = null }) { T("Annuler", 14, c.p, 500) } },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    T("Le profil et toutes ses données (trajets, diagnostics, découvertes de l'explorateur, boîtier associé) seront définitivement supprimés.", 14, c.onv, lineHeight = 20)
+                    DeleteStatus(vm)
+                }
+            },
+            confirmButton = { TextButton({ vm.deleteVehicle(v.id) }, enabled = !vm.deleting) { T("Supprimer", 14, if (vm.deleting) c.onv else c.e, 600) } },
+            dismissButton = { TextButton({ toDelete = null }, enabled = !vm.deleting) { T("Annuler", 14, c.p, 500) } },
         )
     }
+}
+
+/** Dans la fenêtre de confirmation d'une suppression : suppression en cours, ou ce qui l'a empêchée. */
+@Composable
+internal fun DeleteStatus(vm: AppViewModel) {
+    val c = Cd.c
+    if (vm.deleting) T("Suppression…", 13, c.p, 500)
+    vm.deleteError?.let { T(it, 13, c.e, 500, lineHeight = 18) }
 }
 
 /** Sortie de veille par véhicule : à la connexion Bluetooth à l'appareil choisi (autoradio de la voiture). */
@@ -277,11 +292,12 @@ private fun BackupSection(vm: AppViewModel) {
     var showPlace by remember { mutableStateOf(false) }
     var showSmb by remember { mutableStateOf(false) }
     var showFiles by remember { mutableStateOf(false) }
+    var showAside by remember { mutableStateOf(false) }
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { vm.setBackupFolder(it) } }
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.prepareRestore(it) } }
     val saveKey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportBackupKey(it) } }
     val openKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackupKey(it) } }
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSmb(); vm.loadBackupKey(); vm.loadBackupPlace() }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSmb(); vm.loadBackupKey(); vm.loadBackupPlace(); vm.loadAsideExplorations() }
     val keyPrint = vm.backupKeyPrint
     val busy = vm.backupBusy
     val place = vm.backupPlaceLabel
@@ -295,7 +311,7 @@ private fun BackupSection(vm: AppViewModel) {
             busy == null,
         ) { showPlace = true }
         BackupRow(Icons.Rounded.Lock, "Sauvegarder les données", "Véhicules, trajets, diagnostics et réglages", busy == null) {
-            if (place == null) showPlace = true else choosing = true
+            if (place == null) showPlace = true else { vm.clearBackupKeyError(); choosing = true }
         }
         BackupRow(Icons.Rounded.Restore, "Restaurer une sauvegarde", "Remplace toutes les données actuelles", busy == null) {
             if (place == null) showPlace = true else { vm.refreshBackupFiles(); showFiles = true }
@@ -312,6 +328,14 @@ private fun BackupSection(vm: AppViewModel) {
                 openKey.launch(arrayOf("*/*"))
             }
         }
+        val aside = vm.asideExplorations
+        if (aside > 0) {
+            BackupRow(
+                Icons.Rounded.TravelExplore, "Explorations mises de côté",
+                "$aside véhicule${if (aside > 1) "s" else ""} absent${if (aside > 1) "s" else ""} du garage · toucher pour les effacer",
+                busy == null,
+            ) { showAside = true }
+        }
     }
     T(
         busy ?: "Au moment de sauvegarder, vous choisissez la protection : chiffrée avec votre clé, ou aucune.",
@@ -320,7 +344,7 @@ private fun BackupSection(vm: AppViewModel) {
 
     if (choosing) {
         BackupProtectionDialog(
-            vm.personalLock(), busy == null,
+            vm.personalLock(), busy == null, vm.backupKeyError,
             onCreateKey = { vm.ensureBackupKey { name -> saveKey.launch(name) } },
             onDismiss = { choosing = false },
         ) { lock ->
@@ -341,6 +365,24 @@ private fun BackupSection(vm: AppViewModel) {
             vm, onDismiss = { showFiles = false },
             onOther = { showFiles = false; open.launch(arrayOf("*/*")) },
         ) { showFiles = false; vm.restoreFromPlace(it) }
+    }
+
+    if (showAside) {
+        AlertDialog(
+            onDismissRequest = { showAside = false },
+            containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
+            title = { T("Explorations mises de côté", 22, lineHeight = 28) },
+            text = {
+                T(
+                    "Ces découvertes de l'explorateur sont celles de véhicules qui ne sont plus dans le garage. " +
+                        "Elles reviennent d'elles-mêmes si vous restaurez une sauvegarde qui contient leur véhicule, sauf les plus anciennes, dont le véhicule n'était pas noté. " +
+                        "Effacées, elles sont perdues.",
+                    14, c.onv, lineHeight = 20,
+                )
+            },
+            confirmButton = { TextButton({ showAside = false; vm.deleteAsideExplorations() }) { T("Effacer", 14, c.e, 600) } },
+            dismissButton = { TextButton({ showAside = false }) { T("Annuler", 14, c.p, 500) } },
+        )
     }
 
     vm.restoreRequest?.let { req -> RestoreDialog(vm, req) }
@@ -386,7 +428,7 @@ private fun BackupPlaceDialog(vm: AppViewModel, onDismiss: () -> Unit, onFolder:
  */
 @Composable
 private fun BackupProtectionDialog(
-    personal: BackupLock.Personal?, enabled: Boolean,
+    personal: BackupLock.Personal?, enabled: Boolean, error: String?,
     onCreateKey: () -> Unit, onDismiss: () -> Unit, onConfirm: (BackupLock) -> Unit,
 ) {
     val c = Cd.c
@@ -398,6 +440,7 @@ private fun BackupProtectionDialog(
         title = { T("Protéger la sauvegarde", 22, lineHeight = 28) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                error?.let { T(it, 13, c.e, 500, lineHeight = 18) }
                 ProtectionOption(
                     Icons.Rounded.Key, "Chiffrée avec ma clé",
                     if (personal != null) "Chiffrée (AES-256) avec votre clé personnelle, sans mot de passe. Illisible sans votre fichier-clé : " +
@@ -557,6 +600,8 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 com.cardeck.app.ui.RefuseObscuredTouches()
+                // En premier : visible sans défiler sur un écran peu haut (autoradio).
+                vm.restoreError?.let { T(it, 14, c.e, 500, lineHeight = 20) }
                 T(
                     when (req.header.mode) {
                         BackupCrypto.MODE_PLAIN -> "🔓 Sauvegarde en clair (sans protection)."
@@ -573,6 +618,7 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
                 }
                 if (req.needsKey) T("Ce téléphone n'a pas la clé de cette sauvegarde : choisissez son fichier-clé pour continuer.", 14, c.on, lineHeight = 20)
                 T("Toutes les données actuelles (véhicules, trajets, diagnostics, réglages) seront remplacées par celles de la sauvegarde.", 14, c.onv, lineHeight = 20)
+                if (req.explored) T("Les découvertes de l'explorateur ne sont pas dans les sauvegardes : celles d'un véhicule absent de cette sauvegarde sont mises de côté, et reviennent si vous le restaurez.", 14, c.onv, lineHeight = 20)
                 vm.backupBusy?.let { T(it, 13, c.p) }
             }
         },

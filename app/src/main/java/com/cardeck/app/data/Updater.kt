@@ -65,14 +65,22 @@ object Updater {
         return 0
     }
 
+    private fun apkFile(ctx: Context, r: Release) = File(File(ctx.cacheDir, "updates"), "CarDeck-${r.version}.apk")
+
+    /** APK de [r] déjà téléchargé (installation remise à plus tard ou annulée), s'il passe encore toutes les vérifications ; null sinon. */
+    fun cached(ctx: Context, r: Release): File? =
+        apkFile(ctx, r).takeIf { it.isFile }?.takeIf { runCatching { verify(ctx, it, r) }.isSuccess }
+
     /** Télécharge l'APK de [r] dans le cache ; [progress] reçoit l'avancement de 0 à 1. */
     fun download(ctx: Context, r: Release, progress: (Float) -> Unit): File {
         val url = r.apkUrl ?: throw java.io.IOException("Cette version ne contient pas d'APK")
         // Seulement un fichier publié dans les releases de ce dépôt.
         if (!url.startsWith("https://github.com/$REPO/releases/download/")) throw java.io.IOException("Téléchargement refusé : le fichier ne vient pas des releases de CarDeck")
-        val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
+        val apk = apkFile(ctx, r)
+        val dir = apk.parentFile!!.apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
-        val out = File(dir, "CarDeck-${r.version}.apk")
+        // Nom définitif une fois le fichier complet : un téléchargement coupé net n'est jamais pris pour un APK prêt.
+        val out = File(dir, "${apk.name}.part")
         var c = open(URL(url))
         // GitHub redirige vers un autre domaine : redirection suivie à la main, en HTTPS seulement.
         var hops = 0
@@ -107,7 +115,8 @@ object Updater {
         } finally {
             c.disconnect()
         }
-        return out
+        if (!out.renameTo(apk)) { out.delete(); throw java.io.IOException("Téléchargement impossible") }
+        return apk
     }
 
     /** Taille maximale d'un APK téléchargé (celui de CarDeck fait quelques dizaines de Mo) : au-delà, le stockage serait rempli. */
@@ -145,7 +154,7 @@ object Updater {
             val archive = archiveInfo(pm, apk) ?: throw java.io.IOException("Fichier d'installation illisible")
             if (archive.packageName != ctx.packageName) throw java.io.IOException("Ce fichier n'est pas une mise à jour de CarDeck")
             val installed = installedInfo(pm, ctx.packageName)
-            if (!sameSigner(installed, archive)) throw java.io.IOException("Ce fichier n'est pas signé par l'auteur de CarDeck : installation refusée")
+            if (!sameSigner(signers(installed), signers(archive))) throw java.io.IOException("Ce fichier n'est pas signé par l'auteur de CarDeck : installation refusée")
             if (archive.versionName != r.version) throw java.io.IOException("Ce fichier ne correspond pas à la version ${r.version}")
             if (versionCode(archive) <= versionCode(installed)) throw java.io.IOException("Ce fichier n'est pas plus récent que la version installée")
         } catch (e: Exception) {
@@ -157,41 +166,44 @@ object Updater {
     @Suppress("DEPRECATION")
     private fun versionCode(p: PackageInfo): Long = if (Build.VERSION.SDK_INT >= 28) p.longVersionCode else p.versionCode.toLong()
 
+    /**
+     * Drapeaux qui font lire les certificats, les mêmes pour l'application installée et pour l'APK. Android 9 et 10 ne lisent
+     * ceux d'un fichier APK que si l'ancien drapeau est demandé : avec le nouveau seul, l'APK paraît sans signature et toute mise
+     * à jour est refusée. Demandés ensemble, les deux remplissent aussi signingInfo (Android 9 et plus), comparé en premier.
+     */
     @Suppress("DEPRECATION")
-    private fun archiveInfo(pm: PackageManager, apk: File): PackageInfo? {
-        val path = apk.absolutePath
-        if (Build.VERSION.SDK_INT >= 28) pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNING_CERTIFICATES)?.takeIf { it.signingInfo != null }?.let { return it }
-        return pm.getPackageArchiveInfo(path, PackageManager.GET_SIGNATURES)?.takeIf { !it.signatures.isNullOrEmpty() }
-    }
+    internal fun signerFlags(sdk: Int): Int =
+        if (sdk >= 28) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES else PackageManager.GET_SIGNATURES
 
-    @Suppress("DEPRECATION")
-    private fun installedInfo(pm: PackageManager, pkg: String): PackageInfo =
-        if (Build.VERSION.SDK_INT >= 28) pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES)
-        else pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES)
+    private fun archiveInfo(pm: PackageManager, apk: File): PackageInfo? =
+        pm.getPackageArchiveInfo(apk.absolutePath, signerFlags(Build.VERSION.SDK_INT))
+
+    private fun installedInfo(pm: PackageManager, pkg: String): PackageInfo = pm.getPackageInfo(pkg, signerFlags(Build.VERSION.SDK_INT))
 
     /** Empreintes SHA-256 des certificats. */
     private fun prints(sigs: Array<out android.content.pm.Signature>?): Set<String> =
         sigs.orEmpty().map { java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) } }.toSet()
 
+    /** Signataires d'un paquet : certificats actuels, historique (rotation de clé), et s'il a plusieurs signataires. */
+    internal class Signers(val current: Set<String>, val history: Set<String> = current, val multiple: Boolean = current.size > 1)
+
+    @Suppress("DEPRECATION")
+    private fun signers(p: PackageInfo): Signers {
+        val s = if (Build.VERSION.SDK_INT >= 28) p.signingInfo else null
+        // Avant Android 9 : pas d'historique, seulement les certificats. Aucun certificat lu : ensemble vide, toujours refusé.
+        if (s == null) return Signers(prints(p.signatures))
+        val now = prints(s.apkContentsSigners)
+        return Signers(now, if (s.hasMultipleSigners()) now else prints(s.signingCertificateHistory) + now, s.hasMultipleSigners())
+    }
+
     /**
      * Vrai si l'APK est signé par la clé de l'application installée : mêmes signataires s'il y en a plusieurs ; sinon le
      * certificat actuel de l'application installée doit figurer dans l'historique de l'APK (rotation de clé permise).
      */
-    @Suppress("DEPRECATION")
-    private fun sameSigner(installed: PackageInfo, archive: PackageInfo): Boolean {
-        if (Build.VERSION.SDK_INT >= 28 && installed.signingInfo != null && archive.signingInfo != null) {
-            val a = archive.signingInfo!!
-            val i = installed.signingInfo!!
-            if (a.hasMultipleSigners() || i.hasMultipleSigners()) {
-                val x = prints(a.apkContentsSigners)
-                return x.isNotEmpty() && x == prints(i.apkContentsSigners)
-            }
-            val mine = prints(i.apkContentsSigners)
-            val theirs = prints(a.signingCertificateHistory) + prints(a.apkContentsSigners)
-            return mine.isNotEmpty() && theirs.containsAll(mine)
-        }
-        val x = prints(archive.signatures)
-        return x.isNotEmpty() && x == prints(installed.signatures)
+    internal fun sameSigner(installed: Signers, archive: Signers): Boolean = when {
+        installed.current.isEmpty() || archive.current.isEmpty() -> false
+        installed.multiple || archive.multiple -> installed.current == archive.current
+        else -> archive.history.containsAll(installed.current)
     }
 
     /** Ouvre l'installeur d'Android sur l'APK téléchargé (celui du système, jamais une autre application qui se proposerait). */
