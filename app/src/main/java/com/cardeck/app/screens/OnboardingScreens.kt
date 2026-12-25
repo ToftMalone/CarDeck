@@ -55,11 +55,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,12 +68,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.viewModelScope
 import com.cardeck.app.AppViewModel
 import com.cardeck.app.Perms
 import com.cardeck.app.Screen
 import com.cardeck.app.data.AdapterConfig
 import com.cardeck.app.data.Transport
 import com.cardeck.app.data.fr
+import com.cardeck.app.data.tr
 import com.cardeck.app.ui.ArcGauge
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Field
@@ -161,7 +164,7 @@ private fun WelcomeArt(progress: Float, s: Dp) {
 private fun StepBar(step: Int, onBack: () -> Unit, showSteps: Boolean) {
     val c = Cd.c
     Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", onBack)
         if (showSteps) {
             T("Étape $step sur 2", 14, c.onv, 500)
             Box(Modifier.weight(1f).padding(start = 8.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.sf4)) {
@@ -171,7 +174,7 @@ private fun StepBar(step: Int, onBack: () -> Unit, showSteps: Boolean) {
     }
 }
 
-private data class Found(val address: String, val name: String, val sub: String, val transport: Transport) {
+internal data class Found(val address: String, val name: String, val sub: String, val transport: Transport) {
     val obdLike get() = listOf("OBD", "ELM", "VGATE", "ICAR", "V-LINK", "VLINK", "VEEPEAK", "KONNWEI", "CARISTA", "VIECAR").any { name.uppercase().contains(it) }
 }
 
@@ -184,23 +187,28 @@ fun PairScreen(vm: AppViewModel) {
     val vehicle = vm.repo.vehicles.collectAsState().value.find { it.id == vm.pairVehicleId }
     val bt: BluetoothAdapter? = remember { ctx.getSystemService(BluetoothManager::class.java)?.adapter }
 
-    var mode by remember { mutableIntStateOf(0) } // 0 = Bluetooth, 1 = BLE, 2 = Wi-Fi
+    // État gardé par le ViewModel : rotation et détour par le guide de la prise ne font rien perdre.
+    val visit = rememberSaveable { System.nanoTime() }
+    val session = remember(visit) { vm.pairSession(visit) }
+    var mode by session::mode
     var btGranted by remember { mutableStateOf(Perms.bluetoothOk(ctx)) }
     var btOn by remember { mutableStateOf(bt?.isEnabled == true) }
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { btGranted = Perms.bluetoothOk(ctx) }
+    val askBluetooth = rememberPermissionRequest { btGranted = Perms.bluetoothOk(ctx) }
+    // Autorisation donnée ou Bluetooth activé dans les réglages d'Android : relus au retour.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { btGranted = Perms.bluetoothOk(ctx); btOn = bt?.isEnabled == true }
     val enableLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { btOn = bt?.isEnabled == true }
 
-    val found = remember { mutableStateListOf<Found>() }
+    val found = session.found
     var scanning by remember { mutableStateOf(false) }
-    var scanKey by remember { mutableIntStateOf(0) }
-    var selected by remember { mutableStateOf<String?>(null) }
-    var connecting by remember { mutableStateOf(false) }
-    var connected by remember { mutableStateOf<AdapterConfig?>(null) }
-    var info by remember { mutableStateOf<String?>(null) }
-    var vin by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var host by remember { mutableStateOf("192.168.0.10") }
-    var port by remember { mutableStateOf("35000") }
+    var scanKey by session::scanKey
+    var selected by session::selected
+    var connecting by session::connecting
+    var connected by session::connected
+    var info by session::info
+    var vin by session::vin
+    var error by session::error
+    var host by session::host
+    var port by session::port
 
     fun add(f: Found) {
         val i = found.indexOfFirst { it.address == f.address }
@@ -209,17 +217,16 @@ fun PairScreen(vm: AppViewModel) {
 
     val goBack: () -> Unit = { if (vm.vinPairing) vm.cancelVinPairing() else if (!vm.onboarded) vm.cancelOnboardingPair() else { vm.obd.pairing = false; vm.back() } }
     BackHandler { goBack() }
-    DisposableEffect(Unit) {
-        vm.obd.pairing = true
-        onDispose { vm.obd.pairing = false }
-    }
-    // Boîtier BLE encore connecté : il n'émet plus d'annonces et manquerait à la liste. Il est libéré, le suivi étant en pause.
-    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { vm.obd.releaseBle() } }
-    LaunchedEffect(mode) { if (mode < 2 && !btGranted) permLauncher.launch(Perms.bluetooth) }
+    // Encore dans la pile (rotation, guide de la prise) : l'appairage continue.
+    DisposableEffect(session) { onDispose { if (com.cardeck.app.Screen.Pair !in vm.stack) vm.closePairSession(session) } }
+    // Boîtier BLE encore connecté : il n'émet plus d'annonces et manquerait à la liste. Il est libéré, le suivi étant en pause
+    // (pas celui que cette page vient de connecter, quand l'écran est seulement recréé).
+    LaunchedEffect(session) { if (!session.connecting && session.connected == null) withContext(Dispatchers.IO) { vm.obd.releaseBle() } }
+    LaunchedEffect(mode) { if (mode < 2 && !btGranted) askBluetooth(Perms.bluetooth, false) }
 
     // Bluetooth classique : appareils appairés + découverte
     DisposableEffect(mode, btGranted, btOn, scanKey) {
-        if (mode != 0 || !btGranted || !btOn || bt == null) return@DisposableEffect onDispose {}
+        if (mode != 0 || !btGranted || !btOn || bt == null || !session.startsSearch()) return@DisposableEffect onDispose {}
         found.clear()
         runCatching { bt.bondedDevices }.getOrNull()?.forEach { d ->
             if (d.type != BluetoothDevice.DEVICE_TYPE_LE) add(Found(d.address, d.name ?: d.address, "Appairé", Transport.Classic))
@@ -255,7 +262,7 @@ fun PairScreen(vm: AppViewModel) {
     // Bluetooth LE : scan de 12 s
     DisposableEffect(mode, btGranted, btOn, scanKey) {
         val scanner = bt?.bluetoothLeScanner
-        if (mode != 1 || !btGranted || !btOn || scanner == null) return@DisposableEffect onDispose {}
+        if (mode != 1 || !btGranted || !btOn || scanner == null || !session.startsSearch()) return@DisposableEffect onDispose {}
         found.clear()
         val cb = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, r: ScanResult) {
@@ -281,7 +288,8 @@ fun PairScreen(vm: AppViewModel) {
         info = null
         error = null
         vin = null
-        scope.launch {
+        vm.obd.pairing = true
+        session.attempt = vm.viewModelScope.launch {
             runCatching { bt?.cancelDiscovery() }
             scanning = false
             val r = withContext(Dispatchers.IO) { vm.obd.connect(a, vehicle.takeIf { !vm.vinPairing }) }
@@ -304,6 +312,7 @@ fun PairScreen(vm: AppViewModel) {
                 error = r.exceptionOrNull()?.message ?: "Connexion impossible"
             }
             connecting = false
+            vm.pairAttemptDone()
         }
     }
 
@@ -311,8 +320,10 @@ fun PairScreen(vm: AppViewModel) {
     val btReady = mode < 2 && bt != null && btGranted && btOn
     val intro: @Composable () -> Unit = {
         T("Associer un boîtier OBD2", 28, lineHeight = 36, modifier = Modifier.padding(bottom = 8.dp))
+        // Phrases traduites séparément : assemblées, elles ne correspondraient à aucune ligne de la table.
         T(
-            (if (vm.vinPairing) "Le boîtier va lire le numéro de série (VIN) de la voiture pour la reconnaître. " else vehicle?.let { "Pour « ${it.nickname} ». " } ?: "") + "Branchez le boîtier sur la prise diagnostic (sous le volant), mettez le contact, puis sélectionnez-le.",
+            (if (vm.vinPairing) tr("Le boîtier va lire le numéro de série (VIN) de la voiture pour la reconnaître. ") else vehicle?.let { tr("Pour « ${it.nickname} ». ") } ?: "") +
+                tr("Branchez le boîtier sur la prise diagnostic (sous le volant), mettez le contact, puis sélectionnez-le."),
             14, c.onv, modifier = Modifier.padding(bottom = 4.dp), lineHeight = 20,
         )
         // Prise introuvable : guide de ses emplacements habituels.
@@ -336,9 +347,9 @@ fun PairScreen(vm: AppViewModel) {
         if (mode < 2) {
             when {
                 bt == null -> Notice(Icons.Rounded.BluetoothDisabled, "Ce téléphone n'a pas de Bluetooth.", null, null)
-                !btGranted -> Notice(Icons.Rounded.Bluetooth, "CarDeck a besoin de l'autorisation Bluetooth pour trouver le boîtier.", "Autoriser") { permLauncher.launch(Perms.bluetooth) }
+                !btGranted -> Notice(Icons.Rounded.Bluetooth, "CarDeck a besoin de l'autorisation Bluetooth pour trouver le boîtier.", "Autoriser") { askBluetooth(Perms.bluetooth, true) }
                 !btOn -> Notice(Icons.Rounded.BluetoothDisabled, "Le Bluetooth est désactivé.", "Activer le Bluetooth") {
-                    enableLauncher.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+                    enableLauncher.launchOr(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)) { vm.showSnack(NO_SUCH_SCREEN) }
                 }
                 else -> {
                     if (withRadar) radar(180.dp, 28.dp)

@@ -2,8 +2,6 @@ package com.cardeck.app.screens
 
 import android.Manifest
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -133,7 +131,7 @@ fun HomeScreen(vm: AppViewModel) {
                     Text("CarDeck", style = gs(32, 40, 500, -0.3f), color = c.on, maxLines = 1)
                     Text(vm.greeting, Modifier.padding(top = 4.dp), style = rf(14, 20), color = c.onv)
                 }
-                IconBtn(Icons.Rounded.Settings, { vm.go(Screen.Settings) }, tint = c.onv, bg = c.sf3)
+                IconBtn(Icons.Rounded.Settings, "Paramètres", { vm.go(Screen.Settings) }, tint = c.onv, bg = c.sf3)
             }
             val wide = isWide()
             // Écran bas (autoradio) : moins d'espace sous le titre, pour voir les cartes sans défiler.
@@ -185,10 +183,10 @@ private fun TripPermissionCard(modifier: Modifier = Modifier, keepSlot: Boolean 
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val ok = remember(tick) { Perms.tripsOk(ctx) }
-    val bgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++; TripService.start(ctx) }
-    val fgLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+    val askBackground = rememberPermissionRequest { tick++; TripService.start(ctx) }
+    val ask = rememberPermissionRequest {
         tick++
-        if (Perms.locationOk(ctx) && !Perms.backgroundLocationOk(ctx)) bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+        if (Perms.locationOk(ctx) && !Perms.backgroundLocationOk(ctx)) askBackground(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), true)
         TripService.start(ctx)
     }
     // [keepSlot] : la place reste réservée à côté de la carte du véhicule, qui garde sa demi-largeur.
@@ -209,9 +207,9 @@ private fun TripPermissionCard(modifier: Modifier = Modifier, keepSlot: Boolean 
                     if (!Perms.locationOk(ctx) || !Perms.notificationsOk(ctx)) {
                         val list = mutableListOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                         if (Build.VERSION.SDK_INT >= 33) list += Manifest.permission.POST_NOTIFICATIONS
-                        fgLauncher.launch(list.toTypedArray())
+                        ask(list.toTypedArray(), true)
                     } else if (Build.VERSION.SDK_INT >= 29) {
-                        bgLauncher.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                        askBackground(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), true)
                     }
                 }, color = c.otc)
             }
@@ -243,17 +241,19 @@ private fun TileGrid(tiles: List<Tile>) {
     // Texte agrandi dans les réglages d'Android : cartes plus grandes (nom et description lisibles).
     val grow = (density.fontScale - 1f).coerceIn(0f, 1f)
     val short = com.cardeck.app.ui.isShort()
+    val names = tiles.map { com.cardeck.app.data.tr(it.label) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth < 600.dp && !com.cardeck.app.ui.isWide()) {
             // Téléphone en portrait : disposition d'origine.
             val cellH = 176.dp + 72.dp * grow
+            val sizes = tileNameSizes(names, (maxWidth - gap) / 2, compact = false, tiny = false)
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
                 tiles.chunked(2).forEachIndexed { r, row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                         row.forEachIndexed { c, t ->
                             key(t.id) {
                                 TileCard(
-                                    t, t.onClick, compact = false, tiny = false, square = false,
+                                    t, t.onClick, compact = false, tiny = false, square = false, nameSize = sizes[r * 2 + c],
                                     modifier = Modifier.weight(1f).height(cellH).rise(r * 2 + c + 2)
                                         // Position de la carte : la page s'ouvre en grandissant depuis elle, et y rentre au retour.
                                         .onGloballyPositioned { origins[t.screen] = it.boundsInRoot() },
@@ -272,13 +272,14 @@ private fun TileGrid(tiles: List<Tile>) {
         val cols = if (short && oneRow >= 110f + 40f * grow) tiles.size
         else tileColumns(maxWidth.value, tiles.size, gap.value, 140f + 60f * grow, 230f + 60f * grow)
         val cell = (maxWidth - gap * (cols - 1)) / cols
+        val sizes = tileNameSizes(names, cell, compact = cols > 2 && cell < 170.dp, tiny = cols > 2 && cell < 135.dp)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
             tiles.chunked(cols).forEachIndexed { r, row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     row.forEachIndexed { c, t ->
                         key(t.id) {
                             TileCard(
-                                t, t.onClick, compact = cols > 2 && cell < 170.dp, tiny = cols > 2 && cell < 135.dp, square = true,
+                                t, t.onClick, compact = cols > 2 && cell < 170.dp, tiny = cols > 2 && cell < 135.dp, square = true, nameSize = sizes[r * cols + c],
                                 modifier = Modifier.size(cell).rise(r * cols + c + 2)
                                     .onGloballyPositioned { origins[t.screen] = it.boundsInRoot() },
                             )
@@ -290,13 +291,50 @@ private fun TileGrid(tiles: List<Tile>) {
     }
 }
 
+/** Taille du nom sur les cartes (sp) : normale, petite carte ([compact]), très petite ([tiny]). */
+private fun tileNameSize(compact: Boolean, tiny: Boolean) = if (tiny) 13f else if (compact) 15f else 18f
+
+/**
+ * Largeur nécessaire pour écrire [name] sur [lines] lignes sans couper de mot ([width] : largeur d'un texte). Sur deux lignes,
+ * c'est la meilleure coupure entre deux mots.
+ */
+internal fun nameWidth(name: String, lines: Int, width: (String) -> Float): Float {
+    val words = name.split(' ')
+    if (lines < 2 || words.size < 2) return width(name)
+    return minOf(width(name), (1 until words.size).minOf { maxOf(width(words.take(it).joinToString(" ")), width(words.drop(it).joinToString(" "))) })
+}
+
+/**
+ * Taille du nom de chaque carte : [base], réduite seulement si un nom est coupé ([widths] : place demandée par chaque nom à la
+ * taille [base], [room] : place offerte). Tous les noms sont réduits ensemble, jusqu'à 90 % ; au-delà, seul le nom trop long l'est.
+ */
+internal fun nameSizes(widths: List<Float>, room: Float, base: Float): List<Float> {
+    fun fit(w: Float) = if (w <= room) base else kotlin.math.floor(base * room / w * 2) / 2
+    val common = maxOf(widths.minOfOrNull { fit(it) } ?: base, kotlin.math.floor(base * 1.8f) / 2)
+    return widths.map { minOf(common, fit(it)) }
+}
+
+/** Tailles des noms [names] pour des cartes de côté [cell] (voir [nameSizes]). */
+@Composable
+private fun tileNameSizes(names: List<String>, cell: androidx.compose.ui.unit.Dp, compact: Boolean, tiny: Boolean): List<Float> {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = LocalDensity.current
+    val base = tileNameSize(compact, tiny)
+    return remember(names, cell, base, density) {
+        val style = rf(base, base, 600)
+        val widths = names.map { n -> nameWidth(n, if (compact) 2 else 1) { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width.toFloat() } }
+        nameSizes(widths, with(density) { (cell - if (compact) 24.dp else 32.dp).toPx() }, base)
+    }
+}
+
 /**
  * Carte d'une rubrique : conteneur de son accent, badge animé, nom et description ; légère pression au toucher.
  * [compact] : petite carte (6 colonnes d'un autoradio), nom sur deux lignes et sans description ; [tiny] : nom plus petit,
- * pour qu'un mot long (« Performances ») tienne sur une ligne au lieu d'être coupé ; [square] : carte carrée (écran large).
+ * pour qu'un mot long (« Performances ») tienne sur une ligne au lieu d'être coupé ; [square] : carte carrée (écran large) ;
+ * [nameSize] : taille du nom (sp), réduite s'il ne tient pas.
  */
 @Composable
-private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boolean, square: Boolean, modifier: Modifier) {
+private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boolean, square: Boolean, nameSize: Float, modifier: Modifier) {
     val c = Cd.c
     val roles = accentRoles(t.section, c.dark)
     val interaction = remember { MutableInteractionSource() }
@@ -311,7 +349,7 @@ private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boole
             .clickable(interactionSource = interaction, indication = androidx.compose.material3.ripple(), onClick = onClick),
     ) {
         CompositionLocalProvider(LocalContentColor provides roles.onContainer) {
-            Column(Modifier.fillMaxSize().padding(if (compact) 12.dp else 16.dp)) { TileContent(t, roles, compact, tiny, square) }
+            Column(Modifier.fillMaxSize().padding(if (compact) 12.dp else 16.dp)) { TileContent(t, roles, compact, tiny, square, nameSize) }
         }
         if (t.badge.isNotEmpty()) {
             Box(
@@ -323,10 +361,10 @@ private fun TileCard(t: Tile, onClick: () -> Unit, compact: Boolean, tiny: Boole
 }
 
 @Composable
-private fun ColumnScope.TileContent(t: Tile, roles: AccentRoles, compact: Boolean, tiny: Boolean, square: Boolean) {
+private fun ColumnScope.TileContent(t: Tile, roles: AccentRoles, compact: Boolean, tiny: Boolean, square: Boolean, nameSize: Float) {
     TileIcon(t, roles)
     Spacer(Modifier.weight(1f))
-    Text(t.label, style = if (tiny) rf(13, 17, 600) else if (compact) rf(15, 20, 600) else rf(18, 24, 600), color = roles.onContainer, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
+    Text(t.label, style = rf(nameSize, if (tiny) 17 else if (compact) 20 else 24, 600), color = roles.onContainer, maxLines = if (compact) 2 else 1, overflow = TextOverflow.Ellipsis)
     if (!compact) Text(
         t.description, Modifier.padding(top = 4.dp).graphicsLayer { alpha = 0.85f },
         // Carte carrée et texte agrandi dans les réglages d'Android : une ligne de description, pour ne rien couper.

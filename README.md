@@ -68,7 +68,7 @@ Reads fault codes (stored, pending, permanent) and freeze frame data, with a bui
 5 languages** (so it works offline): **over 9,300 generic codes** from the SAE J2012 standard: engine and transmission (P0, P2, P3),
 body (B0, B3), chassis (C0, C3) and network (U0, U3), hybrid and electric systems included, each with its system and severity. The most
 common ones are detailed with a description, possible causes and recommendations. Code search included (by code or by words, in your
-language). English titles of the codes beyond P0xxx come from [dtc-database](https://github.com/Wal33D/dtc-database) (MIT licence).
+language, with or without accents). English titles of the codes beyond P0xxx come from [dtc-database](https://github.com/Wal33D/dtc-database) (MIT licence).
 On a **Suzuki**, **over 470 Suzuki-specific codes** (engine, automatic transmission, ABS/ESP®, power steering, radar and emergency
 braking, airbags, air conditioning, lighting, keyless entry, immobilizer, cameras, tyre pressure…) replace the generic definitions,
 most of them with the detection condition from the Swift Sport ZC33S workshop manual.

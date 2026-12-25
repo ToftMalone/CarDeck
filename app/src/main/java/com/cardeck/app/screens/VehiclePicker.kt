@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.mutableLongStateOf
+import com.cardeck.app.data.tr
 import com.cardeck.app.ui.Motion
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -101,9 +103,12 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
 
     // VIN lu : motorisation identifiée avec certitude → fiche directe ; sinon marque pré-sélectionnée.
     val vin = vm.vinResult
-    LaunchedEffect(vin) {
+    // Une lecture ne choisit qu'une fois : à la rotation, le véhicule pris ensuite à la main est gardé.
+    var appliedRead by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(vm.vinReadAt) {
         // (changement de modèle : un VIN lu pour une autre création ne doit rien choisir à la place de l'utilisateur)
-        if (vin == null || changeFor != null) return@LaunchedEffect
+        if (vin == null || changeFor != null || vm.vinReadAt == appliedRead) return@LaunchedEffect
+        appliedRead = vm.vinReadAt
         if (vin.templateId != null) tplId = vin.templateId
         else vin.brand?.let { brandName = it; modelName = vin.model }
     }
@@ -136,7 +141,7 @@ fun AddVehicleScreen(vm: AppViewModel, changeFor: Long? = null) {
     }
     val topBar: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, {
+            IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", {
                 when {
                     query.isNotEmpty() -> query = ""
                     model != null -> modelName = null
@@ -257,7 +262,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit) {
         value = value, onValueChange = onChange, singleLine = true,
         placeholder = { Text("Rechercher : « Clio V 1.0 TCe », « Golf GTI »…") },
         leadingIcon = { Ico(Icons.Rounded.Search, 22, c.onv) },
-        trailingIcon = { if (value.isNotEmpty()) IconBtn(Icons.Rounded.Close, { onChange("") }, tint = c.onv) },
+        trailingIcon = { if (value.isNotEmpty()) IconBtn(Icons.Rounded.Close, "Effacer la recherche", { onChange("") }, tint = c.onv) },
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         colors = TextFieldDefaults.colors(
@@ -306,7 +311,7 @@ private fun PickRow(title: String, sub: String, initial: String?, sub2: String? 
         }
         Column(Modifier.weight(1f)) {
             T(title, 16, weight = 500, lineHeight = 22, maxLines = 1)
-            T(listOfNotNull(sub, sub2).joinToString(" · "), 12, c.onv, lineHeight = 16, maxLines = 1)
+            T(listOfNotNull(sub, sub2).joinToString(" · ") { tr(it) }, 12, c.onv, lineHeight = 16, maxLines = 1)
         }
         if (tag != null) Box(Modifier.widthIn(max = 120.dp).clip(RoundedCornerShape(14.dp)).background(c.p).padding(horizontal = 8.dp, vertical = 3.dp)) { T(tag, 11, c.op, 600, maxLines = 2) }
         Ico(Icons.AutoMirrored.Rounded.KeyboardArrowRight, 24, c.onv)
@@ -391,7 +396,7 @@ private fun VehicleDetails(vm: AppViewModel, tpl: VehicleTemplate, onChange: () 
     var year by rememberSaveable { mutableStateOf("") }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 4.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+            IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", onBack)
             if (!vm.onboarded) T("Étape 1 sur 2", 14, c.onv, 500)
         }
         // Écran large : fiche centrée à une largeur de téléphone (carte du véhicule et champs non étirés).
@@ -406,7 +411,7 @@ private fun VehicleDetails(vm: AppViewModel, tpl: VehicleTemplate, onChange: () 
                     T(tpl.fullName, 17, c.opc, 600, lineHeight = 22)
                     T(tpl.specs, 13, c.opc)
                 }
-                IconBtn(Icons.Rounded.Edit, onChange, tint = c.opc)
+                IconBtn(Icons.Rounded.Edit, "Changer de véhicule", onChange, tint = c.opc)
             }
             val fromVin = vm.vinResult?.takeIf { it.templateId == tpl.id }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp).clip(RoundedCornerShape(20.dp)).background(c.sf1).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -457,7 +462,8 @@ private fun VinCard(vm: AppViewModel, atRoot: Boolean) {
                     when {
                         r.templateId != null -> "Modèle reconnu : ${templateById(r.templateId).fullName}."
                         r.model != null -> "Modèle reconnu : ${r.brand} ${r.model} ${r.generation}. Choisissez la motorisation."
-                        r.brand != null -> "Constructeur : ${r.maker}" + (r.year?.let { " · année modèle ≈ $it" } ?: "") + ". Choisissez le modèle dans la liste${if (r.year != null) " (ceux de cette année sont en premier)" else ""}."
+                        r.brand != null && r.year != null -> "Constructeur : ${r.maker} · année modèle ≈ ${r.year}. Choisissez le modèle dans la liste (ceux de cette année sont en premier)."
+                        r.brand != null -> "Constructeur : ${r.maker}. Choisissez le modèle dans la liste."
                         r.maker != null -> "Constructeur : ${r.maker}, absent de la liste. Choisissez « ${com.cardeck.app.data.tr(OTHER)} » : les données OBD2 standard fonctionneront."
                         else -> "Constructeur non reconnu (code ${r.wmi}). Choisissez dans la liste ou « ${com.cardeck.app.data.tr(OTHER)} »."
                     },

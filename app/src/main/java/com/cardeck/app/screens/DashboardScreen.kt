@@ -145,7 +145,7 @@ fun DashboardScreen(vm: AppViewModel) {
                                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         gauges.chunked(cols).forEachIndexed { i, row ->
                                             Row(Modifier.width(cell * cols + 8.dp * (cols - 1)).rise(i), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                row.forEach { g -> GaugeCard(g, Modifier.size(cell), square = true, big = cell >= 170.dp) }
+                                                row.forEach { g -> GaugeCard(g, Modifier.size(cell), square = true, big = cell >= 170.dp, side = side) }
                                             }
                                         }
                                     }
@@ -179,19 +179,53 @@ internal fun gaugeGrid(width: Float, height: Float, count: Int, gap: Float = 8f,
     return cols to cell(cols)
 }
 
+/** Marge d'une carte carrée de [side] dp : réduite sur les petites cartes, pour laisser la place à la jauge. */
+internal fun gaugePad(side: Float) = if (side < 152f) 10f else 14f
+
+/**
+ * Largeur (dp) offerte à la valeur au milieu de l'arc d'une carte carrée de [side] dp : la jauge a ce qui reste sous un
+ * libellé de deux lignes et, s'il y en a une, au-dessus de la [note]. [fontScale] : taille du texte réglée dans Android.
+ */
+internal fun gaugeRoom(side: Float, note: Boolean, fontScale: Float = 1f): Float {
+    val dial = side - 2 * gaugePad(side) - maxOf(28f, 32f * fontScale) - 6f - if (note) 4f + 14f * fontScale else 0f
+    return maxOf(dial - 32f, dial * 0.62f)
+}
+
+/** Réduction (1 = aucune) d'une valeur large de [wide] pour tenir dans [room], avec une petite marge. */
+internal fun fitScale(wide: Float, room: Float): Float = if (wide <= room) 1f else (room / wide * 0.98f).coerceAtLeast(0.1f)
+
+/**
+ * Style [style] réduit juste ce qu'il faut pour que [text] tienne dans [room] dp. La taille est réglée sur la plus longue des
+ * valeurs possibles de la donnée : elle ne change pas quand la valeur gagne un chiffre.
+ */
+@Composable
+private fun fitted(style: androidx.compose.ui.text.TextStyle, p: PidDef, text: String, room: Float): androidx.compose.ui.text.TextStyle {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val longest = listOf(p.text(p.min), p.text(p.max), text).maxBy { it.length }
+    val k = remember(longest, style, density, room) {
+        fitScale(with(density) { measurer.measure(longest, style, softWrap = false, maxLines = 1).size.width.toDp().value }, room)
+    }
+    return if (k == 1f) style else style.copy(fontSize = style.fontSize * k, lineHeight = style.lineHeight * k)
+}
+
 /**
  * Carte de jauge (même disposition qu'avant) au design d'All Radio Tools : icône dans un carré arrondi à la couleur de la
  * rubrique, arc de 270° qui se remplit depuis zéro à l'apparition puis suit la valeur avec un ressort, point au bout de
- * l'arc, grande valeur en chiffres alignés, bornes sous les extrémités.
+ * l'arc, grande valeur en chiffres alignés, bornes sous les extrémités. [side] : côté (dp) d'une carte carrée.
  */
 @Composable
-private fun GaugeCard(g: Gauge, modifier: Modifier, square: Boolean = false, big: Boolean = true) {
+private fun GaugeCard(g: Gauge, modifier: Modifier, square: Boolean = false, big: Boolean = true, side: Float = 0f) {
     val c = Cd.c
     val acc = Cd.acc
     val p = g.def
     val value = g.value
+    val text = value?.let { p.text(it) } ?: "—"
+    // Téléphone en portrait : arc de 138 dp, dont 16 dp de marge de chaque côté de la valeur.
+    val room = if (square) gaugeRoom(side, g.note != null, androidx.compose.ui.platform.LocalDensity.current.fontScale) else 106f
+    val style = fitted(if (big) gs(30, 36, 500, -0.5f, tnum = true) else gs(22, 28, 500, -0.3f, tnum = true), p, text, room)
     Column(
-        modifier.clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+        modifier.clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(if (square) gaugePad(side).dp else 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,8 +237,8 @@ private fun GaugeCard(g: Gauge, modifier: Modifier, square: Boolean = false, big
         Box(gaugeMod, contentAlignment = Alignment.Center) {
             com.cardeck.app.ui.ArcGauge(frac(p, value) ?: 0f, acc.accent, 10f, Modifier.fillMaxSize(), track = c.sf3, knob = if (value != null) acc.onAccent else null)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(value?.let { p.text(it) } ?: "—", Modifier.padding(horizontal = 16.dp), style = if (big) gs(30, 36, 500, -0.5f, tnum = true) else gs(22, 28, 500, -0.3f, tnum = true), color = c.on, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text(p.unit, style = rf(12, 16), color = c.onv, maxLines = 1)
+                Text(text, style = style, color = c.on, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(p.unit, style = if (square && side < 152f) rf(10, 13) else rf(12, 16), color = c.onv, maxLines = 1)
             }
             val dec = if (p.max - p.min < 10) 1 else 0
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {

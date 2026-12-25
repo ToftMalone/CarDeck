@@ -261,7 +261,7 @@ private fun Results(s: Summary) {
         if (s.ecus == 0 && s.answers == 0) { T("Rien pour l'instant : lancez un balayage à l'arrêt.", 13, c.onv); return@Column }
         Line("Calculateurs", "${s.ecus}" + listOfNotNull(
             s.can11.takeIf { it > 0 }?.let { "$it CAN 11 bits" }, s.can29.takeIf { it > 0 }?.let { "$it CAN 29 bits" }, s.k.takeIf { it > 0 }?.let { "$it ligne K" },
-        ).joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" })
+        ).joinToString(", ") { com.cardeck.app.data.tr(it) }.let { if (it.isEmpty()) "" else " ($it)" })
         Line("Réponses positives", "${s.answers}")
         Line("Blocs constructeur", "${s.blocks}")
         Line("Identifiants actifs sur le bus", "${s.bus}")

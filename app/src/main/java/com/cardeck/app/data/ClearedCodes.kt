@@ -17,6 +17,19 @@ object ClearedCodes {
             !byObd && c.ecu !in done
         }
     }
+
+    /**
+     * Bilan d'un effacement, dans la langue affichée : calculateurs effacés, puis ceux qui ont refusé avec leur code de refus.
+     * Chaque morceau est traduit avant l'assemblage (la phrase entière ne correspondrait à aucune ligne de la table).
+     */
+    fun summary(cleared: List<String>, refused: List<Pair<String, Int?>>): String {
+        if (cleared.isEmpty() && refused.isEmpty()) return tr("Effacement refusé : mettez le contact, moteur arrêté")
+        val parts = mutableListOf<String>()
+        if (cleared.isNotEmpty()) parts += tr("Codes effacés : ") + cleared.joinToString(", ") { tr(it) }
+        if (refused.isNotEmpty()) parts += tr("Refusé par ") + refused.joinToString(", ") { (n, nrc) -> tr(n) + (nrc?.let { " (${tr(nrcLabel(it))})" } ?: "") }
+        if (cleared.isEmpty()) parts += tr("contact mis, moteur arrêté")
+        return parts.joinToString(" · ")
+    }
 }
 
 /** Libellé des codes de réponse négative UDS (ISO 14229). */

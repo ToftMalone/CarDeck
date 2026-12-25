@@ -65,6 +65,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -73,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cardeck.app.data.tr
 
 /** Texte avec les tailles/poids de la maquette. */
 @Suppress("ModifierParameter") // Taille, couleur et graisse passées dans l'ordre à des centaines d'appels.
@@ -128,12 +133,19 @@ fun Ico(icon: ImageVector, size: Int = 24, tint: Color = Cd.c.on, modifier: Modi
     Icon(icon, contentDescription = null, tint = tint, modifier = modifier.size(size.dp))
 }
 
+/** Zone cliquable sans texte (icône seule) : [label], traduit, est ce que TalkBack annonce, comme un bouton. */
+fun Modifier.named(label: String): Modifier {
+    val name = tr(label)
+    return semantics { contentDescription = name; role = Role.Button }
+}
+
+/** Bouton à icône ; [label] : son nom pour le lecteur d'écran (en français, traduit ici). */
 @Composable
-fun IconBtn(icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Cd.c.on, bg: Color = Color.Transparent) {
+fun IconBtn(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Cd.c.on, bg: Color = Color.Transparent) {
     val haptics = Cd.haptics
     val (press, scale) = rememberPress()
     Box(
-        modifier.size(48.dp).pressScale(scale).clip(CircleShape).background(bg).pressClick(press) { haptics.tick(); onClick() },
+        modifier.size(48.dp).pressScale(scale).clip(CircleShape).background(bg).named(label).pressClick(press) { haptics.tick(); onClick() },
         contentAlignment = Alignment.Center,
     ) { Ico(icon, 24, tint) }
 }
@@ -154,7 +166,7 @@ fun BackBar(title: String?, scrolled: Boolean, onBack: () -> Unit, trailing: @Co
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", onBack)
         if (title != null) Text(title, Modifier.weight(1f), style = gs(22, 28, 500), color = Cd.c.on, maxLines = 1, overflow = TextOverflow.Ellipsis)
         else Spacer(Modifier.weight(1f))
         trailing()
@@ -405,7 +417,7 @@ fun PageBar(title: String, subtitle: String?, onBack: () -> Unit, scrolled: Bool
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, onBack)
+        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", onBack)
         Column(Modifier.weight(1f)) {
             Text(title, style = gs(22, 28, 500), color = c.on, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = rf(12, 16), color = c.onv, maxLines = 1, overflow = TextOverflow.Ellipsis)

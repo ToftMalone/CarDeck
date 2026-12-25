@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import com.cardeck.app.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -85,6 +87,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -131,6 +134,16 @@ class MainActivity : ComponentActivity() {
         window.attributes = lp
     }
 
+    override fun onStart() {
+        super.onStart()
+        vm.appShown(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) vm.appShown(false)
+    }
+
     override fun onResume() {
         super.onResume()
         // Suivi automatique des trajets du véhicule actif.
@@ -158,10 +171,29 @@ fun sectionOf(s: Screen): Section? = when (s) {
     Screen.Home, Screen.Welcome -> null
 }
 
+/** Délai pendant lequel un deuxième appui rapide n'atteint pas la page qui arrive (ms). */
+private const val DOUBLE_TAP_MS = 300L
+
 /** Cartes de l'accueil d'où une page « grandit » (position à l'écran), par écran. */
 val LocalOrigins = staticCompositionLocalOf { HashMap<Screen, Rect>() }
 
-private enum class Move { None, Forward, Back, Through }
+internal enum class Move { None, Forward, Back, Through }
+
+/**
+ * Une page ignore-t-elle les touches ? Pendant une transition [move], la page qui part est encore affichée : un deuxième appui
+ * y relancerait l'action. Celle qui arrive ([top], sauf au retour) attend la fin d'un double appui ([settled]), sinon il tomberait
+ * sur le bouton placé au même endroit. Sans transition, seule la page aperçue pendant le geste de retour est concernée.
+ */
+internal fun ignoresTouch(move: Move, top: Boolean, settled: Boolean): Boolean = when (move) {
+    Move.Back -> top
+    Move.Forward, Move.Through -> !top || !settled
+    Move.None -> !top
+}
+
+/** Page insensible au toucher : les gestes sont pris avant ses boutons. */
+private fun Modifier.ignoreTouch() = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
+}
 
 @Composable
 private fun CarDeckRoot(vm: AppViewModel) {
@@ -193,6 +225,7 @@ private fun ScreenHost(vm: AppViewModel, origins: HashMap<Screen, Rect>) {
     var moving by remember { mutableStateOf(vm.screen) }
     var under by remember { mutableStateOf<Screen?>(null) }
     var move by remember { mutableStateOf(Move.None) }
+    var settled by remember { mutableStateOf(true) }
     var origin by remember { mutableStateOf<Rect?>(null) }
     var depth by remember { mutableIntStateOf(vm.stack.size) }
     val p = remember { Animatable(1f) }
@@ -221,7 +254,11 @@ private fun ScreenHost(vm: AppViewModel, origins: HashMap<Screen, Rect>) {
                         under = from
                         moving = target
                         haptics.confirm()
-                        p.animateTo(1f, tween(if (origin != null) 520 else 400, easing = Motion.Emphasized))
+                        coroutineScope {
+                            settled = false
+                            launch { delay(DOUBLE_TAP_MS); settled = true }
+                            p.animateTo(1f, tween(if (origin != null) 520 else 400, easing = Motion.Emphasized))
+                        }
                     }
                     d < depth -> {
                         move = Move.Back
@@ -238,7 +275,11 @@ private fun ScreenHost(vm: AppViewModel, origins: HashMap<Screen, Rect>) {
                         origin = null
                         under = from
                         moving = target
-                        p.animateTo(1f, tween(400, 60, Motion.Emphasized))
+                        coroutineScope {
+                            settled = false
+                            launch { delay(DOUBLE_TAP_MS); settled = true }
+                            p.animateTo(1f, tween(400, 60, Motion.Emphasized))
+                        }
                     }
                 }
             } finally {
@@ -247,6 +288,7 @@ private fun ScreenHost(vm: AppViewModel, origins: HashMap<Screen, Rect>) {
                     moving = vm.screen
                     under = null
                     move = Move.None
+                    settled = true
                     depth = vm.stack.size
                     p.snapTo(1f)
                     back.snapTo(0f)
@@ -319,7 +361,7 @@ private fun ScreenHost(vm: AppViewModel, origins: HashMap<Screen, Rect>) {
             ProvideAccent(section) {
                 // Une page qui réapparaît dessous (retour, geste de retour) ne rejoue pas ses animations d'entrée.
                 CompositionLocalProvider(LocalEntrance provides isMoving) {
-                    Box(Modifier.fillMaxSize().then(modifier).background(bg)) {
+                    Box(Modifier.fillMaxSize().then(modifier).background(bg).then(if (ignoresTouch(move, isMoving, settled)) Modifier.ignoreTouch() else Modifier)) {
                         val k = stateKey(s)
                         SideEffect { stateKeys += k }
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = contentAlpha }) { states.SaveableStateProvider(k) { ScreenContent(vm, s) } }

@@ -65,6 +65,7 @@ import com.cardeck.app.data.SmbServer
 import com.cardeck.app.data.VehicleProfile
 import com.cardeck.app.data.WakeConfig
 import com.cardeck.app.data.fr
+import com.cardeck.app.data.tr
 import com.cardeck.app.ui.BackBar
 import com.cardeck.app.ui.Cd
 import com.cardeck.app.ui.Field
@@ -76,6 +77,7 @@ import com.cardeck.app.ui.Segmented
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.ThemeMode
 import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.named
 import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.rise
 import com.cardeck.app.ui.scrolledPast
@@ -105,8 +107,8 @@ fun SettingsScreen(vm: AppViewModel) {
                         T(listOf(v.plate, v.template.model + " " + v.template.code, v.year).filter { it.isNotBlank() }.joinToString(" · "), 13, c.onv, maxLines = 2)
                         T(v.adapter?.let { "Boîtier : ${it.name} (${it.transport.label})" } ?: "Aucun boîtier associé", 12, c.onv, maxLines = 1)
                     }
-                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { vm.go(Screen.EditVehicle(v.id)) }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Edit, 22, c.onv) }
-                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { vm.clearDeleteError(); toDelete = v }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.DeleteOutline, 22, c.onv) }
+                    Box(Modifier.size(40.dp).clip(CircleShape).named("Modifier ${v.nickname}").clickable { vm.go(Screen.EditVehicle(v.id)) }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Edit, 22, c.onv) }
+                    Box(Modifier.size(40.dp).clip(CircleShape).named("Supprimer ${v.nickname}").clickable { vm.clearDeleteError(); toDelete = v }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.DeleteOutline, 22, c.onv) }
                 }
             }
             Row(
@@ -194,6 +196,10 @@ private fun WakeSection(vm: AppViewModel, vehicles: List<VehicleProfile>) {
     var editing by remember { mutableStateOf<VehicleProfile?>(null) }
     var battery by remember { mutableStateOf(com.cardeck.app.service.Wake.batteryOk(ctx)) }
     val batteryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { battery = com.cardeck.app.service.Wake.batteryOk(ctx) }
+    fun askBattery() = batteryLauncher.launchOr(batteryIntent(ctx)) {
+        // Demande directe absente de l'appareil : la liste des applications optimisées, si elle existe.
+        batteryLauncher.launchOr(android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) { vm.showSnack(NO_SUCH_SCREEN) }
+    }
     fun label(w: WakeConfig) =
         if (w.btReady) "Bluetooth « ${w.btName} »" else if (w.bluetooth) "Bluetooth (appareil à choisir)" else "Jamais : je lance CarDeck moi-même"
     SectionLabel("Réveil automatique")
@@ -205,18 +211,25 @@ private fun WakeSection(vm: AppViewModel, vehicles: List<VehicleProfile>) {
     }
     val anyAuto = remember(vehicles, changes) { vehicles.any { vm.repo.wake(it.id).any } }
     T(
-        "Après un trajet, ou 5 minutes sans rouler (hors de l'application), CarDeck se met en veille, sans notification. " +
-            "Elle en sort quand vous l'ouvrez, ou à la connexion Bluetooth choisie ci-dessus." +
-            if (anyAuto && !battery) " Pour cela, l'optimisation de batterie doit être désactivée pour CarDeck : touchez ici pour l'autoriser." else "",
+        // Deux textes traduits séparément (assemblés, ils ne correspondraient à aucune ligne de la table).
+        tr(
+            "Après un trajet, ou 5 minutes sans rouler (hors de l'application), CarDeck se met en veille, sans notification. " +
+                "Elle en sort quand vous l'ouvrez, ou à la connexion Bluetooth choisie ci-dessus.",
+        ) + if (anyAuto && !battery) tr(" Pour cela, l'optimisation de batterie doit être désactivée pour CarDeck : touchez ici pour l'autoriser.") else "",
         12, if (anyAuto && !battery) c.e else c.onv, lineHeight = 16,
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).then(
-            if (anyAuto && !battery) Modifier.clickable { batteryLauncher.launch(batteryIntent(ctx)) } else Modifier,
+            if (anyAuto && !battery) Modifier.clickable { askBattery() } else Modifier,
         ),
     )
 
     editing?.let { v ->
         var w by remember(v.id) { mutableStateOf(vm.repo.wake(v.id)) }
-        val devices = remember(v.id) { bondedDevices(ctx).filter { !it.first.equals(v.adapter?.address, ignoreCase = true) } }
+        // Relu au retour d'une fenêtre ou des réglages d'Android (autorisation donnée, Bluetooth activé, appareil appairé).
+        var bt by remember(v.id) { mutableStateOf(pairedDevices(ctx, v.adapter?.address)) }
+        fun reread() { bt = pairedDevices(ctx, v.adapter?.address) }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { reread() }
+        val askBluetooth = rememberPermissionRequest { reread() }
+        val enableBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { reread() }
         fun save(n: WakeConfig) {
             w = n
             vm.repo.setWake(v.id, n)
@@ -229,8 +242,16 @@ private fun WakeSection(vm: AppViewModel, vehicles: List<VehicleProfile>) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     CheckRow("Bluetooth", "Réveil à la connexion à l'autoradio de la voiture", w.bluetooth) { save(w.copy(bluetooth = it)) }
                     if (w.bluetooth) {
-                        if (devices.isEmpty()) T("Aucun appareil Bluetooth appairé : appairez d'abord le téléphone à l'autoradio.", 12, c.e, lineHeight = 16, modifier = Modifier.padding(start = 36.dp, top = 4.dp))
-                        devices.forEach { (addr, name) ->
+                        bt.problem?.let { p ->
+                            T(p.text, 12, c.e, lineHeight = 16, modifier = Modifier.padding(start = 36.dp, top = 4.dp))
+                            if (p.action != null) Box(Modifier.padding(start = 24.dp)) {
+                                com.cardeck.app.ui.TextBtn(p.action, {
+                                    if (p == BtProblem.Refused) askBluetooth(com.cardeck.app.Perms.bluetooth, true)
+                                    else enableBluetooth.launchOr(android.content.Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)) { vm.showSnack(NO_SUCH_SCREEN) }
+                                })
+                            }
+                        }
+                        bt.devices.forEach { (addr, name) ->
                             val sel = w.btAddress.equals(addr, ignoreCase = true)
                             Row(
                                 Modifier.fillMaxWidth().padding(start = 28.dp).clip(RoundedCornerShape(12.dp)).clickable { save(w.copy(btAddress = addr, btName = name)) }
@@ -249,7 +270,7 @@ private fun WakeSection(vm: AppViewModel, vehicles: List<VehicleProfile>) {
             confirmButton = {
                 TextButton({
                     editing = null
-                    if (w.any && !com.cardeck.app.service.Wake.batteryOk(ctx)) batteryLauncher.launch(batteryIntent(ctx))
+                    if (w.any && !com.cardeck.app.service.Wake.batteryOk(ctx)) askBattery()
                 }) { T("OK", 14, c.p, 600) }
             },
         )
@@ -272,12 +293,37 @@ private fun CheckRow(title: String, sub: String, checked: Boolean, onChange: (Bo
 private fun batteryIntent(ctx: android.content.Context) =
     android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${ctx.packageName}".toUri())
 
-/** Appareils Bluetooth appairés au téléphone (adresse, nom). */
+/** Pourquoi la liste des appareils Bluetooth est vide, et le bouton qui y remédie. */
+internal enum class BtProblem(val text: String, val action: String?) {
+    Absent("Ce téléphone n'a pas de Bluetooth.", null),
+    Refused("CarDeck a besoin de l'autorisation Bluetooth pour lister les appareils appairés.", "Autoriser"),
+    Off("Le Bluetooth est désactivé.", "Activer le Bluetooth"),
+    Empty("Aucun appareil Bluetooth appairé : appairez d'abord le téléphone à l'autoradio.", null);
+
+    companion object {
+        /** Android renvoie une liste vide dans tous ces cas : ils sont distingués ici ([on] null = pas de Bluetooth). */
+        fun of(granted: Boolean, on: Boolean?, empty: Boolean): BtProblem? = when {
+            on == null -> Absent
+            !granted -> Refused
+            !on -> Off
+            empty -> Empty
+            else -> null
+        }
+    }
+}
+
+/** Appareils Bluetooth appairés au téléphone (adresse, nom), ou la raison pour laquelle il n'y en a pas. */
+private class PairedDevices(val devices: List<Pair<String, String>>, val problem: BtProblem?)
+
+/** Appareils appairés, sauf le boîtier OBD2 ([except]). */
 @android.annotation.SuppressLint("MissingPermission")
-private fun bondedDevices(ctx: android.content.Context): List<Pair<String, String>> {
-    if (!com.cardeck.app.Perms.bluetoothOk(ctx)) return emptyList()
-    val bt = ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return emptyList()
-    return runCatching { bt.bondedDevices.map { it.address to (it.name ?: it.address) }.sortedBy { it.second.lowercase() } }.getOrDefault(emptyList())
+private fun pairedDevices(ctx: android.content.Context, except: String?): PairedDevices {
+    val granted = com.cardeck.app.Perms.bluetoothOk(ctx)
+    val bt = ctx.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter
+    val list = if (!granted || bt == null) emptyList()
+    else runCatching { bt.bondedDevices.map { it.address to (it.name ?: it.address) }.sortedBy { it.second.lowercase() } }.getOrDefault(emptyList())
+        .filter { !it.first.equals(except, ignoreCase = true) }
+    return PairedDevices(list, BtProblem.of(granted, bt?.isEnabled, list.isEmpty()))
 }
 
 /**
@@ -298,6 +344,7 @@ private fun BackupSection(vm: AppViewModel) {
     val saveKey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportBackupKey(it) } }
     val openKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackupKey(it) } }
     androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSmb(); vm.loadBackupKey(); vm.loadBackupPlace(); vm.loadAsideExplorations() }
+    val missing = { vm.showSnack(NO_SUCH_SCREEN) }
     val keyPrint = vm.backupKeyPrint
     val busy = vm.backupBusy
     val place = vm.backupPlaceLabel
@@ -322,10 +369,10 @@ private fun BackupSection(vm: AppViewModel) {
             if (keyPrint != null) "Clé $keyPrint · enregistrer à nouveau son fichier-clé"
             else "Créer ma clé (une seule fois) et enregistrer son fichier-clé",
             busy == null,
-        ) { vm.ensureBackupKey { name -> saveKey.launch(name) } }
+        ) { vm.ensureBackupKey { name -> saveKey.launchOr(name, missing) } }
         if (keyPrint == null) {
             BackupRow(Icons.Rounded.UploadFile, "J'ai déjà un fichier-clé", "Reprendre la clé créée sur un autre téléphone", busy == null) {
-                openKey.launch(arrayOf("*/*"))
+                openKey.launchOr(arrayOf("*/*"), missing)
             }
         }
         val aside = vm.asideExplorations
@@ -345,7 +392,7 @@ private fun BackupSection(vm: AppViewModel) {
     if (choosing) {
         BackupProtectionDialog(
             vm.personalLock(), busy == null, vm.backupKeyError,
-            onCreateKey = { vm.ensureBackupKey { name -> saveKey.launch(name) } },
+            onCreateKey = { vm.ensureBackupKey { name -> saveKey.launchOr(name, missing) } },
             onDismiss = { choosing = false },
         ) { lock ->
             choosing = false
@@ -355,7 +402,7 @@ private fun BackupSection(vm: AppViewModel) {
     if (showPlace) {
         BackupPlaceDialog(
             vm, onDismiss = { showPlace = false },
-            onFolder = { showPlace = false; pickFolder.launch(null) },
+            onFolder = { showPlace = false; pickFolder.launchOr(null, missing) },
             onServer = { showPlace = false; vm.clearSmbTest(); showSmb = true },
         )
     }
@@ -363,7 +410,7 @@ private fun BackupSection(vm: AppViewModel) {
     if (showFiles) {
         BackupFilesDialog(
             vm, onDismiss = { showFiles = false },
-            onOther = { showFiles = false; open.launch(arrayOf("*/*")) },
+            onOther = { showFiles = false; open.launchOr(arrayOf("*/*"), missing) },
         ) { showFiles = false; vm.restoreFromPlace(it) }
     }
 
@@ -598,10 +645,13 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
         containerColor = c.sf3, titleContentColor = c.on, textContentColor = c.onv,
         title = { T("Restaurer cette sauvegarde ?", 22, lineHeight = 28) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Écran bas (téléphone couché, autoradio) : le texte défile, et l'avertissement vient en premier.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 com.cardeck.app.ui.RefuseObscuredTouches()
                 // En premier : visible sans défiler sur un écran peu haut (autoradio).
                 vm.restoreError?.let { T(it, 14, c.e, 500, lineHeight = 20) }
+                vm.backupBusy?.let { T(it, 13, c.p) }
+                T("Toutes les données actuelles (véhicules, trajets, diagnostics, réglages) seront remplacées par celles de la sauvegarde.", 14, c.on, lineHeight = 20)
                 T(
                     when (req.header.mode) {
                         BackupCrypto.MODE_PLAIN -> "🔓 Sauvegarde en clair (sans protection)."
@@ -617,14 +667,12 @@ private fun RestoreDialog(vm: AppViewModel, req: AppViewModel.RestoreRequest) {
                     T("Les boîtiers OBD2 et le réveil Bluetooth ne sont pas repris d'une sauvegarde sans protection : réassociez-les après la restauration.", 14, c.onv, lineHeight = 20)
                 }
                 if (req.needsKey) T("Ce téléphone n'a pas la clé de cette sauvegarde : choisissez son fichier-clé pour continuer.", 14, c.on, lineHeight = 20)
-                T("Toutes les données actuelles (véhicules, trajets, diagnostics, réglages) seront remplacées par celles de la sauvegarde.", 14, c.onv, lineHeight = 20)
                 if (req.explored) T("Les découvertes de l'explorateur ne sont pas dans les sauvegardes : celles d'un véhicule absent de cette sauvegarde sont mises de côté, et reviennent si vous le restaurez.", 14, c.onv, lineHeight = 20)
-                vm.backupBusy?.let { T(it, 13, c.p) }
             }
         },
         confirmButton = {
             if (req.needsKey) {
-                TextButton({ openKey.launch(arrayOf("*/*")) }, enabled = !busy) { T("Choisir le fichier-clé", 14, c.p, 600) }
+                TextButton({ openKey.launchOr(arrayOf("*/*")) { vm.showSnack(NO_SUCH_SCREEN) } }, enabled = !busy) { T("Choisir le fichier-clé", 14, c.p, 600) }
             } else {
                 TextButton({ vm.restoreFrom() }, enabled = !busy) {
                     T(if (req.header.mode == BackupCrypto.MODE_PLAIN && vm.backupKeyPrint != null) "Restaurer quand même" else "Restaurer", 14, if (!busy) c.e else c.onv, 600)

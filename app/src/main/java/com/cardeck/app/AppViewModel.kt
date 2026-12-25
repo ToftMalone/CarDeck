@@ -74,7 +74,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Ouvre une page. Déjà affichée (deux touches rapides) : pas une deuxième fois, il faudrait sinon deux retours pour la quitter. */
-    fun go(s: Screen) { if (stack.lastOrNull() != s) stack.add(s) }
+    fun go(s: Screen) {
+        if (s == Screen.Pair) obd.pairing = true
+        if (stack.lastOrNull() != s) stack.add(s)
+    }
 
     /** Défilement de l'accueil, gardé d'une visite à l'autre (les pages rentrent dans leur carte au retour). */
     val homeScroll = androidx.compose.foundation.ScrollState(0)
@@ -226,6 +229,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun createVehicle(templateId: String, nickname: String, plate: String, year: String) {
+        if (screen != Screen.AddVehicle) return // deuxième appui sur « Continuer », pendant la transition
         val id = repo.addVehicle(templateId, nickname, plate, year)
         repo.select(id)
         pairVehicleId = id
@@ -284,6 +288,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         stack.removeAll { it is Screen.ChangeModel }
         if (stack.isEmpty()) stack.add(Screen.Home)
+    }
+
+    /** État de la page d'appairage, gardé ici : la page est recréée à la rotation et retirée pendant le guide de la prise. */
+    private var pairSession: com.cardeck.app.screens.PairSession? = null
+
+    /** Appairage de cette [visit] de la page : le même à chaque retour, un nouveau à la visite suivante. */
+    fun pairSession(visit: Long): com.cardeck.app.screens.PairSession {
+        pairSession?.let { if (it.visit == visit) return it else it.attempt?.cancel() }
+        return com.cardeck.app.screens.PairSession(visit).also { pairSession = it }
+    }
+
+    /** La page d'appairage est fermée pour de bon : l'essai en cours s'arrête. */
+    fun closePairSession(s: com.cardeck.app.screens.PairSession) {
+        s.attempt?.cancel()
+        if (pairSession === s) { pairSession = null; obd.pairing = false }
+    }
+
+    private var shown = false
+
+    /**
+     * CarDeck passe à l'écran ou en arrière-plan (une rotation ne compte pas). Page d'appairage restée ouverte : en arrière-plan,
+     * le suivi des trajets reprend la main ; au retour, l'appairage la reprend, sauf si un trajet est en cours.
+     */
+    fun appShown(on: Boolean) {
+        shown = on
+        if (Screen.Pair !in stack) return
+        if (!on) hidePairing() else if (!TripService.recording) obd.pairing = true
+    }
+
+    /** Fin d'un essai de connexion de l'appairage : si CarDeck a été quittée entre-temps, le suivi des trajets reprend. */
+    fun pairAttemptDone() { if (!shown && Screen.Pair in stack) hidePairing() }
+
+    private fun hidePairing() {
+        val s = pairSession
+        when (s?.whenHidden(vinPairing)) {
+            com.cardeck.app.screens.PairSession.Hidden.Wait -> {}
+            com.cardeck.app.screens.PairSession.Hidden.Link -> finishPairing(s.connected, s.vin)
+            else -> obd.pairing = false
+        }
     }
 
     /** Fin de l'appairage ; [adapter] null = « plus tard ». */
@@ -364,9 +407,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Heure de la dernière lecture du VIN : distingue une nouvelle lecture, même identique, d'un écran recréé. */
+    var vinReadAt by androidx.compose.runtime.mutableLongStateOf(0L)
+        private set
+
     private fun applyVin(raw: String?) {
         val info = raw?.let { com.cardeck.app.data.Vin.decode(it) }
         vinResult = info
+        vinReadAt = System.currentTimeMillis()
         vinFailed = info == null
     }
 
@@ -835,13 +883,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     runCatching { repo.saveScan(v.id, System.currentTimeMillis(), last.ecus, left, if (obdOk) null else last.ffCode, if (obdOk) null else last.ff) }
                 }
             }
-            val parts = mutableListOf<String>()
-            if (cleared.isNotEmpty()) parts += "Codes effacés : " + cleared.joinToString(", ")
-            if (refused.isNotEmpty()) parts += "Refusé par " + refused.joinToString(", ") { (n, o) -> n + (o.nrc?.let { " (" + com.cardeck.app.data.nrcLabel(it).lowercase() + ")" } ?: "") }
-            showSnack(
-                if (cleared.isEmpty()) (if (parts.isEmpty()) "Effacement refusé : mettez le contact, moteur arrêté" else parts.joinToString(" · ") + " · contact mis, moteur arrêté")
-                else parts.joinToString(" · "),
-            )
+            showSnack(com.cardeck.app.data.ClearedCodes.summary(cleared, refused.map { (n, o) -> n to o.nrc }))
         }
     }
 

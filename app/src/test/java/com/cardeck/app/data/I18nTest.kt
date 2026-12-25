@@ -118,6 +118,139 @@ class I18nTest {
         assertEquals("Fuel level sensor A: signal low", en("Capteur de niveau de carburant A : signal bas"))
     }
 
+    /** Traduction attendue de [fr] dans chaque langue : en, de, ru, es. */
+    private fun attendu(fr: String, vararg out: String) {
+        for ((l, t) in Lang.entries.drop(1).zip(out)) { I18n.lang = l; assertEquals("${l.code} : $fr", t, tr(fr)) }
+    }
+
+    @Test
+    fun phrasesEntieresAvecUnNom() {
+        // Un nom ne se traduit pas : la phrase garde quand même sa ligne entière, elle n'est pas découpée sur « : » ou « , ».
+        attendu(
+            "Explorez Ma Swift : l'explorateur découvre tous ses calculateurs et tout ce qu'ils acceptent de donner, puis vous pouvez exporter les résultats. Voiture à l'arrêt, c'est le balayage complet ; voiture qui roule, c'est l'enregistrement en roulant.",
+            "Explore Ma Swift: the explorer discovers all its ECUs and everything they are willing to share, then you can export the results. Car stationary, it's the full scan; car moving, it's the driving recording.",
+            "Erkunde Ma Swift: der Explorer entdeckt alle Steuergeräte und alles, was sie preisgeben, danach kannst du die Ergebnisse exportieren. Auto im Stand, vollständiger Scan; Auto in Fahrt, Aufzeichnung während der Fahrt.",
+            "Исследуйте Ma Swift: исследователь находит все блоки и всё, что они готовы сообщить, затем вы можете экспортировать результаты. На стоянке — полное сканирование, в движении — запись в движении.",
+            "Explora Ma Swift: el explorador descubre todas sus centralitas y todo lo que aceptan dar, y luego puedes exportar los resultados. Con el coche parado, escaneo completo; en marcha, grabación en marcha.",
+        )
+        attendu(
+            "Essayez la marque et le modèle seuls, ou choisissez « Other vehicle » : les données OBD2 standard fonctionnent sur toutes les voitures essence depuis 2001 et diesel depuis 2004.",
+            "Try the brand and model only, or choose “Other vehicle”: standard OBD2 data works on all petrol cars since 2001 and diesel cars since 2004.",
+            "Versuche nur Marke und Modell oder wähle „Other vehicle“: die Standard-OBD2-Daten funktionieren bei allen Benzinern ab 2001 und Dieseln ab 2004.",
+            "Попробуйте только марку и модель или выберите «Other vehicle»: стандартные данные OBD2 работают на всех бензиновых автомобилях с 2001 г. и дизельных с 2004 г.",
+            "Prueba solo con la marca y el modelo, o elige «Other vehicle»: los datos OBD2 estándar funcionan en todos los gasolina desde 2001 y diésel desde 2004.",
+        )
+        attendu(
+            "Véhicule rétro-ingénié : données constructeur décodées par CarDeck, en plus des données OBD2 standard. ${SWIFT_SPORT_ZC33S.protocol}.",
+            "Reverse-engineered vehicle: manufacturer data decoded by CarDeck, in addition to standard OBD2 data. ISO 15765-4 CAN 11-bit 500 kb/s.",
+            "Reverse-Engineered-Fahrzeug: von CarDeck entschlüsselte Herstellerdaten zusätzlich zu den Standard-OBD2-Daten. ISO 15765-4 CAN 11 Bit 500 kb/s.",
+            "Автомобиль с выполненным реверс-инжинирингом: данные производителя, расшифрованные CarDeck, в дополнение к стандартным данным OBD2. ISO 15765-4 CAN 11 бит 500 кбит/с.",
+            "Vehículo con ingeniería inversa hecha: datos del fabricante descifrados por CarDeck, además de los datos OBD2 estándar. ISO 15765-4 CAN 11 bits 500 kb/s.",
+        )
+        attendu(
+            "Constructeur : Tesla, absent de la liste. Choisissez « Other vehicle » : les données OBD2 standard fonctionneront.",
+            "Manufacturer: Tesla, not in the list. Choose “Other vehicle”: standard OBD2 data will work.",
+            "Hersteller: Tesla, nicht in der Liste. „Other vehicle“ wählen: die Standard-OBD2-Daten funktionieren.",
+            "Производитель: Tesla, нет в списке. Выберите «Other vehicle»: стандартные данные OBD2 будут работать.",
+            "Fabricante: Tesla, no está en la lista. Elige «Other vehicle»: los datos OBD2 estándar funcionarán.",
+        )
+        attendu(
+            "Constructeur : Suzuki · année modèle ≈ 2019. Choisissez le modèle dans la liste (ceux de cette année sont en premier).",
+            "Manufacturer: Suzuki · model year ≈ 2019. Choose the model from the list (those from that year come first).",
+            "Hersteller: Suzuki · Modelljahr ≈ 2019. Wähle das Modell aus der Liste (die aus diesem Jahr stehen zuerst).",
+            "Производитель: Suzuki · модельный год ≈ 2019. Выберите модель из списка (модели этого года идут первыми).",
+            "Fabricante: Suzuki · año modelo ≈ 2019. Elige el modelo en la lista (los de ese año aparecen primero).",
+        )
+        // Notification : même avec un nom plus long que le reste de la phrase.
+        for (name in listOf("Ma Swift", "Ma vieille voiture de tous les jours")) attendu(
+            "$name · boîtier connecté, contact coupé",
+            "$name · adapter connected, ignition off", "$name · Adapter verbunden, Zündung aus",
+            "$name · адаптер подключён, зажигание выключено", "$name · adaptador conectado, contacto quitado",
+        )
+    }
+
+    @Test
+    fun terminaisonsDuPluriel() {
+        // « motorisation{} » n'accepte qu'un « s » : la suite de la phrase n'est plus avalée, les années restent.
+        for (l in Lang.entries.drop(1)) {
+            I18n.lang = l
+            assertTrue(l.code, "2005" in tr("3 générations · 12 motorisations · Depuis 2005"))
+        }
+        // La ligne d'un modèle : ses deux parties sont traduites séparément, puis assemblées.
+        attendu("3 générations · 12 motorisations", "3 generations · 12 engines", "3 Generation(en) · 12 Motorisierung(en)", "Поколений: 3 · двигателей: 12", "3 generación(es) · 12 motorización(es)")
+        attendu("Depuis 2005", "Since 2005", "Seit 2005", "С 2005", "Desde 2005")
+        attendu("1 calculateur a répondu sans code défaut.", "1 ECU answered without a fault code.", "1 Steuergerät hat ohne Fehlercode geantwortet.", "Блоков, ответивших без кодов: 1.", "1 centralita respondió sin código de avería.")
+        attendu("3 calculateurs ont répondu sans code défaut.", "3 ECUs answered without a fault code.", "3 Steuergeräte haben ohne Fehlercode geantwortet.", "Блоков, ответивших без кодов: 3.", "3 centralitas respondieron sin código de avería.")
+    }
+
+    @Test
+    fun phrasesDesDialogues() {
+        attendu(
+            "3 codes au dernier scan (Moteur, ABS / ESP, Calculateur 7A0).",
+            "3 codes at the last scan (Engine, ABS / ESP, ECU 7A0).", "3 Code(s) beim letzten Scan (Motor, ABS / ESP, Steuergerät 7A0).",
+            "Кодов при последнем сканировании: 3 (Двигатель, ABS / ESP, Блок 7A0).", "3 código(s) en el último escaneo (Motor, ABS / ESP, Centralita 7A0).",
+        )
+        attendu(
+            "Le tracé et les données de ces trajets (12,4 km) seront définitivement supprimés.",
+            "The route and data of these trips (12,4 km) will be permanently deleted.", "Strecke und Daten dieser Fahrten (12,4 km) werden endgültig gelöscht.",
+            "Маршрут и данные этих поездок (12,4 км) будут удалены навсегда.", "El recorrido y los datos de estos trayectos (12,4 km) se eliminarán definitivamente.",
+        )
+        attendu("Exporter ces 3 trajets (tableur)", "Export these 3 trips (spreadsheet)", "Diese 3 Fahrten exportieren (Tabelle)", "Экспорт этих поездок: 3 (таблица)", "Exportar estos 3 trayectos (hoja de cálculo)")
+        attendu("Pour « Ma Swift ». ", "For “Ma Swift”. ", "Für „Ma Swift“. ", "Для «Ma Swift». ", "Para «Ma Swift». ")
+    }
+
+    @Test
+    fun bilanDUnEffacement() {
+        fun bilan(l: Lang, cleared: List<String>, refused: List<Pair<String, Int?>>): String { I18n.lang = l; return ClearedCodes.summary(cleared, refused) }
+        val done = listOf("moteur (OBD)", "Moteur")
+        val refused = listOf("ABS / ESP" to 0x22, "Calculateur 7A0" to null)
+        assertEquals("Codes effacés : moteur (OBD), Moteur · Refusé par ABS / ESP (conditions non remplies (contact mis, moteur arrêté ?)), Calculateur 7A0", bilan(Lang.Fr, done, refused))
+        assertEquals("Codes cleared: engine (OBD), Engine · Refused by ABS / ESP (conditions not met (ignition on, engine off?)), ECU 7A0", bilan(Lang.En, done, refused))
+        assertEquals("Codes gelöscht: Motor (OBD), Motor · Abgelehnt von ABS / ESP (Bedingungen nicht erfüllt (Zündung an, Motor aus?)), Steuergerät 7A0", bilan(Lang.De, done, refused))
+        assertEquals("Коды стёрты: двигатель (OBD), Двигатель · Отказано: ABS / ESP (условия не выполнены (зажигание включено, двигатель заглушен?)), Блок 7A0", bilan(Lang.Ru, done, refused))
+        assertEquals("Códigos borrados: motor (OBD), Motor · Rechazado por ABS / ESP (condiciones no cumplidas (¿contacto puesto, motor apagado?)), Centralita 7A0", bilan(Lang.Es, done, refused))
+        assertEquals("Refused by ABS / ESP (refused by the module (code 0x55)) · ignition on, engine off", bilan(Lang.En, emptyList(), listOf("ABS / ESP" to 0x55)))
+        assertEquals("Clearing refused: switch the ignition on, engine off", bilan(Lang.En, emptyList(), emptyList()))
+        // Le message affiché repasse par la traduction : elle ne doit plus rien y changer. Tous les refus sont traduits.
+        for (l in Lang.entries.drop(1)) for (nrc in 0x10..0x7F) {
+            val s = bilan(l, done, listOf("Moteur" to nrc))
+            assertEquals(s, tr(s))
+            assertTrue("${l.code} $nrc : $s", !Regex("\\b(refus|non|module occupé|accès|clé|délai|échec|séquence|trop)\\b").containsMatchIn(s))
+        }
+    }
+
+    @Test
+    fun boutonsAIconeSeule() {
+        // Le lecteur d'écran lit le libellé des boutons sans texte : chacun a sa ligne dans la table (le russe s'écrit autrement).
+        I18n.lang = Lang.Ru
+        val labels = File("src/main/java/com/cardeck/app").walk().filter { it.extension == "kt" }.flatMap { it.readLines() }
+            .filter { "IconBtn(" in it || ".named(" in it }
+            .flatMap { l -> Regex("\"([^\"$]+)\"").findAll(l.substring(maxOf(l.indexOf("IconBtn("), l.indexOf(".named(")))).map { it.groupValues[1] } }
+            .filter { it.any(Char::isLetter) }.toSet()
+        assertTrue("$labels", labels.containsAll(listOf("Retour", "Paramètres", "Fermer", "Effacer la recherche", "Tout sélectionner", "Réduire le panneau")))
+        for (l in labels) assertTrue(l, tr(l).any { it in 'а'..'я' })
+        attendu("Modifier Ma Swift", "Edit Ma Swift", "Ma Swift bearbeiten", "Изменить Ma Swift", "Editar Ma Swift")
+        attendu("Supprimer Ma Swift", "Delete Ma Swift", "Ma Swift löschen", "Удалить Ma Swift", "Eliminar Ma Swift")
+    }
+
+    @Test
+    fun partiesVariablesToutesReprises() {
+        // Une partie variable absente d'une traduction disparaîtrait de l'écran (nom, nombre, années…) ; seul le « s » du pluriel peut l'être.
+        val wrong = mutableListOf<String>()
+        for (raw in File("src/main/assets/i18n/strings.tsv").readLines()) {
+            val cols = raw.split('\t')
+            if (raw.startsWith("#") || "{}" !in cols[0]) continue
+            val parts = cols[0].split("{}")
+            val needed = (1 until parts.size).filter { i -> parts[i - 1].let { it.isEmpty() || !it.last().isLetter() || it.endsWith("0x") } }
+            for (c in 1..4) {
+                val v = cols[c]
+                val used = Regex("\\{(\\d)\\}").findAll(v).map { it.groupValues[1].toInt() }.toSet()
+                if (if (used.isEmpty()) v.split("{}").size != parts.size else !used.containsAll(needed)) wrong += "${cols[0]} -> $v"
+            }
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
     @Test
     fun tousLesCodesDefautTraduits() {
         val titles = File("src/main/resources/dtc_p0.txt").readLines().filter { it.isNotBlank() }.map { it.split('|')[1] }

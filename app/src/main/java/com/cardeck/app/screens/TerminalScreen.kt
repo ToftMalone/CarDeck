@@ -106,17 +106,17 @@ fun TerminalScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
         BackBar("Terminal OBD", list.canScrollBackward, { vm.back() }) {
             if (term.entries.isNotEmpty()) {
-                IconBtn(Icons.Rounded.ContentCopy, {
+                IconBtn(Icons.Rounded.ContentCopy, "Copier le journal", {
                     ctx.getSystemService(android.content.ClipboardManager::class.java)
                         .setPrimaryClip(android.content.ClipData.newPlainText("CarDeck", terminalText(term.entries.toList(), v.vin)))
                     vm.showSnack("Journal copié")
                 }, tint = c.onv)
-                IconBtn(Icons.Rounded.Share, {
+                IconBtn(Icons.Rounded.Share, "Partager le journal", {
                     val f = java.io.File(java.io.File(ctx.cacheDir, "exports").apply { mkdirs() }, "CarDeck_terminal_${java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm", java.util.Locale.US).format(java.util.Date())}.txt")
                     f.writeText(terminalText(term.entries.toList(), v.vin))
                     shareFile(ctx, f, "text/plain", "Terminal OBD")
                 }, tint = c.onv)
-                IconBtn(Icons.Rounded.DeleteOutline, { term.entries.clear() }, tint = c.onv)
+                IconBtn(Icons.Rounded.DeleteOutline, "Vider le journal", { term.entries.clear() }, tint = c.onv)
             }
         }
         Column(Modifier.weight(1f).readable().padding(horizontal = 16.dp)) {
@@ -153,7 +153,7 @@ fun TerminalScreen(vm: AppViewModel) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                IconBtn(Icons.AutoMirrored.Rounded.Send, { send() }, tint = if (ready && input.isNotBlank()) Cd.acc.accent else c.ol)
+                IconBtn(Icons.AutoMirrored.Rounded.Send, "Envoyer la commande", { send() }, tint = if (ready && input.isNotBlank()) Cd.acc.accent else c.ol)
             }
         }
     }

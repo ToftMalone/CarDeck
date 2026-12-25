@@ -58,6 +58,7 @@ import com.cardeck.app.ui.T
 import com.cardeck.app.ui.Text
 import com.cardeck.app.ui.gs
 import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.named
 import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.rise
 import com.cardeck.app.ui.scrolledPast
@@ -333,7 +334,7 @@ private fun Records(kind: PerfKind, runs: List<PerfRun>, onDelete: (PerfRun) -> 
                     T(fmt.format(java.util.Date(r.at)) + " · ${fr(r.hz, 1)} mesures/s", 12, c.onv)
                     conditions(r.conditions)?.let { T(it, 12, c.onv) }
                 }
-                Box(Modifier.size(40.dp).clip(CircleShape).clickable { onDelete(r) }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.DeleteOutline, 20, c.onv) }
+                Box(Modifier.size(40.dp).clip(CircleShape).named("Supprimer cet essai").clickable { onDelete(r) }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.DeleteOutline, 20, c.onv) }
             }
         }
     }

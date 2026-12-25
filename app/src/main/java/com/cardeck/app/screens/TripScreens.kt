@@ -137,6 +137,7 @@ import com.cardeck.app.ui.Spinner
 import com.cardeck.app.ui.T
 import com.cardeck.app.ui.TextBtn
 import com.cardeck.app.ui.isWide
+import com.cardeck.app.ui.named
 import com.cardeck.app.ui.pop
 import com.cardeck.app.ui.readable
 import com.cardeck.app.ui.rise
@@ -208,9 +209,9 @@ fun TripsScreen(vm: AppViewModel) {
                 Modifier.fillMaxWidth().height(64.dp).background(c.sf2).padding(start = 4.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                IconBtn(Icons.Rounded.Close, { selected = emptySet() })
+                IconBtn(Icons.Rounded.Close, "Annuler la sélection", { selected = emptySet() })
                 T("$shownCount sélectionné${if (shownCount > 1) "s" else ""}", 18, weight = 500, modifier = Modifier.weight(1f))
-                IconBtn(Icons.Rounded.SelectAll, { selected = if (chosen.size == list.size) emptySet() else list.map { it.id }.toSet() })
+                IconBtn(Icons.Rounded.SelectAll, if (chosen.size == list.size) "Tout désélectionner" else "Tout sélectionner", { selected = if (chosen.size == list.size) emptySet() else list.map { it.id }.toSet() })
             } else BackBar("Trajets", scrolled, { vm.back() })
         }
         // Export pour un tableur : les trajets affichés (véhicule et période choisis), consommation et coût compris.
@@ -544,10 +545,10 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                 }
             }
         }
-        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, { vm.back() }, Modifier.padding(12.dp).shadow(4.dp, CircleShape), c.on, c.sf3)
+        IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, "Retour", { vm.back() }, Modifier.padding(12.dp).shadow(4.dp, CircleShape), c.on, c.sf3)
         Row(Modifier.align(Alignment.TopEnd).padding(end = paneW).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (exporting) Box(Modifier.size(48.dp).shadow(4.dp, CircleShape).clip(CircleShape).background(c.sf3), contentAlignment = Alignment.Center) { Spinner() }
-            else IconBtn(Icons.Rounded.Share, {
+            else IconBtn(Icons.Rounded.Share, "Exporter le trajet", {
                 val tr = trip ?: return@IconBtn
                 exporting = true
                 scope.launch {
@@ -561,7 +562,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                     if (file == null) vm.showSnack("Échec de l'export du trajet") else shareFile(ctx, file, "application/zip", "Exporter le trajet")
                 }
             }, Modifier.shadow(4.dp, CircleShape), c.on, c.sf3)
-            IconBtn(Icons.Rounded.Delete, { vm.clearDeleteError(); confirmDelete = true }, Modifier.shadow(4.dp, CircleShape), c.on, c.sf3)
+            IconBtn(Icons.Rounded.Delete, "Supprimer le trajet", { vm.clearDeleteError(); confirmDelete = true }, Modifier.shadow(4.dp, CircleShape), c.on, c.sf3)
         }
         // Sous le bouton retour : légende de la consommation.
         if (colors != null && (points?.size ?: 0) >= 2) Box(Modifier.padding(top = 68.dp)) { TrackLegend() }
@@ -638,7 +639,7 @@ fun TripDetailScreen(vm: AppViewModel, id: Long) {
                                 moveSheet(up, v)
                             },
                         )
-                        .clickable { moveSheet(!sheetUp) }.padding(top = 16.dp, bottom = 10.dp),
+                        .named(if (sheetUp) "Réduire le panneau" else "Agrandir le panneau").clickable { moveSheet(!sheetUp) }.padding(top = 16.dp, bottom = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(Modifier.width(32.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.onv.copy(alpha = .5f)))
@@ -834,7 +835,7 @@ private fun EventCard(e: DriveEvent, tripStart: Long, onClose: () -> Unit) {
             T(eventDetail(e), 13, c.on, lineHeight = 18)
             T("${timeHm(e.t)} · ${clock(e.t - tripStart)} depuis le départ", 12, c.onv, lineHeight = 16)
         }
-        IconBtn(Icons.Rounded.Close, onClose, tint = c.onv)
+        IconBtn(Icons.Rounded.Close, "Fermer", onClose, tint = c.onv)
     }
 }
 
@@ -1058,7 +1059,7 @@ private fun ReplayBar(t: Trip, replayT: Long?, playing: Boolean, speedX: Int, on
     val total = (t.end - t.start).coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(20.dp)).background(c.sf3).padding(horizontal = 8.dp, vertical = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBtn(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, onPlay, tint = c.p)
+            IconBtn(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Rejouer le trajet", onPlay, tint = c.p)
             Slider(
                 value = ((replayT - t.start).toFloat() / total).coerceIn(0f, 1f), onValueChange = onSeek, modifier = Modifier.weight(1f),
                 colors = SliderDefaults.colors(thumbColor = c.p, activeTrackColor = c.p, inactiveTrackColor = c.sf4),
@@ -1066,7 +1067,7 @@ private fun ReplayBar(t: Trip, replayT: Long?, playing: Boolean, speedX: Int, on
             Box(Modifier.padding(start = 6.dp).height(32.dp).clip(RoundedCornerShape(8.dp)).background(c.sc).clickable(onClick = onSpeed).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
                 T("×$speedX", 13, c.osc, 600)
             }
-            IconBtn(Icons.Rounded.Close, onStop, tint = c.onv)
+            IconBtn(Icons.Rounded.Close, "Arrêter la lecture", onStop, tint = c.onv)
         }
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             T("${timeHm(replayT)} · ${clock(replayT - t.start)}", 12, c.onv)

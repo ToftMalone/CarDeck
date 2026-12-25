@@ -24,7 +24,8 @@ enum class Lang(val code: String, val label: String, val locale: Locale) {
 /**
  * Traductions, chargées depuis assets/i18n/strings.tsv : une ligne par texte français, puis sa traduction dans chaque
  * langue (colonnes en, de, ru, es). Une clé peut contenir {} : la partie variable (nombre, nom, autre texte) est reprise
- * telle quelle, elle-même traduite si elle figure dans la table. Un texte absent de la table reste en français.
+ * telle quelle, elle-même traduite si elle figure dans la table. Collé à une lettre (« trajet{} »), {} n'accepte qu'une
+ * terminaison de pluriel. Un texte absent de la table reste en français.
  */
 object I18n {
     /** Langue affichée (lue par l'interface : la changer redessine tout). */
@@ -32,11 +33,32 @@ object I18n {
 
     val locale: Locale get() = lang.locale
 
-    private class Pattern(val parts: List<String>, val regex: Regex, val values: Array<String?>) {
+    private class Pattern(val parts: List<String>, val values: Array<String?>) {
         /** Commence par du texte fixe (« Étape {}… ») : plus précis qu'un gabarit qui commence par {}. */
         val anchored get() = parts.first().isNotEmpty()
-        val fixed get() = parts.sumOf { it.length }
+        val fixed = parts.sumOf { it.length }
+        /** Parties variables collées à une lettre : terminaisons du pluriel (sauf après « 0x », suivi d'un nombre). */
+        val plural = parts.dropLast(1).map { it.lastOrNull()?.isLetter() == true && !it.endsWith("0x") }
+        private val regex = Regex(
+            parts.indices.joinToString("") { i -> Regex.escape(parts[i]) + (plural.getOrNull(i)?.let { if (it) PLURAL else "(.*?)" } ?: "") },
+            RegexOption.DOT_MATCHES_ALL,
+        )
+
+        /** Parties variables de [s], ou null si [s] ne suit pas ce gabarit. */
+        fun match(s: String): List<String>? {
+            // Vérification rapide avant l'expression régulière : les textes fixes sont présents, dans l'ordre.
+            if (s.length < fixed || !s.startsWith(parts.first()) || !s.endsWith(parts.last())) return null
+            var at = parts.first().length
+            for (i in 1 until parts.size - 1) at = s.indexOf(parts[i], at).also { if (it < 0) return null } + parts[i].length
+            return regex.matchEntire(s)?.groupValues?.drop(1)
+        }
     }
+
+    /** Terminaisons possibles derrière un mot variable, la plus longue d'abord. */
+    private const val PLURAL = "(s|x|)"
+
+    /** Texte trouvé, et nombre de lettres restées en français ([left]) : 0 si tout est traduit. */
+    private class Found(val text: String, val left: Int)
 
     /** {1}, {2}… dans une traduction. Accolade fermante échappée : le moteur d'expressions d'Android l'exige. */
     private val INDEX = Regex("\\{(\\d)\\}")
@@ -62,9 +84,7 @@ object I18n {
             val key = unescape(cols[0])
             val values = Array(COLUMNS) { i -> cols.getOrNull(i + 1)?.takeIf { it.isNotBlank() }?.let(::unescape) }
             if ("{}" in key) {
-                val parts = key.split("{}")
-                val re = parts.joinToString("(.*?)") { Regex.escape(it) } // vide permis : suffixe du pluriel ("" ou "s")
-                patterns += Pattern(parts, Regex(re, RegexOption.DOT_MATCHES_ALL), values)
+                patterns += Pattern(key.split("{}"), values)
             } else exact[key] = values
         }
         // Les gabarits les plus précis d'abord : ceux qui commencent par du texte fixe, puis le plus de texte fixe.
@@ -85,50 +105,62 @@ object I18n {
         if (l == Lang.Fr || s.isEmpty() || s.none { it.isLetter() }) return s
         val key = "${l.ordinal}\u0000$s"
         synchronized(cache) { cache[key] }?.let { return it }
-        val r = lookup(s, column(l), 0) ?: s
+        val r = lookup(s, column(l), 0)?.text ?: s
         synchronized(cache) { cache[key] = r }
         return r
     }
 
-    private fun lookup(s: String, col: Int, depth: Int): String? {
-        exact[s]?.let { v -> v[col]?.let { return it } }
-        synchronized(extra) { extra[s] }?.let { v -> v[col]?.let { return it } }
-        if (s.none { it.isLetter() }) return s
+    /**
+     * Meilleure traduction de [s] : la ligne exacte, sinon le gabarit ou le découpage en morceaux qui laisse le moins de
+     * lettres en français. Une phrase entière qui contient un nom de véhicule passe ainsi avant ses morceaux.
+     */
+    private fun lookup(s: String, col: Int, depth: Int): Found? {
+        exact[s]?.let { v -> v[col]?.let { return Found(it, 0) } }
+        synchronized(extra) { extra[s] }?.let { v -> v[col]?.let { return Found(it, 0) } }
+        if (s.none { it.isLetter() }) return Found(s, 0)
         // Espaces ou ponctuation autour d'un texte connu (« Moteur : », « (vide) »…).
         val trimmed = s.trim()
         if (trimmed.length != s.length && trimmed.isNotEmpty()) {
-            exact[trimmed]?.get(col)?.let { return s.substring(0, s.indexOf(trimmed)) + it + s.substring(s.indexOf(trimmed) + trimmed.length) }
+            exact[trimmed]?.get(col)?.let { return Found(s.substring(0, s.indexOf(trimmed)) + it + s.substring(s.indexOf(trimmed) + trimmed.length), 0) }
         }
-        if (depth < 3) {
-            // D'abord un gabarit dont toutes les parties variables sont connues, puis les textes assemblés,
-            // enfin un gabarit dont une partie reste telle quelle (un nom de véhicule, par exemple).
-            matchPattern(s, col, depth, strict = true)?.let { return it }
-            for (sep in listOf("\n", " · ", " — ", " : ", ", ")) {
-                if (sep !in s) continue
-                val pieces = s.split(sep)
-                val out = pieces.map { lookup(it, col, depth + 1) }
-                // « : » sans espace avant hors du français.
-                val join = if (sep == " : ") ": " else sep
-                if (out.any { it != null }) return pieces.indices.joinToString(join) { out[it] ?: pieces[it] }
-            }
-            matchPattern(s, col, depth, strict = false)?.let { return it }
-        }
-        return null
-    }
-
-    private fun matchPattern(s: String, col: Int, depth: Int, strict: Boolean): String? {
+        if (depth >= 3) return null
+        var best: Found? = null
         for (p in patterns) {
             val v = p.values[col] ?: continue
-            if (!s.startsWith(p.parts.first()) || !s.endsWith(p.parts.last())) continue
-            val m = p.regex.matchEntire(s) ?: continue
-            val raw = m.groupValues.drop(1)
-            val groups = raw.map { g -> lookup(g, col, depth + 1) }
-            // Strict : chaque partie variable est traduite, sans lettres, ou un suffixe de pluriel (« s », « x »).
-            if (strict && raw.indices.any { groups[it] == null && raw[it].length > 2 && raw[it].any(Char::isLetter) }) continue
-            return fill(v, raw.indices.map { groups[it] ?: raw[it] })
+            val raw = p.match(s) ?: continue
+            best = filled(p, v, raw, col, depth, best?.left ?: Int.MAX_VALUE) ?: continue
+            if (best.left == 0) return best
         }
-        return null
+        for (sep in SEPARATORS) {
+            if (sep !in s) continue
+            val pieces = s.split(sep)
+            val out = pieces.map { lookup(it, col, depth + 1) }
+            if (out.all { it == null }) continue
+            val left = pieces.indices.sumOf { out[it]?.left ?: letters(pieces[it]) }
+            if (best != null && left >= best.left) continue
+            // « : » sans espace avant hors du français.
+            best = Found(pieces.indices.joinToString(if (sep == " : ") ": " else sep) { out[it]?.text ?: pieces[it] }, left)
+            if (left == 0) return best
+        }
+        return best
     }
+
+    /** Traduction [v] du gabarit [p] remplie avec les parties [raw], ou null si elle laisse au moins [max] lettres en français. */
+    private fun filled(p: Pattern, v: String, raw: List<String>, col: Int, depth: Int, max: Int): Found? {
+        var left = 0
+        val values = raw.mapIndexed { i, g ->
+            val f = if (p.plural[i]) Found(g, 0) else lookup(g, col, depth + 1)
+            // Une ou deux lettres (« A », « B1 ») : un repère, pas un mot.
+            left += f?.left ?: if (g.length <= 2) 0 else letters(g)
+            if (left >= max) return null
+            f?.text ?: g
+        }
+        return Found(fill(v, values), left)
+    }
+
+    private val SEPARATORS = listOf("\n", " · ", " — ", " : ", ", ")
+
+    private fun letters(s: String) = s.count { it.isLetter() }
 
     /** Remplace les {} de la traduction par les valeurs, dans l'ordre (ou {1}, {2}… pour changer l'ordre). */
     private fun fill(template: String, values: List<String>): String {

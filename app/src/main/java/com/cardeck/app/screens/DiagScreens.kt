@@ -42,6 +42,8 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.cardeck.app.data.DtcSearch
+import com.cardeck.app.ui.named
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +105,10 @@ fun DiagScreen(vm: AppViewModel) {
     val scroll = rememberScrollState()
     var dialog by remember { mutableStateOf(false) }
     val q = vm.query.trim().lowercase()
+    // Texte de recherche des 9 000 codes préparé d'avance : la première lettre tapée n'attend pas.
+    androidx.compose.runtime.LaunchedEffect(com.cardeck.app.data.I18n.lang, v.template.brand) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { DtcSearch.prepare(v.template.brand) }
+    }
     val sub = when {
         vm.scanning -> "Scan en cours…"
         scan == null -> "Aucun scan pour ${v.nickname}"
@@ -129,7 +135,7 @@ fun DiagScreen(vm: AppViewModel) {
                     )
                 }
                 if (vm.query.isNotEmpty()) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).clickable { vm.query = "" }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Close, 22, c.onv) }
+                    Box(Modifier.size(40.dp).clip(CircleShape).named("Effacer la recherche").clickable { vm.query = "" }, contentAlignment = Alignment.Center) { Ico(Icons.Rounded.Close, 22, c.onv) }
                 }
             }
 
@@ -148,7 +154,7 @@ fun DiagScreen(vm: AppViewModel) {
                 val brand = v.template.brand
                 val found = remember(q, com.cardeck.app.data.I18n.lang, brand) {
                     if (q.isEmpty()) null
-                    else DtcCatalog.all(brand).filter { (it.code + " " + it.title + " " + it.sys.label + " " + tr(it.title) + " " + tr(it.sys.label)).lowercase().contains(q) }
+                    else DtcSearch.find(q, brand)
                         .sortedBy { !it.code.lowercase().startsWith(q) }
                         .ifEmpty { if (Regex("[pcbu][0-9a-f]{4}").matches(q)) listOf(DtcCatalog.info(q.uppercase(), brand)) else emptyList() }
                 }
@@ -206,7 +212,7 @@ fun DiagScreen(vm: AppViewModel) {
                     com.cardeck.app.ui.ShapeBadge(Icons.Rounded.Verified, com.cardeck.app.ui.cookieShape(), 104.dp, c.gc, c.ogc, 48.dp, Modifier.pop(), spinMs = 40_000)
                     T("Aucun défaut enregistré", 22, lineHeight = 28, modifier = Modifier.padding(top = 20.dp))
                     T(
-                        "${scan.ecus} calculateur${if (scan.ecus > 1) "s ont" else " a"} répondu sans code défaut.",
+                        if (scan.ecus > 1) "${scan.ecus} calculateurs ont répondu sans code défaut." else "${scan.ecus} calculateur a répondu sans code défaut.",
                         14, c.onv, align = TextAlign.Center, modifier = Modifier.padding(top = 6.dp).widthIn(max = 280.dp), lineHeight = 20,
                     )
                 }
@@ -286,12 +292,13 @@ fun DiagScreen(vm: AppViewModel) {
             icon = { Ico(Icons.Rounded.DeleteSweep, 24, c.e) },
             title = { T("Effacer les défauts ?", 24, lineHeight = 32, align = TextAlign.Center, modifier = Modifier.fillMaxWidth()) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Écran bas (téléphone couché, autoradio) : le texte défile, et l'avertissement vient en premier.
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.cardeck.app.ui.RefuseObscuredTouches()
-                    if (n > 0) T("${if (n > 1) "$n codes" else "1 code"} au dernier scan" + (if (ecus.isNotEmpty()) " (${ecus.joinToString(", ")})" else "") + ".", 14, c.onv, lineHeight = 20)
+                    T("Contact mis, moteur arrêté. Un défaut non réparé réapparaîtra.", 14, c.on, lineHeight = 20)
+                    if (n > 0) T("$n code${if (n > 1) "s" else ""} au dernier scan" + (if (ecus.isNotEmpty()) " (${ecus.joinToString(", ")})" else "") + ".", 14, c.onv, lineHeight = 20)
                     T("• Simple : codes OBD classiques du moteur, voyant moteur et données figées.", 14, c.onv, lineHeight = 20)
                     T("• Complet : en plus, les codes de chaque calculateur (ABS, airbag, carrosserie…).", 14, c.onv, lineHeight = 20)
-                    T("Contact mis, moteur arrêté. Un défaut non réparé réapparaîtra.", 13, c.onv, lineHeight = 18)
                 }
             },
             confirmButton = {
@@ -513,7 +520,7 @@ fun DtcDetailScreen(vm: AppViewModel, code: String) {
             Column(Modifier.fillMaxWidth().rise(1).clip(RoundedCornerShape(24.dp)).background(c.sf1).padding(20.dp)) {
                 com.cardeck.app.ui.Text("Description", Modifier.padding(bottom = 8.dp), style = com.cardeck.app.ui.rf(14, 20, 600), color = c.p)
                 T(
-                    d.desc ?: if (d.known) d.title + "." else "Ce code n'est pas encore décrit dans la base de CarDeck.",
+                    d.desc ?: if (d.known) tr(d.title) + "." else "Ce code n'est pas encore décrit dans la base de CarDeck.",
                     14, c.onv, lineHeight = 22,
                 )
             }

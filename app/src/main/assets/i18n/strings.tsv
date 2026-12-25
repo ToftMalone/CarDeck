@@ -34,7 +34,6 @@ moteur (OBD)	engine (OBD)	Motor (OBD)	двигатель (OBD)	motor (OBD)
 Codes effacés : 	Codes cleared: 	Codes gelöscht: 	Коды стёрты: 	Códigos borrados: 
 Refusé par 	Refused by 	Abgelehnt von 	Отказано: 	Rechazado por 
 Effacement refusé : mettez le contact, moteur arrêté	Clearing refused: switch the ignition on, engine off	Löschen abgelehnt: Zündung ein, Motor aus	Стирание отклонено: включите зажигание, двигатель заглушен	Borrado rechazado: da el contacto, con el motor apagado
- · contact mis, moteur arrêté	 · ignition on, engine off	 · Zündung ein, Motor aus	 · зажигание включено, двигатель заглушен	 · contacto puesto, motor apagado
 Sauvegarde en cours…	Backing up…	Sicherung läuft…	Резервное копирование…	Haciendo copia de seguridad…
 Fichier inaccessible	File not accessible	Datei nicht zugänglich	Файл недоступен	Archivo inaccesible
 en clair	unencrypted	unverschlüsselt	без шифрования	sin cifrar
@@ -386,13 +385,11 @@ Scanner les défauts	Scan for faults	Fehler scannen	Поиск неисправ�
 Interroge les calculateurs OBD2 du véhicule. Moteur allumé ou contact mis.	Queries the vehicle's OBD2 ECUs. Engine running or ignition on.	Fragt die OBD2-Steuergeräte des Fahrzeugs ab. Motor läuft oder Zündung an.	Опрашивает блоки OBD2 автомобиля. Двигатель работает или зажигание включено.	Consulta las centralitas OBD2 del vehículo. Motor en marcha o contacto puesto.
 Le boîtier OBD2 de ce véhicule n'est pas connecté.	This vehicle's OBD2 adapter is not connected.	Der OBD2-Adapter dieses Fahrzeugs ist nicht verbunden.	OBD2-адаптер этого автомобиля не подключён.	El adaptador OBD2 de este vehículo no está conectado.
 Aucun défaut enregistré	No fault recorded	Kein Fehler gespeichert	Неисправностей нет	Ninguna avería registrada
-{} calculateur{} répondu sans code défaut.	{} ECU{} answered without a fault code.	{1} Steuergerät(e) ohne Fehlercode geantwortet.	Блоков, ответивших без кодов: {1}.	{1} centralita(s) respondieron sin código de avería.
 Tous · {}	All · {}	Alle · {}	Все · {}	Todos · {}
 Partager le journal du scan	Share the scan log	Scan-Protokoll teilen	Поделиться журналом сканирования	Compartir el registro del escaneo
 Journal du diagnostic	Diagnosis log	Diagnoseprotokoll	Журнал диагностики	Registro del diagnóstico
 Toutes les questions posées à la voiture et ses réponses, à partager pour analyser un défaut qui ne serait pas trouvé.	Every question asked to the car and its answers, to share to analyse a fault that would not be found.	Alle Anfragen an das Auto und seine Antworten, zum Teilen, um einen nicht gefundenen Fehler zu analysieren.	Все запросы к автомобилю и его ответы — поделитесь ими для анализа ненайденной неисправности.	Todas las preguntas hechas al coche y sus respuestas, para compartir y analizar una avería que no se encuentre.
 Effacer les défauts ?	Clear the faults?	Fehler löschen?	Стереть неисправности?	¿Borrar las averías?
-{} au dernier scan	{} at the last scan	{} beim letzten Scan	{} при последнем сканировании	{} en el último escaneo
 • Simple : codes OBD classiques du moteur, voyant moteur et données figées.	• Basic: standard engine OBD codes, check engine light and freeze frame.	• Einfach: klassische OBD-Motorcodes, Motorkontrollleuchte und Freeze-Frame-Daten.	• Простое: стандартные коды OBD двигателя, лампа Check Engine и стоп-кадр.	• Simple: códigos OBD clásicos del motor, testigo del motor y datos congelados.
 • Complet : en plus, les codes de chaque calculateur (ABS, airbag, carrosserie…).	• Full: in addition, the codes of every ECU (ABS, airbag, body…).	• Vollständig: zusätzlich die Codes aller Steuergeräte (ABS, Airbag, Karosserie…).	• Полное: дополнительно коды всех блоков (ABS, подушки, кузов…).	• Completo: además, los códigos de cada centralita (ABS, airbag, carrocería…).
 Contact mis, moteur arrêté. Un défaut non réparé réapparaîtra.	Ignition on, engine off. An unrepaired fault will come back.	Zündung an, Motor aus. Ein nicht behobener Fehler kommt wieder.	Зажигание включено, двигатель заглушен. Неустранённая неисправность появится снова.	Contacto puesto, motor apagado. Una avería no reparada volverá a aparecer.
@@ -493,7 +490,6 @@ Commencer	Get started	Los geht's	Начать	Empezar
 Étape {} sur 2	Step {} of 2	Schritt {} von 2	Шаг {} из 2	Paso {} de 2
 Appairé	Paired	Gekoppelt	Сопряжено	Emparejado
 Non appairé	Not paired	Nicht gekoppelt	Не сопряжено	No emparejado
- · {} dBm	 · {} dBm	 · {} dBm	 · {} дБм	 · {} dBm
 Signal {} dBm	Signal {} dBm	Signal {} dBm	Сигнал {} дБм	Señal {} dBm
 contact coupé	ignition off	Zündung aus	зажигание выключено	contacto quitado
 Associer un boîtier OBD2	Pair an OBD2 adapter	OBD2-Adapter koppeln	Связать OBD2-адаптер	Asociar un adaptador OBD2
@@ -555,7 +551,6 @@ Tous	All	Alle	Все	Todos
 {} sélectionné{}	{1} selected	{1} ausgewählt	Выбрано: {1}	{1} seleccionado(s)
 {} · {} trajet{} · {} km	{} · {} trip{} · {} km	{1} · {2} Fahrt(en) · {4} km	{1} · поездок: {2} · {4} км	{1} · {2} trayecto(s) · {4} km
 Export en cours…	Exporting…	Export läuft…	Экспорт…	Exportando…
-Exporter {} (tableur)	Export {} (spreadsheet)	{} exportieren (Tabelle)	Экспорт {} (таблица)	Exportar {} (hoja de cálculo)
 Échec de l'export de l'historique	History export failed	Export des Verlaufs fehlgeschlagen	Не удалось экспортировать историю	Error al exportar el historial
 Exporter l'historique des trajets	Export the trip history	Fahrtverlauf exportieren	Экспорт истории поездок	Exportar el historial de trayectos
 Aucun trajet enregistré pour l'instant	No trip recorded yet	Noch keine Fahrt aufgezeichnet	Поездок пока нет	Aún no hay trayectos grabados
@@ -564,7 +559,6 @@ Les trajets sont enregistrés automatiquement dès que le moteur démarre avec l
 Fusionner ({})	Merge ({})	Zusammenführen ({})	Объединить ({})	Fusionar ({})
 Supprimer ({})	Delete ({})	Löschen ({})	Удалить ({})	Eliminar ({})
 Supprimer {} trajet{} ?	Delete {} trip{}?	{1} Fahrt(en) löschen?	Удалить поездки ({1})?	¿Eliminar {1} trayecto(s)?
-Le tracé et les données {} ({} km) seront définitivement supprimés.	The route and data {} ({} km) will be permanently deleted.	Strecke und Daten {} ({} km) werden endgültig gelöscht.	Маршрут и данные {} ({} км) будут удалены навсегда.	El recorrido y los datos {} ({} km) se eliminarán definitivamente.
 {} trajet{} supprimé{}	{1} trip{2} deleted	{1} Fahrt(en) gelöscht	Удалено поездок: {1}	{1} trayecto(s) eliminado(s)
 Fusionner {} trajets ?	Merge {} trips?	{} Fahrten zusammenführen?	Объединить поездки ({})?	¿Fusionar {} trayectos?
 Ces trajets ne peuvent pas être fusionnés.	These trips cannot be merged.	Diese Fahrten können nicht zusammengeführt werden.	Эти поездки нельзя объединить.	Estos trayectos no se pueden fusionar.
@@ -620,9 +614,6 @@ Lecture du numéro de série (VIN)…	Reading the serial number (VIN)…	Fahrges
 VIN lu : {}	VIN read: {}	FIN gelesen: {}	VIN прочитан: {}	VIN leído: {}
 Modèle reconnu : {}.	Model recognised: {}.	Modell erkannt: {}.	Модель распознана: {}.	Modelo reconocido: {}.
 Modèle reconnu : {} {} {}. Choisissez la motorisation.	Model recognised: {} {} {}. Choose the engine.	Modell erkannt: {} {} {}. Motorisierung wählen.	Модель распознана: {} {} {}. Выберите двигатель.	Modelo reconocido: {} {} {}. Elige la motorización.
-Constructeur : {}	Manufacturer: {}	Hersteller: {}	Производитель: {}	Fabricante: {}
- · année modèle ≈ {}	 · model year ≈ {}	 · Modelljahr ≈ {}	 · модельный год ≈ {}	 · año modelo ≈ {}
-. Choisissez le modèle dans la liste{}.	. Choose the model from the list{}.	. Modell aus der Liste wählen{}.	. Выберите модель из списка{}.	. Elige el modelo en la lista{}.
 Constructeur : {}, absent de la liste. Choisissez « {} » : les données OBD2 standard fonctionneront.	Manufacturer: {}, not in the list. Choose “{}”: standard OBD2 data will work.	Hersteller: {}, nicht in der Liste. „{}“ wählen: die Standard-OBD2-Daten funktionieren.	Производитель: {}, нет в списке. Выберите «{}»: стандартные данные OBD2 будут работать.	Fabricante: {}, no está en la lista. Elige «{}»: los datos OBD2 estándar funcionarán.
 Constructeur non reconnu (code {}). Choisissez dans la liste ou « {} ».	Manufacturer not recognised (code {}). Choose from the list or “{}”.	Hersteller nicht erkannt (Code {}). Aus der Liste wählen oder „{}“.	Производитель не распознан (код {}). Выберите из списка или «{}».	Fabricante no reconocido (código {}). Elige en la lista o «{}».
 Déjà dans votre garage : {}.	Already in your garage: {}.	Bereits in deiner Garage: {}.	Уже в вашем гараже: {}.	Ya está en tu garaje: {}.
@@ -1736,3 +1727,40 @@ Explorations mises de côté	Explorations set aside	Beiseitegelegte Erkundungen	
 {} véhicule{} absent{} du garage · toucher pour les effacer	{1} vehicle(s) missing from the garage · tap to erase them	{1} Fahrzeug(e) nicht in der Garage · zum Löschen antippen	Автомобилей не в гараже: {1} · нажмите, чтобы стереть	{1} vehículo(s) fuera del garaje · toca para borrarlas
 Ces découvertes de l'explorateur sont celles de véhicules qui ne sont plus dans le garage. Elles reviennent d'elles-mêmes si vous restaurez une sauvegarde qui contient leur véhicule, sauf les plus anciennes, dont le véhicule n'était pas noté. Effacées, elles sont perdues.	These Explorer findings belong to vehicles that are no longer in the garage. They come back on their own if you restore a backup that contains their vehicle, except the oldest ones, whose vehicle was not recorded. Once erased, they are lost.	Diese Funde des Explorers gehören zu Fahrzeugen, die nicht mehr in der Garage sind. Sie kommen von selbst zurück, wenn du eine Sicherung mit ihrem Fahrzeug wiederherstellst, außer den ältesten, deren Fahrzeug nicht vermerkt war. Einmal gelöscht, sind sie verloren.	Эти находки исследователя относятся к автомобилям, которых больше нет в гараже. Они вернутся сами, если вы восстановите копию с их автомобилем, кроме самых старых, у которых автомобиль не был записан. Стёртые находки восстановить нельзя.	Estos hallazgos del explorador son de vehículos que ya no están en el garaje. Vuelven solos si restauras una copia que contenga su vehículo, salvo los más antiguos, cuyo vehículo no estaba anotado. Una vez borrados, se pierden.
 Diagnostic non enregistré : {}	Diagnosis not saved: {}	Diagnose nicht gespeichert: {}	Диагностика не сохранена: {}	Diagnóstico no guardado: {}
+{} calculateurs ont répondu sans code défaut.	{} ECUs answered without a fault code.	{} Steuergeräte haben ohne Fehlercode geantwortet.	Блоков, ответивших без кодов: {}.	{} centralitas respondieron sin código de avería.
+{} calculateur a répondu sans code défaut.	{} ECU answered without a fault code.	{} Steuergerät hat ohne Fehlercode geantwortet.	Блоков, ответивших без кодов: {}.	{} centralita respondió sin código de avería.
+{} code{} au dernier scan ({}).	{} code{} at the last scan ({}).	{1} Code(s) beim letzten Scan ({3}).	Кодов при последнем сканировании: {1} ({3}).	{1} código(s) en el último escaneo ({3}).
+{} code{} au dernier scan.	{} code{} at the last scan.	{1} Code(s) beim letzten Scan.	Кодов при последнем сканировании: {1}.	{1} código(s) en el último escaneo.
+{} dBm	{} dBm	{} dBm	{} дБм	{} dBm
+Exporter ces {} trajets (tableur)	Export these {} trips (spreadsheet)	Diese {} Fahrten exportieren (Tabelle)	Экспорт этих поездок: {} (таблица)	Exportar estos {} trayectos (hoja de cálculo)
+Exporter ce trajet (tableur)	Export this trip (spreadsheet)	Diese Fahrt exportieren (Tabelle)	Экспорт этой поездки (таблица)	Exportar este trayecto (hoja de cálculo)
+Le tracé et les données de ces trajets ({} km) seront définitivement supprimés.	The route and data of these trips ({} km) will be permanently deleted.	Strecke und Daten dieser Fahrten ({} km) werden endgültig gelöscht.	Маршрут и данные этих поездок ({} км) будут удалены навсегда.	El recorrido y los datos de estos trayectos ({} km) se eliminarán definitivamente.
+Le tracé et les données de ce trajet ({} km) seront définitivement supprimés.	The route and data of this trip ({} km) will be permanently deleted.	Strecke und Daten dieser Fahrt ({} km) werden endgültig gelöscht.	Маршрут и данные этой поездки ({} км) будут удалены навсегда.	El recorrido y los datos de este trayecto ({} km) se eliminarán definitivamente.
+Constructeur : {} · année modèle ≈ {}. Choisissez le modèle dans la liste (ceux de cette année sont en premier).	Manufacturer: {} · model year ≈ {}. Choose the model from the list (those from that year come first).	Hersteller: {} · Modelljahr ≈ {}. Wähle das Modell aus der Liste (die aus diesem Jahr stehen zuerst).	Производитель: {} · модельный год ≈ {}. Выберите модель из списка (модели этого года идут первыми).	Fabricante: {} · año modelo ≈ {}. Elige el modelo en la lista (los de ese año aparecen primero).
+Constructeur : {}. Choisissez le modèle dans la liste.	Manufacturer: {}. Choose the model from the list.	Hersteller: {}. Wähle das Modell aus der Liste.	Производитель: {}. Выберите модель из списка.	Fabricante: {}. Elige el modelo en la lista.
+Téléchargement impossible (redirection sans adresse)	Download failed (redirect without an address)	Download fehlgeschlagen (Weiterleitung ohne Adresse)	Загрузка не удалась (перенаправление без адреса)	Descarga fallida (redirección sin dirección)
+Téléchargement refusé : adresse non sécurisée	Download refused: insecure address	Download abgelehnt: unsichere Adresse	Загрузка отклонена: небезопасный адрес	Descarga rechazada: dirección no segura
+Dossier	Folder	Ordner	Папка	Carpeta
+OBD2 · protocole détecté automatiquement	OBD2 · protocol detected automatically	OBD2 · Protokoll automatisch erkannt	OBD2 · протокол определяется автоматически	OBD2 · protocolo detectado automáticamente
+ISO 15765-4 CAN {} bits {} kb/s	ISO 15765-4 CAN {}-bit {} kb/s	ISO 15765-4 CAN {} Bit {} kb/s	ISO 15765-4 CAN {} бит {} кбит/с	ISO 15765-4 CAN {} bits {} kb/s
+ABS / ESP	ABS / ESP	ABS / ESP	ABS / ESP	ABS / ESP
+Cet appareil ne propose pas cet écran	This device does not have this screen	Dieses Gerät hat diesen Bildschirm nicht	На этом устройстве нет такого экрана	Este dispositivo no tiene esa pantalla
+CarDeck a besoin de l'autorisation Bluetooth pour lister les appareils appairés.	CarDeck needs the Bluetooth permission to list the paired devices.	CarDeck braucht die Bluetooth-Berechtigung, um die gekoppelten Geräte anzuzeigen.	CarDeck нужно разрешение Bluetooth, чтобы показать сопряжённые устройства.	CarDeck necesita el permiso de Bluetooth para mostrar los dispositivos emparejados.
+Retour	Back	Zurück	Назад	Atrás
+Copier le journal	Copy the log	Protokoll kopieren	Копировать журнал	Copiar el registro
+Partager le journal	Share the log	Protokoll teilen	Поделиться журналом	Compartir el registro
+Vider le journal	Clear the log	Protokoll leeren	Очистить журнал	Vaciar el registro
+Envoyer la commande	Send the command	Befehl senden	Отправить команду	Enviar el comando
+Annuler la sélection	Cancel the selection	Auswahl aufheben	Отменить выбор	Cancelar la selección
+Tout sélectionner	Select all	Alle auswählen	Выбрать всё	Seleccionar todo
+Tout désélectionner	Deselect all	Auswahl für alle aufheben	Снять выделение со всех	Deseleccionar todo
+Supprimer le trajet	Delete the trip	Fahrt löschen	Удалить поездку	Eliminar el trayecto
+Supprimer cet essai	Delete this run	Diesen Versuch löschen	Удалить этот замер	Eliminar esta prueba
+Pause	Pause	Pause	Пауза	Pausa
+Arrêter la lecture	Stop the replay	Wiedergabe beenden	Остановить воспроизведение	Detener la reproducción
+Agrandir le panneau	Expand the panel	Bereich vergrößern	Развернуть панель	Ampliar el panel
+Réduire le panneau	Collapse the panel	Bereich verkleinern	Свернуть панель	Reducir el panel
+Effacer la recherche	Clear the search	Suche löschen	Очистить поиск	Borrar la búsqueda
+Modifier {}	Edit {}	{} bearbeiten	Изменить {}	Editar {}
+Supprimer {}	Delete {}	{} löschen	Удалить {}	Eliminar {}
+contact mis, moteur arrêté	ignition on, engine off	Zündung ein, Motor aus	зажигание включено, двигатель заглушен	contacto puesto, motor apagado
