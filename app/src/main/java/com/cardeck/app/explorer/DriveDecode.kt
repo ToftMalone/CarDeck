@@ -68,6 +68,36 @@ object DriveDecode {
 
     // ------------------------------------------------------------------ Lecture des fichiers
 
+    /** Mesures OBD d'un enregistrement (une par ligne de obd.csv), les [max] dernières. */
+    fun rows(folder: File, max: Int = 60_000): List<Map<String, Double>> {
+        val file = File(folder, "obd.csv").takeIf { it.exists() } ?: return emptyList()
+        val out = ArrayDeque<Map<String, Double>>()
+        file.useLines { lines ->
+            var names: List<String> = emptyList()
+            for ((i, line) in lines.withIndex()) {
+                val c = line.split(',')
+                if (i == 0) { names = c; continue }
+                val row = (2 until minOf(c.size, names.size)).mapNotNull { j -> c[j].toDoubleOrNull()?.takeIf { it.isFinite() }?.let { names[j] to it } }.toMap()
+                if (row.isEmpty()) continue
+                out += row
+                if (out.size > max) out.removeFirst()
+            }
+        }
+        return out
+    }
+
+    /**
+     * Cartes moteur du dernier enregistrement qui en donne ([drives] : dossiers dans [dir]/route), refaites depuis son fichier :
+     * le rapport est réécrit à chaque export, elles doivent y revenir à chaque fois. Dossier et tableaux, ou null.
+     */
+    fun maps(dir: File, drives: List<String>): Pair<String, String>? {
+        for (folder in drives.asReversed()) {
+            val rows = runCatching { rows(File(dir, "route/$folder")) }.getOrDefault(emptyList())
+            if (rows.size > 200) Explore.engineMaps(rows).takeIf { it.isNotBlank() }?.let { return folder to it }
+        }
+        return null
+    }
+
     /** Lit un enregistrement en roulant ; fichiers absents ou lignes abîmées ignorés. */
     fun load(folder: File): Inputs {
         val refs = HashMap<String, Pair<MutableList<Double>, MutableList<Double>>>()

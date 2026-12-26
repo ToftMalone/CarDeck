@@ -52,6 +52,11 @@ and **read-only** (only read services are sent: never clearing, writing, actuato
   ABS: 03 → 28); identification (part numbers, system names), KWP `21xx` manufacturer data blocks, memory reads, CAN bus map,
   then **every** `22xxxx` identifier of each module that supports service 22 (UDS, and KWP2000 modules that accept it too), in one
   go (several hours), fault codes before / after. If interrupted, it resumes where it stopped.
+  On a Hyundai or Kia, the instrument cluster (`22B0xx`, where mileage and fuel may be) comes early, and its result stays on screen.
+  **Nothing is concluded from silence alone**: before noting "nothing found", CarDeck checks that the car still answers; with the
+  ignition off, it stops and keeps its place. After an adapter hiccup, the same step carries on. Answers that could not be read
+  (module asking for more time, lost frames) are retried, then listed in the report and asked again at the next scan. A module that
+  stays silent to service 22 is reported as silent instead of being scanned for hours.
   **Fault codes from every module**: each module found, on every bus, is sent every known request (UDS `19 02` with several
   status masks, KWP2000 `18` and `13`) until one is accepted; the accepted request is kept, and UDS modules also give the full
   list of codes they can store (`19 0A`). The report lists the codes per module with their meaning;

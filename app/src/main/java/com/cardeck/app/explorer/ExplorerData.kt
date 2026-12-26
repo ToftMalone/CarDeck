@@ -23,6 +23,8 @@ class ExplorerData {
     val ecus = LinkedHashMap<String, Ecu>()
     val answers = TreeMap<String, Resp>()
     val refusals = TreeMap<String, String>()
+    /** Demandes dont la réponse n'a pas pu être lue (même clé que [answers] → raison) : réessayées au lancement suivant. */
+    val unread = TreeMap<String, String>()
     val progress = HashMap<String, Int>()
     val flags = TreeMap<String, String>()
     val bus = TreeMap<Int, BusId>()
@@ -33,10 +35,53 @@ class ExplorerData {
     val drives = ArrayList<String>()
     /** Pistes de décodage de chaque enregistrement en roulant (voir [DriveDecode]), par dossier route/<date>/. */
     val driveClues = TreeMap<String, List<DriveDecode.Clue>>()
+    /** Format du fichier relu (voir [upgrade]) ; une exploration nouvelle a le format actuel. */
+    var format = FORMAT
+
+    /**
+     * Exploration commencée avec une version précédente, à faire une seule fois, quand la voiture répond :
+     *  - une recherche restée vide a pu être faite contact coupé : elle est oubliée, donc refaite ;
+     *  - [flowRefused] : le boîtier refusait le contrôle de flux réglé par ces versions. Les longues réponses des calculateurs
+     *    que son réglage automatique n'atteint pas ([Explore.autoFlow]) étaient perdues : leurs balayages repartent de zéro.
+     * Les réponses déjà trouvées sont gardées. Renvoie s'il y a des recherches à refaire, et les calculateurs à balayer de nouveau.
+     */
+    fun upgrade(flowRefused: Boolean): Pair<Boolean, List<Ecu>> {
+        format = FORMAT
+        var again = false
+        fun forget(empty: Boolean, flag: String, vararg steps: String) {
+            if (!empty) return
+            if (flags.remove(flag) != null) again = true
+            for (s in steps) if (progress.remove(s) != null) again = true
+        }
+        fun none(b: Bus) = ecus.values.none { it.bus == b }
+        forget(none(Bus.Can11), "can11", "can11")
+        forget(none(Bus.Can29), "can29", "can29")
+        forget(none(Bus.K), "k", "k_rapide", "k_lent")
+        forget(none(Bus.Bmw), "bmw", "bmw")
+        forget(bus.isEmpty(), "bus", "bus")
+        for ((k, v) in flags.toMap()) forget(
+            (k.startsWith("s22:") && v == "non") || (k.startsWith("s23:") && v == "aucun format accepté") || (k.startsWith("dtc0A:") && v == "-"), k,
+        )
+        // Étapes notées faites alors qu'elles n'avaient rien pu lire.
+        flags["faites"]?.split("|")?.let { done ->
+            val kept = done.filterNot {
+                (it == Explorer.STEP_FAULTS && faults["avant"].isNullOrEmpty()) || (it == Explorer.STEP_OBD && answers.keys.none { k -> k.startsWith("OBD:") })
+            }
+            if (kept.size < done.size) { flags["faites"] = kept.joinToString("|"); again = true }
+        }
+        flags["flux"] = if (flowRefused) "refusé" else "accepté"
+        val lost = if (flowRefused) ecus.values.filter { t ->
+            !Explore.autoFlow(t) && listOf("1A", "22id", "21", "21route", "22", "22b0", "22bmw").count { progress.remove("$it:${t.key}") != null } > 0
+        } else emptyList()
+        return again to lost
+    }
 
     /** Enregistre une réponse ; renvoie « ok », « refus! » (refus qui dit que l'identifiant existe) ou l'état. */
     fun note(ecu: String, req: String, a: Answer, now: String = stamp()): String {
         val key = "$ecu:$req"
+        val reason = UNREAD[a.state]
+        if (reason != null) { if (key !in answers) unread[key] = reason }
+        else if (a.state != AnswerState.Rien) unread.remove(key)
         if (a.ok) {
             val h = Explore.hex(a.payload)
             val e = answers[key]
@@ -60,8 +105,27 @@ class ExplorerData {
         else if (req.startsWith("21") || (req.startsWith("22") && !req.startsWith("22F1"))) c to req else null
     }
 
-    /** Calculateurs balayés en 22 xxxx : les UDS, et les KWP2000 qui connaissent aussi ce service. */
-    fun sweep22(): List<Ecu> = ecus.values.filter { it.bus != Bus.K && it.key !in UDS_SKIPPED && (it.proto == "uds" || flags["s22:${it.key}"] == "oui") }
+    /**
+     * Calculateurs balayés en 22 xxxx : les UDS, et les KWP2000 qui connaissent aussi ce service (test réussi, ou une demande
+     * 22 déjà suivie d'une réponse : un calculateur muet sur les identifiants du test peut en connaître d'autres).
+     */
+    fun sweep22(): List<Ecu> = ecus.values.filter { it.bus != Bus.K && it.key !in UDS_SKIPPED && (it.proto == "uds" || flags["s22:${it.key}"] == "oui" || knows22(it)) }
+
+    private fun knows22(t: Ecu) = "${t.key}:22".let { p ->
+        listOf(answers, refusals).any { it.ceilingKey(p)?.startsWith(p) == true } ||
+            // Réponse commencée ou annoncée ; une erreur du boîtier, elle, ne prouve rien.
+            unread.any { (k, v) -> k.startsWith(p) && (v == UNREAD[AnswerState.Attente] || v == UNREAD[AnswerState.Incomplet]) }
+    }
+
+    /** Avancement du balayage 22 B0 xx d'un calculateur : identifiants testés (sur 256), réponses, et réponses non lues. */
+    class ScanB0(val ecu: String, val tested: Int, val found: Int, val unread: Int) { val done get() = tested >= 0x100 }
+
+    private fun scanB0(ecu: String) = "$ecu:22B0".let { p ->
+        ScanB0(ecu, progress["22b0:$ecu"] ?: 0, answers.keys.count { it.startsWith(p) }, unread.keys.count { it.startsWith(p) })
+    }
+
+    /** Balayage du combiné Hyundai / Kia ; null si la voiture n'en a pas (ou pas encore trouvé). */
+    fun cluster(): ScanB0? = scanB0(CLUSTER).takeIf { CLUSTER in ecus && ("22b0:$CLUSTER" in progress || flags["marque"]?.lowercase() in setOf("kia", "hyundai")) }
 
     fun addSnapshot(s: Snapshot) {
         history += s
@@ -88,7 +152,7 @@ class ExplorerData {
 
     // ------------------------------------------------------------------ Rapport
 
-    fun report(vehicle: String, version: String, driveRows: List<Map<String, Double>> = emptyList()): String {
+    fun report(vehicle: String, version: String, maps: Pair<String, String>? = null): String {
         val sb = StringBuilder()
         fun a(s: String = "") = sb.append(s).append('\n')
         a("# Rapport d'exploration — $vehicle")
@@ -109,8 +173,16 @@ class ExplorerData {
             }
         }
         flags["artefacts"]?.takeIf { it.isNotBlank() }?.let { a(); a("Adresses fonctionnelles / échos écartés : $it") }
+        flags["can11_passees"]?.let { a(); a("Adresses passées, le boîtier n'ayant pas fini sa réponse : $it") }
         a()
         a("Recherche : CAN 11 bits ${done("can11")} · CAN 29 bits ${done("can29")} · ligne K ${done("k")}")
+
+        val b0 = ecus.keys.filter { "22b0:$it" in progress }.sortedBy { if (it == CLUSTER) 0 else 1 }.map { scanB0(it) }
+        if (b0.isNotEmpty()) {
+            a(); a("## Combiné Hyundai / Kia (22 B0 xx)"); a()
+            for (s in b0) a("- ${s.ecu}${if (s.ecu == CLUSTER) " (combiné)" else ""} : ${s.tested} testés${if (s.done) "" else " sur 256, à terminer"}, ${s.found} réponse(s)" +
+                if (s.unread > 0) ", ${s.unread} non lue(s)" else "")
+        }
 
         a(); a("## Ce que chaque calculateur accepte de donner"); a()
         val perEcu = answers.keys.groupBy { it.substringBefore(':') }
@@ -175,6 +247,12 @@ class ExplorerData {
             a("| Requête | Réponse |"); a("|---|---|")
             refusals.forEach { (k, v) -> a("| `$k` | $v |") }
         }
+        if (unread.isNotEmpty()) {
+            a(); a("## Réponses non lues"); a()
+            a("Ces demandes ont eu une réaction, mais la réponse n'a pas pu être lue. Elles sont réessayées à chaque balayage à l'arrêt."); a()
+            a("| Requête | Raison |"); a("|---|---|")
+            unread.forEach { (k, v) -> a("| `$k` | $v |") }
+        }
         val s23 = flags.filterKeys { it.startsWith("s23:") }
         if (s23.isNotEmpty()) {
             a(); a("## Lecture mémoire (service 23)"); a()
@@ -192,19 +270,19 @@ class ExplorerData {
             a(); a("## Codes défaut avant / après le balayage"); a()
             // Comparaison sur ce qui a été lu les deux fois (au 1er passage, les calculateurs sont trouvés entre les deux).
             val changed = faultChanges()
-            if (changed.isEmpty()) a("✅ Identiques : le balayage n'a rien créé.")
+            val missing = before.keys - after.keys
+            if (missing.isNotEmpty()) { a("Pas relus après le balayage, donc pas comparés : ${missing.joinToString { "`$it`" }}."); a() }
+            if (before.keys.none { it in after }) a("Rien à comparer.")
+            else if (changed.isEmpty()) a("✅ Identiques : le balayage n'a rien créé.")
             else {
                 a("⚠️ Différence détectée :"); a()
                 for (k in changed) a("- `$k` : `${before[k]}` → `${after[k]}`")
             }
         }
-        if (driveRows.size > 200) {
-            val maps = Explore.engineMaps(driveRows)
-            if (maps.isNotBlank()) {
-                a(); a("## Cartes moteur (dernier enregistrement en roulant)"); a()
-                a("Valeurs effectivement appliquées, moyennées par case (au moins 3 mesures).")
-                sb.append(maps)
-            }
+        if (maps != null) {
+            a(); a("## Cartes moteur (route/${maps.first})"); a()
+            a("Valeurs effectivement appliquées, moyennées par case (au moins 3 mesures).")
+            sb.append(maps.second)
         }
         if (drives.isNotEmpty()) {
             a(); a("## Enregistrements en roulant"); a()
@@ -215,8 +293,13 @@ class ExplorerData {
         if (uds.isEmpty()) a("- Aucun calculateur à balayer en 22 xxxx.")
         for (e in uds) {
             val n = progress["22:${e.key}"] ?: 0
-            a("- Calculateur ${e.key} : $n/${Explore.UDS_TOTAL} identifiants 22 xxxx testés" + if (n < Explore.UDS_TOTAL) ". Relancez le balayage à l'arrêt pour continuer." else " ✅")
+            // 22 F1 xx (identification) : balayage à part, à compter aussi.
+            val id = progress["22id:${e.key}"] ?: 0
+            a("- Calculateur ${e.key} : $n/${Explore.UDS_TOTAL} identifiants 22 xxxx testés" + (if (id < 0x100) ", $id/256 en 22 F1 xx" else "") +
+                if (n < Explore.UDS_TOTAL || id < 0x100) ". Relancez le balayage à l'arrêt pour continuer." else " ✅")
         }
+        for (e in ecus.values.filter { it !in uds && flags["s22:${it.key}"] == "muet" })
+            a("- Calculateur ${e.key} : muet aux demandes 22 xxxx d'essai, donc pas balayé en entier. Il le sera dès qu'il répond à l'une d'elles.")
         a("- Décodage : lancez l'enregistrement en roulant, les pistes de décodage s'affinent à chaque trajet.")
         return sb.toString()
     }
@@ -239,7 +322,8 @@ class ExplorerData {
      * tous les codes qu'il sait enregistrer. Titres tirés de la base des codes (ceux de la marque en priorité).
      */
     private fun faultReport(a: (String) -> Unit) {
-        val last = faults["apres"] ?: faults["avant"]
+        // Une source pas relue après le balayage garde ses codes d'avant.
+        val last = (faults["avant"].orEmpty() + faults["apres"].orEmpty()).ifEmpty { null }
         if (last == null && flags.keys.none { it.startsWith("dtc:") }) return
         val brand = flags["marque"]
         fun title(code: String) = DtcCatalog.info(code.take(5), brand).title
@@ -257,9 +341,10 @@ class ExplorerData {
             val req = flags["dtc:${t.key}"]
             val accepted = when (req) { null -> "pas encore essayé"; "-" -> "aucune"; else -> "`${req.chunked(2).joinToString(" ")}`" }
             val hex = last?.get(t.key)
-            val codes = if (req != null && req != "-" && hex != null) Explore.dtcs(intArrayOf(Explore.bytes(req)[0] + 0x40) + Explore.bytes(hex)) else emptyList()
+            val known = req != null && req != "-"
+            val codes = if (known && hex != null) Explore.dtcs(intArrayOf(Explore.bytes(req!!)[0] + 0x40) + Explore.bytes(hex)) else emptyList()
             found[t.label] = codes
-            a("| ${t.label} | $accepted | ${if (hex == null) "—" else codes.joinToString { "`$it`" }.ifEmpty { "aucun" }} |")
+            a("| ${t.label} | $accepted | ${if (hex == null) "—" else if (!known) "non décodé : `$hex`" else codes.joinToString { "`$it`" }.ifEmpty { "aucun" }} |")
         }
         val present = found.filterValues { it.isNotEmpty() }
         if (present.isNotEmpty()) {
@@ -285,10 +370,11 @@ class ExplorerData {
     // ------------------------------------------------------------------ Sauvegarde (JSON)
 
     fun toJson(): JSONObject = JSONObject().apply {
-        put("version", 1)
+        put("version", format)
         put("ecus", JSONObject().also { o -> ecus.forEach { (k, e) -> o.put(k, JSONObject().put("bus", e.bus.name).put("tx", e.tx).put("rx", e.rx).put("proto", e.proto)) } })
         put("reponses", JSONObject().also { o -> answers.forEach { (k, r) -> o.put(k, JSONObject().put("hex", r.hex).put("vu_le", r.seen).put("dernier", r.last).put("a_change", r.changed)) } })
         put("refus_interessants", JSONObject(refusals as Map<*, *>))
+        put("non_lues", JSONObject(unread as Map<*, *>))
         put("avancement", JSONObject(progress as Map<*, *>))
         put("config", JSONObject(flags as Map<*, *>))
         put("bus", JSONObject().also { o -> bus.forEach { (id, b) -> o.put("%03X".format(id), JSONObject().put("vus", b.seen).put("hz", b.hz).put("dernier", b.last)) } })
@@ -319,6 +405,19 @@ class ExplorerData {
     }
 
     companion object {
+        /** Format actuel du fichier. 1 : versions qui concluaient d'un silence sans vérifier la voiture (voir [upgrade]). */
+        const val FORMAT = 2
+
+        /** Combiné des Hyundai / Kia. */
+        const val CLUSTER = "7C6"
+
+        /** États où une réponse est arrivée sans pouvoir être lue, et la raison notée dans [unread]. */
+        val UNREAD = mapOf(
+            AnswerState.Attente to "a demandé un délai (7F xx 78), puis plus rien",
+            AnswerState.Incomplet to "réponse incomplète (trames perdues)",
+            AnswerState.Erreur to "erreur du boîtier",
+        )
+
         /** Calculateurs UDS jamais balayés en entier : interface ISO 26021 (fin de vie des airbags). */
         val UDS_SKIPPED = setOf("7F1")
 
@@ -328,9 +427,11 @@ class ExplorerData {
             val d = ExplorerData()
             if (!file.exists()) return d
             val o = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return d
+            d.format = o.optInt("version", 1)
             o.optJSONObject("ecus")?.let { e -> e.keys().forEach { k -> val x = e.getJSONObject(k); d.ecus[k] = Ecu(k, Bus.valueOf(x.getString("bus")), x.getInt("tx"), x.getInt("rx"), x.getString("proto")) } }
             o.optJSONObject("reponses")?.let { e -> e.keys().forEach { k -> val x = e.getJSONObject(k); d.answers[k] = Resp(x.getString("hex"), x.optString("vu_le"), x.optString("dernier"), x.optBoolean("a_change")) } }
             o.optJSONObject("refus_interessants")?.let { e -> e.keys().forEach { k -> d.refusals[k] = e.getString(k) } }
+            o.optJSONObject("non_lues")?.let { e -> e.keys().forEach { k -> d.unread[k] = e.getString(k) } }
             o.optJSONObject("avancement")?.let { e -> e.keys().forEach { k -> d.progress[k] = e.getInt(k) } }
             o.optJSONObject("config")?.let { e -> e.keys().forEach { k -> d.flags[k] = e.getString(k) } }
             o.optJSONObject("bus")?.let { e -> e.keys().forEach { k -> val x = e.getJSONObject(k); d.bus[k.toInt(16)] = BusId(x.getInt("vus"), x.getDouble("hz"), x.getString("dernier")) } }

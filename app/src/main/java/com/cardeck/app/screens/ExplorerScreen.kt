@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Résumé des découvertes enregistrées pour un véhicule. */
-private class Summary(val ecus: Int, val can11: Int, val can29: Int, val k: Int, val answers: Int, val blocks: Int, val bus: Int, val snaps: Int, val drives: Int, val clues: Int, val uds: List<Pair<String, Int>>, val names: Map<String, String>, val resume: String?, val anything: Boolean)
+private class Summary(val ecus: Int, val can11: Int, val can29: Int, val k: Int, val answers: Int, val blocks: Int, val bus: Int, val snaps: Int, val drives: Int, val clues: Int, val uds: List<Pair<String, Int>>, val names: Map<String, String>, val resume: String?, val anything: Boolean, val cluster: ExplorerData.ScanB0?, val unread: Int)
 
 private fun summarize(d: ExplorerData) = Summary(
     d.ecus.size, d.ecus.values.count { it.bus == Bus.Can11 }, d.ecus.values.count { it.bus == Bus.Can29 }, d.ecus.values.count { it.bus == Bus.K },
@@ -72,6 +72,7 @@ private fun summarize(d: ExplorerData) = Summary(
     d.names(), d.flags["reprise"]?.let { n -> com.cardeck.app.data.tr("Balayage interrompu à l'étape $n") + d.flags["reprise_etape"]?.let { " · " + com.cardeck.app.data.tr(it) }.orEmpty() },
     d.ecus.isNotEmpty() || d.answers.isNotEmpty() || d.bus.isNotEmpty() || d.faults.isNotEmpty() || d.drives.isNotEmpty() ||
         d.history.isNotEmpty() || d.progress.isNotEmpty() || d.flags.keys.any { it != "marque" },
+    d.cluster(), d.unread.size,
 )
 
 /** Explorateur : balayage à l'arrêt ou enregistrement en roulant, choisi selon l'état de la voiture au lancement. */
@@ -181,8 +182,8 @@ fun ExplorerScreen(vm: AppViewModel) {
         if (!wide) {
             Column(Modifier.weight(1f).verticalScroll(scroll).readable().padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 intro()
-                if (ex.running) { RunningCard(vm, short); Journal(vm) }
-                else { notices(); start() }
+                if (ex.running) { RunningCard(vm, short, summary?.cluster); Journal(vm) }
+                else { notices(); start(); if (ex.lines.isNotEmpty()) Journal(vm) }
                 results()
             }
         } else {
@@ -192,14 +193,16 @@ fun ExplorerScreen(vm: AppViewModel) {
                     Modifier.weight(1f, fill = false).widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight().verticalScroll(scroll).padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (ex.running) RunningCard(vm, short) else start()
+                    if (ex.running) RunningCard(vm, short, summary?.cluster) else start()
                 }
                 Column(
                     Modifier.weight(1f, fill = false).widthIn(max = 520.dp).fillMaxWidth().fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     intro()
-                    if (ex.running) Journal(vm) else notices()
+                    if (!ex.running) notices()
+                    // Gardé une fois l'exploration finie : il dit ce qui a été écourté ou pas lu.
+                    if (ex.running || ex.lines.isNotEmpty()) Journal(vm)
                     results()
                 }
             }
@@ -218,9 +221,14 @@ fun ExplorerScreen(vm: AppViewModel) {
     }
 }
 
+/** État du balayage du combiné (Hyundai / Kia), en toutes lettres. */
+internal fun clusterText(s: ExplorerData.ScanB0): String =
+    (if (s.done) "✔ Combiné ${s.ecu} terminé : ${s.tested} testés, ${s.found} réponse(s)" else "Combiné ${s.ecu} : ${s.tested}/256 testés, ${s.found} réponse(s)") +
+        if (s.unread > 0) ", ${s.unread} non lue(s)" else ""
+
 /** Suivi de l'exploration en cours ; radar réduit sur un écran bas ([short]) pour garder « Arrêter » visible. */
 @Composable
-private fun RunningCard(vm: AppViewModel, short: Boolean) {
+private fun RunningCard(vm: AppViewModel, short: Boolean, cluster: ExplorerData.ScanB0?) {
     val c = Cd.c
     val ex = vm.explorer
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(c.sf1).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -233,6 +241,11 @@ private fun RunningCard(vm: AppViewModel, short: Boolean) {
             Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.sf4)) {
                 Box(Modifier.fillMaxWidth(p.coerceIn(0f, 1f)).fillMaxSize().background(c.p))
             }
+        }
+        // Combiné (kilométrage, carburant) : son résultat reste affiché pendant les étapes suivantes.
+        if (cluster != null && ex.mode != "Enregistrement en roulant") {
+            T(clusterText(cluster), 14, if (cluster.done) c.p else c.on, 600, align = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+            if (cluster.done) T("Si vous ne cherchiez que le combiné, vous pouvez arrêter maintenant.", 12, c.onv, align = TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
         }
         Row(
             Modifier.padding(top = 16.dp).height(48.dp).clip(RoundedCornerShape(24.dp)).background(c.e).clickable { vm.stopExplore() }.padding(horizontal = 24.dp),
@@ -268,6 +281,8 @@ private fun Results(s: Summary) {
         Line("Instantanés pour la corrélation", "${s.snaps}")
         Line("Enregistrements en roulant", "${s.drives}")
         if (s.drives > 0) Line("Pistes de décodage en roulant", "${s.clues}")
+        s.cluster?.let { T(clusterText(it), 13, c.onv) }
+        if (s.unread > 0) Line("Réponses non lues, à réessayer", "${s.unread}")
         s.uds.forEach { (k, n) -> Line("22 xxxx $k", "$n / ${Explore.UDS_TOTAL}" + if (n >= Explore.UDS_TOTAL) " ✅" else "") }
         if (s.names.isNotEmpty()) {
             T("Identifiés", 13, weight = 600, modifier = Modifier.padding(top = 6.dp))

@@ -53,6 +53,15 @@ class Explorer(
     private val slow = HashSet<String>()
     private var lastSave = 0L
 
+    /** Étape écourtée (un calculateur ne répondait plus) : elle n'est pas finie, le prochain lancement la complétera. */
+    private var cut = false
+
+    /** Ratés du boîtier par demande (« calculateur:demande ») : au 2e, elle est notée non lue et sautée. */
+    private val failures = HashMap<String, Int>()
+
+    /** Le boîtier accepte le contrôle de flux réglé (AT FC SM 1). */
+    private var customFlow = true
+
     /** Adresse étendue BMW réglée dans le boîtier (AT CEA), null si coupée, -1 si inconnue. */
     private var cea: Int? = null
 
@@ -73,20 +82,56 @@ class Explorer(
     /** Boîtier remis à zéro, réglé pour l'exploration. Renvoie false si la voiture ne répond pas (contact coupé). */
     suspend fun prepare(): Boolean {
         val ok = e.reset()
+        onK = false
         vehicleProto = e.protocolNum.lastOrNull()?.toString() ?: "6"
         proto = vehicleProto
         headers = false
         aim = null
         cea = null
         // Contrôle de flux : « envoie tout, 5 ms entre trames » (les longs blocs saturent sinon le Bluetooth).
-        at("ATFCSD300005"); at("ATFCSM1"); at("ATAL")
+        at("ATFCSD300005")
+        // Les versions précédentes envoyaient ATFCSM1 à cet instant, sans adresse : selon la réponse du boîtier, leurs balayages sont bons ou non.
+        if (ok && data.format < ExplorerData.FORMAT) upgrade(flowRefused = at("ATFCSM1").contains("?"))
+        // L'adresse d'abord (une adresse valable suffit, [aimEcu] met la bonne) : sans elle, le boîtier refuse ATFCSM1.
+        at("ATFCSH7E0")
+        if (at("ATFCSM1").contains("?") && customFlow) {
+            customFlow = false
+            ui.line("ℹ️ Ce boîtier ne permet pas de régler le contrôle de flux : certaines longues réponses ne pourront pas être lues")
+        }
+        at("ATAL")
         return ok
+    }
+
+    /** Exploration commencée avec une version précédente : voir [ExplorerData.upgrade]. */
+    private fun upgrade(flowRefused: Boolean) {
+        val (again, lost) = data.upgrade(flowRefused)
+        if (again) ui.line("ℹ️ Exploration d'une version précédente : les recherches restées vides sont refaites une fois")
+        if (lost.isNotEmpty()) ui.line("↩️ Longues réponses perdues par une version précédente, balayage à refaire : ${lost.joinToString { it.label }} (réponses déjà trouvées gardées)")
+        save(true)
+    }
+
+    /** La voiture ne répond plus à rien, même après la remise à zéro du boîtier. */
+    private class CarSilent : IOException("La voiture ne répond plus")
+
+    /**
+     * À appeler avant de conclure d'un silence : la voiture répond-elle encore (0100) ? Contact coupé : [CarSilent]. Si elle
+     * répond seulement après une remise à zéro (boîtier redémarré, ses réglages perdus), les silences d'avant ne prouvent rien :
+     * [IOException], et l'étape reprend à son dernier avancement enregistré, qui doit donc toujours précéder le silence.
+     */
+    private suspend fun checkCar() {
+        repeat(2) { i ->
+            if (i > 0) delay(pauseMs)
+            if (obd("0100").isNotEmpty()) return
+        }
+        if (!prepare()) throw CarSilent()
+        // Toujours illisible alors que la voiture répond : particularité du boîtier, pas une perte de réglages.
+        if (obd("0100").isNotEmpty()) throw IOException("Le boîtier a perdu ses réglages")
     }
 
     private suspend fun lines(cmd: String, timeout: Long = 5000, keepInit: Boolean = false): List<String> =
         e.raw(cmd, timeout, keepInit).lines().map { it.trim() }.filter { it.isNotEmpty() }
 
-    private suspend fun at(c: String) { e.raw(c, 4000) }
+    private suspend fun at(c: String): String = e.raw(c, 4000)
 
     private suspend fun hdr(on: Boolean) {
         if (headers != on) { at(if (on) "ATH1" else "ATH0"); headers = on }
@@ -140,14 +185,22 @@ class Explorer(
         aimEcu(t)
         val req = Explore.bytes(hexReq)
         if (t.bus == Bus.K) {
+            var state = AnswerState.Rien
             for (l in lines(hexReq, 4000)) {
-                val (src, d) = Explore.kDecode(l) ?: continue
+                val (src, d) = Explore.kDecode(l) ?: run {
+                    // Trame abîmée : il y a eu une réponse, à redemander.
+                    if (Explore.ELM_ERRORS.any { l.contains(it) } || Explore.bytes(l).size >= 4) state = AnswerState.Erreur
+                    null
+                } ?: continue
                 // Réponse attendue de l'adresse du calculateur, qui n'est pas toujours celle des requêtes (voir [kTarget]).
                 if (src != t.rx || d.isEmpty()) continue
                 if (d[0] == req[0] + 0x40) return Answer(AnswerState.Ok, d)
-                if (d[0] == 0x7F && d.size >= 3 && d[1] == req[0] && d[2] != 0x78) return Answer(AnswerState.Refus, d)
+                if (d[0] == 0x7F && d.size >= 3 && d[1] == req[0]) {
+                    if (d[2] != 0x78) return Answer(AnswerState.Refus, d)
+                    state = AnswerState.Attente
+                }
             }
-            return Answer(AnswerState.Rien)
+            return Answer(state)
         }
         val quick = fast && hexReq !in slow
         val l = lines(hexReq + if (quick) "1" else "")
@@ -157,8 +210,10 @@ class Explorer(
             ui.line("ℹ️ Ce boîtier ne gère pas la réponse rapide : mode normal (plus lent)")
             return ask(t, hexReq)
         }
-        if (l.any { x -> Explore.ELM_ERRORS.any { x.contains(it) } }) return Answer(AnswerState.Erreur)
         val (msgs, missed) = Explore.reassemble(l, t.bus == Bus.Can29, t.bus == Bus.Bmw)
+        // « ? » : demande abîmée en route vers le boîtier.
+        if (l.any { x -> x == "?" || Explore.ELM_ERRORS.any { x.contains(it) } })
+            return Answer(if (t.rx in missed || msgs[t.rx].orEmpty().isNotEmpty()) AnswerState.Incomplet else AnswerState.Erreur)
         val a = Explore.classify(msgs, t.rx, req)
         if (quick && (t.rx in missed || (a.state in setOf(AnswerState.Attente, AnswerState.Rien) && msgs[t.rx].orEmpty().isNotEmpty()))) {
             // En réponse rapide, certains boîtiers rendent la main après la 1re trame d'un long message : on relit en mode normal.
@@ -169,6 +224,47 @@ class Explorer(
         if (t.rx in missed && a.state == AnswerState.Rien) return Answer(AnswerState.Incomplet)
         return a
     }
+
+    /** Délais avant de redemander une réponse pas lue (réduits dans les tests). */
+    internal var retryMs = listOf(300L, 1000L, 2000L)
+
+    /**
+     * Réponse à [req], redemandée en mode normal et avec le délai le plus long du boîtier si elle n'a pas pu être lue : le
+     * calculateur la prépare (7F xx 78), il en manque des trames, ou le boîtier a signalé une erreur. Toujours pas lue : la
+     * dernière issue est rendue, à noter ([ExplorerData.note] la garde dans [ExplorerData.unread]). [patient] faux : un seul essai de plus.
+     */
+    private suspend fun askSure(t: Ecu, req: String, patient: Boolean = true): Answer {
+        val first = ask(t, req)
+        if (first.state !in ExplorerData.UNREAD) return first
+        slow += req
+        // Erreur du boîtier : rien ne dit que l'identifiant existe, un essai propre suffit.
+        val exists = first.state != AnswerState.Erreur
+        var last = first
+        try {
+            if (t.bus != Bus.K) { at("ATAT0"); at("ATSTFF") }
+            for (ms in if (patient && exists) retryMs else retryMs.take(1)) {
+                delay(ms)
+                val a = ask(t, req)
+                if (a.ok || a.state == AnswerState.Refus || (!exists && a.state == AnswerState.Rien)) return a
+                if (a.state != AnswerState.Rien && a.state != AnswerState.Erreur) last = a
+            }
+        } finally {
+            if (t.bus != Bus.K) { at("ATST32"); at("ATAT1") }
+        }
+        return last
+    }
+
+    /** Enregistre une réponse et l'écrit au journal ; pas lue, elle va dans la liste à réessayer. Vrai si c'est une vraie réponse. */
+    private fun record(t: Ecu, req: String, a: Answer): Boolean {
+        when (data.note(t.key, req, a)) {
+            "ok" -> ui.line("🟢 ${t.label} $req → ${Explore.hex(a.payload).chunked(2).joinToString(" ").take(48)}")
+            "refus!" -> ui.line("🟠 ${t.label} $req existe mais refuse : ${data.refusals["${t.key}:$req"]}")
+            else -> ExplorerData.UNREAD[a.state]?.let { missed(t, req, it) }
+        }
+        return a.ok
+    }
+
+    private fun missed(t: Ecu, req: String, reason: String) = ui.line("🟡 ${t.label} $req : réponse non lue ($reason)")
 
     /** Découverte CAN 11 bits : envoie à [tx] et accepte toute réponse entre 0x600 et 0x7FF (sans supposer l'écart). */
     private suspend fun probe11(tx: Int, hexReq: String): Set<Int> {
@@ -255,7 +351,8 @@ class Explorer(
 
     /**
      * Balaye [count] identifiants d'un calculateur (identifiant n = [idAt]), avec reprise ([key] = avancement)
-     * et sans jamais bloquer : 20 silences de suite → réouverture de session, sinon calculateur suivant.
+     * et sans jamais bloquer : 20 silences de suite → réouverture de session, sinon calculateur suivant. L'avancement
+     * enregistré s'arrête avant les derniers silences, tant que le calculateur n'a pas montré qu'il écoutait encore.
      */
     private suspend fun sweep(t: Ecu, service: Int, count: Int, width: Int, key: String, limit: Int? = null, idAt: (Int) -> Int = { it }): Int {
         val start = minOf(data.progress[key] ?: 0, count)
@@ -264,27 +361,50 @@ class Explorer(
         openSession(t)
         var found = 0
         var mute = 0
+        var lost = 0
+        // Erreurs du boîtier pendant un silence : notées une fois sûr que le calculateur était toujours là.
+        val unsure = ArrayList<String>()
+        fun heard() {
+            mute = 0
+            for (r in unsure) record(t, r, Answer(AnswerState.Erreur))
+            unsure.clear()
+        }
         val t0 = System.currentTimeMillis()
         for (n in start until end) {
             val req = "%02X%0${width * 2}X".format(service, idAt(n))
-            val a = ask(t, req)
-            when (data.note(t.key, req, a)) {
-                "ok" -> { found++; ui.line("🟢 ${t.label} $req → ${Explore.hex(a.payload).chunked(2).joinToString(" ").take(48)}") }
-                "refus!" -> ui.line("🟠 ${t.label} $req existe mais refuse : ${data.refusals["${t.key}:$req"]}")
+            val id = "${t.key}:$req"
+            if ((failures[id] ?: 0) >= 2) {
+                // Deux ratés du boîtier sur cette même demande : elle reste à réessayer, le balayage continue.
+                data.unread[id] = NO_PROMPT
+                missed(t, req, NO_PROMPT)
+            } else {
+                val a = try { askSure(t, req, patient = lost < 30) } catch (x: IOException) {
+                    failures[id] = (failures[id] ?: 0) + 1
+                    data.progress[key] = n - mute
+                    throw x
+                }
+                if (a.state in ExplorerData.UNREAD) lost++
+                if (a.state != AnswerState.Rien && a.state != AnswerState.Erreur) heard() else mute++
+                if (a.state == AnswerState.Erreur) unsure += req else if (record(t, req, a)) found++
+                // KWP2000 qui répond à une demande 22 (même « identifiant inconnu ») : il connaît le service, il sera balayé en entier.
+                if (service == 0x22 && t.proto == "kwp" && (a.ok || (a.nrc != null && a.nrc != 0x11))) data.flags["s22:${t.key}"] = "oui"
             }
-            mute = if (a.state == AnswerState.Rien || a.state == AnswerState.Erreur) mute + 1 else 0
-            if (mute >= 20) {
-                data.progress[key] = maxOf(0, n - 19)
+            if (mute >= 20 || (n == end - 1 && mute > 0)) {
+                data.progress[key] = n + 1 - mute
                 save(true)
-                delay(pauseMs)
                 // Session retombée, ou calculateur qui se tait sur ce qu'il ne connaît pas et ignore l'ouverture de session :
                 // on continue tant qu'il répond encore.
-                if (!openSession(t).ok && !alive(t)) { ui.line("⚠️ ${t.label} ne répond plus : on passe au suivant (relancez pour reprendre)"); return found }
-                mute = 0
+                if (!listening(t)) {
+                    checkCar()
+                    ui.line("⚠️ ${t.label} ne répond plus : on passe au suivant (relancez pour reprendre)")
+                    cut = true
+                    return found
+                }
+                heard()
             }
             val done = n - start + 1
             if (done % 25 == 0 || n == end - 1) {
-                data.progress[key] = n + 1
+                data.progress[key] = n + 1 - mute
                 save()
                 val rate = done * 1000.0 / maxOf(1, System.currentTimeMillis() - t0)
                 val left = (end - n - 1) / maxOf(rate, 0.01) / 60
@@ -305,9 +425,16 @@ class Explorer(
         val known = data.answers.keys.firstOrNull { it.substringBefore(':') == t.key }?.substringAfter(':')
         for (req in listOfNotNull(known, "3E00").distinct()) {
             val a = ask(t, req)
-            if (a.ok || a.state == AnswerState.Refus) return true
+            if (a.state != AnswerState.Rien && a.state != AnswerState.Erreur) return true
         }
         return false
+    }
+
+    /** Le calculateur écoute-t-il toujours (session rouverte, ou une réponse) ? Vérifié une seconde fois après une pause. */
+    private suspend fun listening(t: Ecu): Boolean {
+        if (openSession(t).ok || alive(t)) return true
+        delay(pauseMs)
+        return openSession(t).ok || alive(t)
     }
 
     /** Pause avant de vérifier qu'un calculateur muet répond encore (réduite dans les tests). */
@@ -323,9 +450,10 @@ class Explorer(
 
     // ------------------------------------------------------------------ Balayage à l'arrêt
 
-    suspend fun stationary(version: String, vehicle: String) {
+    suspend fun stationary(version: String, vehicle: String): ExplorerEnd {
         val steps = buildList<Pair<String, suspend () -> Unit>> {
-            add("Codes défaut avant le balayage" to { faults("avant") })
+            add(STEP_FAULTS to { faults("avant") })
+            if (data.unread.isNotEmpty()) add("Réponses non lues la dernière fois" to { retryUnread() })
             // Recherches propres à une marque : seulement si le profil du véhicule est de cette marque.
             if (bmw) {
                 add("Calculateurs BMW (adressage étendu)" to { findBmw() })
@@ -333,68 +461,148 @@ class Explorer(
             }
             add("Calculateurs CAN 11 bits" to { findCan11() })
             add("Calculateurs CAN 29 bits" to { findCan29() })
+            // Tôt : c'est souvent ce qu'on cherche (kilométrage, carburant), et l'étape est courte.
+            if (hyundaiKia) add("Combiné Hyundai / Kia (22 B0 xx)" to { clusterB0() })
             add("Calculateurs sur la ligne K" to { findK() })
-            add("Mesures OBD standard" to { obdModes() })
+            add(STEP_OBD to { obdModes() })
             add("Identification des calculateurs" to { identification() })
-            add("Relevé des blocs (début)" to { snapshot("début") })
+            add(STEP_SNAPSHOT to { snapshot("début") })
             add("Blocs de données constructeur (KWP)" to { kwpBlocks() })
             add("Lecture mémoire (service 23)" to { memoryRead() })
             add("Cartographie du bus CAN" to { busMap() })
-            if (hyundaiKia) add("Combiné Hyundai / Kia (22 B0 xx)" to { clusterB0() })
             // Le plus long en dernier (jusqu'à 65 536 identifiants par calculateur) : tout le reste est déjà relevé s'il est interrompu.
             add("Identifiants 22 xxxx (balayage complet)" to { udsSweep() })
             add("Relevé des blocs (fin)" to { snapshot("fin") })
             add("Codes défaut après le balayage" to { faults("apres") })
         }
-        runSteps(steps, version, vehicle)
+        return runSteps(steps, version, vehicle)
     }
 
     /**
-     * Déroule les étapes ; une liaison perdue remet le boîtier à zéro et passe à l'étape suivante. Rapport écrit à la fin.
+     * Déroule les étapes. Rapport écrit à la fin.
      * Reprise : l'étape en cours est notée (« reprise ») et enregistrée avant de la commencer, pour survivre même à
-     * l'application fermée. Les étapes qui ne reprennent pas d'elles-mêmes ([ONCE]) sont notées faites et sautées au
-     * lancement suivant ; tout est remis à zéro quand le balayage va jusqu'au bout.
+     * l'application fermée ; une étape écourtée le reste jusqu'au bout. Les étapes qui ne reprennent pas d'elles-mêmes ([ONCE])
+     * sont notées faites et sautées au lancement suivant ; tout est remis à zéro quand toutes les étapes sont allées jusqu'au bout.
      */
-    private suspend fun runSteps(steps: List<Pair<String, suspend () -> Unit>>, version: String, vehicle: String) {
+    private suspend fun runSteps(steps: List<Pair<String, suspend () -> Unit>>, version: String, vehicle: String): ExplorerEnd {
         val done = data.flags["faites"]?.split("|")?.filter { it.isNotEmpty() }?.toMutableSet() ?: mutableSetOf()
         data.flags["reprise"]?.let { ui.line("↩️ Reprise du balayage interrompu (étape $it)") }
+        var end = ExplorerEnd.Done
         var complete = false
         try {
             for ((i, s) in steps.withIndex()) {
                 ui.step(i + 1, steps.size, s.first)
                 ui.detail(null)
-                data.flags["reprise"] = "${i + 1}/${steps.size}"
-                data.flags["reprise_etape"] = s.first
-                save(true)
-                if (s.first in ONCE && s.first in done) { ui.line("✔ Déjà fait : ${s.first}"); continue }
-                try {
-                    s.second()
-                    if (s.first in ONCE) { done += s.first; data.flags["faites"] = done.joinToString("|") }
-                } catch (c: CancellationException) {
-                    throw c
-                } catch (x: IOException) {
-                    ui.line("⚠️ ${x.message} : remise à zéro du boîtier")
-                    if (!runCatching { prepare() }.getOrDefault(false)) { ui.line("❌ Le boîtier ou la voiture ne répond plus : relancez, l'exploration reprendra ici."); break }
+                if (end == ExplorerEnd.Done) {
+                    data.flags["reprise"] = "${i + 1}/${steps.size}"
+                    data.flags["reprise_etape"] = s.first
                 }
                 save(true)
-                if (i == steps.lastIndex) complete = true
+                if (s.first in ONCE && s.first in done) { ui.line("✔ Déjà fait : ${s.first}"); continue }
+                when (val r = runStep(s.second)) {
+                    ExplorerEnd.Done -> if (s.first in ONCE) { done += s.first; data.flags["faites"] = done.joinToString("|") }
+                    ExplorerEnd.Partial -> end = r
+                    else -> { end = r; ui.line("❌ ${r.text}"); break }
+                }
+                save(true)
             }
+            complete = end == ExplorerEnd.Done
         } finally {
             if (complete) { data.flags.remove("reprise"); data.flags.remove("reprise_etape"); data.flags.remove("faites") }
             withContext(NonCancellable) { finish(version, vehicle) }
         }
+        return end
     }
 
-    private companion object {
+    /**
+     * Une étape. Après un raté du boîtier et sa remise en route, la même étape reprend là où elle en était, [TRIES] fois au plus sans
+     * avancer. Renvoie [ExplorerEnd.Done], [ExplorerEnd.Partial] si elle est écourtée, ou ce qui arrête l'exploration.
+     */
+    private suspend fun runStep(step: suspend () -> Unit): ExplorerEnd {
+        fun advance() = data.progress.values.sumOf { it.toLong() } + data.answers.size + data.ecus.size
+        var tries = 0
+        while (true) {
+            val before = advance()
+            cut = false
+            try {
+                step()
+                return if (cut) ExplorerEnd.Partial else ExplorerEnd.Done
+            } catch (x: CarSilent) {
+                return ExplorerEnd.CarSilent
+            } catch (x: IOException) {
+                ui.line("⚠️ ${x.message} : remise à zéro du boîtier")
+                restart()?.let { return it }
+                tries = if (advance() > before) 1 else tries + 1
+                if (tries >= TRIES) { ui.line("⚠️ Étape inachevée : le boîtier n'arrive pas à la terminer (relancez pour réessayer)"); return ExplorerEnd.Partial }
+            }
+        }
+    }
+
+    /** Remet le boîtier en route après un raté (deux essais) : null si la voiture répond, sinon ce qui arrête l'exploration. */
+    private suspend fun restart(): ExplorerEnd? {
+        var end = ExplorerEnd.LinkLost
+        repeat(2) { i ->
+            if (i > 0) delay(2 * pauseMs)
+            end = try { if (prepare()) return null else ExplorerEnd.CarSilent } catch (x: IOException) { ExplorerEnd.LinkLost }
+        }
+        return end
+    }
+
+    /** Réponses non lues aux passages précédents : redemandées une à une ; toujours pas lues, elles restent dans la liste. */
+    private suspend fun retryUnread() {
+        val keys = data.unread.keys.toList()
+        var ecu: String? = null
+        var awake = true
+        var lost = 0
+        for ((i, key) in keys.withIndex()) {
+            val c = key.substringBefore(':')
+            val req = key.substringAfter(':')
+            ui.detail("Réponses non lues · $key · ${i + 1}/${keys.size}", (i + 1f) / keys.size)
+            if (c == "OBD") { offK(); obdOne(req)?.let { data.note(c, req, Answer(AnswerState.Ok, it)) }; continue }
+            val t = data.ecus[c]
+            if (t == null) { data.unread.remove(key); continue } // écho écarté depuis
+            if (ecu != c) {
+                ecu = c
+                awake = if (t.bus == Bus.K) wakeK(t) != null else { offK(); openSession(t); true }
+            }
+            if (!awake) continue
+            val a = try { askSure(t, req, patient = lost < 30) } catch (x: IOException) {
+                // Demande qui bloque encore le boîtier : elle reste dans la liste, on passe à la suivante.
+                if (!prepare()) throw CarSilent()
+                ecu = null
+                missed(t, req, NO_PROMPT)
+                continue
+            }
+            if (a.state in ExplorerData.UNREAD) lost++
+            record(t, req, a)
+        }
+        offK()
+        ui.line(if (data.unread.isEmpty()) "✔ Toutes les réponses manquantes sont lues" else "✔ ${keys.size - data.unread.size} réponse(s) récupérée(s), ${data.unread.size} toujours non lue(s)")
+    }
+
+    internal companion object {
+        const val STEP_FAULTS = "Codes défaut avant le balayage"
+        const val STEP_OBD = "Mesures OBD standard"
+        const val STEP_SNAPSHOT = "Relevé des blocs (début)"
+
         /** Étapes sans reprise propre : faites une fois par balayage, même interrompu plusieurs fois. */
-        val ONCE = setOf("Codes défaut avant le balayage", "Mesures OBD standard", "Relevé des blocs (début)")
+        private val ONCE = setOf(STEP_FAULTS, STEP_OBD, STEP_SNAPSHOT)
+
+        /** Reprises d'une même étape sans avancer, au plus. */
+        private const val TRIES = 3
+
+        private const val NO_PROMPT = "le boîtier ne répond pas à cette demande"
+
+        /** Verdicts du service 23 à revérifier au lancement suivant : ils ne disent rien du calculateur. */
+        private const val S23_MUTE = "aucune réponse"
+        private const val S23_UNREAD = "réponse non lue"
     }
 
     /** Écrit les découvertes et le rapport. */
-    suspend fun finish(version: String, vehicle: String, rows: List<Map<String, Double>> = emptyList()) {
+    suspend fun finish(version: String, vehicle: String) {
         decodeDrives()
         save(true)
-        runCatching { File(dir, "RAPPORT.md").writeText(data.report(vehicle, version, rows)) }
+        runCatching { File(dir, "RAPPORT.md").writeText(data.report(vehicle, version, DriveDecode.maps(dir, data.drives))) }
     }
 
     /**
@@ -427,13 +635,17 @@ class Explorer(
      * premier ensuite. En UDS, s'y ajoute une fois la liste de tous les codes que le calculateur sait enregistrer (19 0A).
      */
     private suspend fun faults(moment: String) {
-        if (moment == "avant") data.faults.remove("apres")
-        // Rempli au fur et à mesure : une lecture interrompue garde les codes déjà lus.
+        // Rempli au fur et à mesure : une lecture interrompue garde les codes déjà lus. Rien lu : les codes du passage précédent restent.
         val res = LinkedHashMap<String, String>()
-        data.faults[moment] = res
+        fun keep(source: String, codes: String) {
+            if (res.isEmpty()) { if (moment == "avant") data.faults.remove("apres"); data.faults[moment] = res }
+            res[source] = codes
+        }
         for ((mode, label) in listOf("03" to "mémorisés", "07" to "en attente", "0A" to "permanents")) {
-            for ((id, p) in obd(mode)) {
-                res["OBD $label %X".format(id)] = Explore.hex(p.drop(1).toIntArray())
+            val answers = obd(mode)
+            if (answers.isEmpty()) checkCar()
+            for ((id, p) in answers) {
+                keep("OBD $label %X".format(id), Explore.hex(p.drop(1).toIntArray()))
                 val codes = Explore.dtcs(p, e.isCan)
                 ui.line("OBD $label 0x%X → %s".format(id, codes.joinToString().ifEmpty { "aucun code" }))
             }
@@ -441,34 +653,43 @@ class Explorer(
         val list = data.ecus.values.toList()
         for ((i, t) in list.withIndex()) {
             ui.detail("Codes défaut · ${t.label} · ${i + 1}/${list.size}", (i + 1f) / list.size)
+            // Ligne K : sans réveil, la demande partirait sur le bus CAN avec un en-tête qui n'a rien à y faire.
+            if (t.bus == Bus.K) { if (wakeK(t) == null) { ui.line("${t.label} : muet aux demandes de codes défaut"); continue } } else offK()
             val known = data.flags["dtc:${t.key}"]?.takeIf { it in Explore.DTC_REQUESTS }
             val tries = listOfNotNull(known) + Explore.dtcRequests(t.proto).filter { it != known }
             var hit: Pair<String, Answer>? = null
+            var heard = false
+            var partial = false
             for (session in listOf(if (t.proto == "kwp") "1081" else "1001", if (t.proto == "kwp") "1001" else "1081")) {
                 ask(t, session)
                 for (req in tries) {
-                    val a = ask(t, req)
+                    val a = askSure(t, req)
                     if (a.ok) { hit = req to a; break }
+                    if (a.state == AnswerState.Refus) heard = true
+                    ExplorerData.UNREAD[a.state]?.let { missed(t, req, it); if (a.state != AnswerState.Erreur) { heard = true; partial = true } }
                 }
                 if (hit != null) break
             }
             if (hit == null) {
-                data.flags["dtc:${t.key}"] = "-"
-                ui.line("${t.label} : aucune demande de codes défaut acceptée")
+                if (!heard && t.bus != Bus.K) checkCar()
+                // Une demande déjà acceptée un jour reste connue, et une réponse mal lue n'est pas un refus.
+                if (known == null && !partial) data.flags["dtc:${t.key}"] = "-"
+                ui.line(if (heard) "${t.label} : aucune demande de codes défaut acceptée" else "${t.label} : muet aux demandes de codes défaut")
                 continue
             }
             val (req, a) = hit
             data.flags["dtc:${t.key}"] = req
-            res[t.key] = Explore.hex(a.payload.drop(1).toIntArray())
+            keep(t.key, Explore.hex(a.payload.drop(1).toIntArray()))
             val codes = Explore.dtcs(a.payload)
             ui.line("${t.label} → ${codes.joinToString().ifEmpty { "aucun code" }} ($req)")
             // Liste de tous les codes possibles : une seule fois, elle ne change pas.
             if (req.startsWith("19") && data.flags["dtc0A:${t.key}"] == null) {
-                val all = ask(t, "190A")
-                data.flags["dtc0A:${t.key}"] = if (all.ok) Explore.hex(all.payload) else "-"
+                val all = askSure(t, "190A")
+                if (all.ok || all.state == AnswerState.Refus) data.flags["dtc0A:${t.key}"] = if (all.ok) Explore.hex(all.payload) else "-"
                 if (all.ok) ui.line("${t.label} : ${Explore.dtcs(all.payload).size} code(s) défaut possible(s)")
             }
         }
+        offK()
     }
 
     private suspend fun findCan11() {
@@ -479,6 +700,8 @@ class Explorer(
         val seen = data.can11Seen
         val start = (data.progress["can11"] ?: 0x600).coerceIn(0x600, 0x800)
         if (start in 0x601..0x7FF) ui.line("↩️ Reprise à l'adresse 0x%03X : %d déjà trouvé(s)".format(start, data.ecus.values.count { it.bus == Bus.Can11 }))
+        var stuck = false
+        val skipped = data.flags["can11_passees"]?.split(", ")?.toMutableSet() ?: mutableSetOf()
         at("ATST19")
         // On n'émet jamais sur une adresse de réponse connue (ce serait parler avec la voix d'un calculateur),
         // ni sur 7DF (diffusion) ni sur 7F1 / 7F9 (ISO 26021, fin de vie des airbags).
@@ -489,15 +712,24 @@ class Explorer(
         try {
             for (tx in start..0x7FF) {
                 if (tx != 0x7DF && tx != 0x7F1 && tx != 0x7F9 && tx !in knownRx) {
-                    val rep = try {
-                        probe11(tx, "3E00").ifEmpty { probe11(tx, "1001") }.ifEmpty { probe11(tx, "1081") }
-                    } catch (x: IOException) {
-                        // Trafic continu dans la plage écoutée : le boîtier ne finit pas sa réponse. Adresse passée, on continue.
-                        ui.line("⚠️ 0x%03X : pas de fin de réponse, adresse passée".format(tx))
-                        if (!prepare()) throw x
-                        at("ATST19")
-                        emptySet()
+                    var got: Set<Int>? = null
+                    // Raté du boîtier, ou trafic continu dans la plage écoutée (il ne finit pas sa réponse) : deux essais, puis l'adresse
+                    // est passée ; un seul si la précédente l'a déjà été.
+                    for (attempt in if (stuck) 1..1 else 1..2) {
+                        got = try { probe11(tx, "3E00").ifEmpty { probe11(tx, "1001") }.ifEmpty { probe11(tx, "1081") } } catch (x: IOException) {
+                            if (!prepare()) throw x
+                            at("ATST19")
+                            null
+                        }
+                        if (got != null) break
                     }
+                    stuck = got == null
+                    if (stuck) {
+                        ui.line("⚠️ 0x%03X : pas de fin de réponse, adresse passée".format(tx))
+                        skipped += "%03X".format(tx)
+                        data.flags["can11_passees"] = skipped.sorted().joinToString()
+                    }
+                    val rep = got.orEmpty()
                     if (rep.isNotEmpty()) {
                         seen[tx] = rep.sorted()
                         knownRx += rep
@@ -506,8 +738,10 @@ class Explorer(
                         withContext(NonCancellable) { commitCan11(next = tx + 1) }
                     }
                 }
-                data.progress["can11"] = tx + 1
+                // Avancement enregistré seulement une fois sûr que la voiture répondait toujours : contact coupé, tout paraît vide.
                 if (tx % 16 == 15) {
+                    checkCar()
+                    data.progress["can11"] = tx + 1
                     ui.detail("Adresse 0x%03X · %d trouvée(s)".format(tx, seen.size), (tx - 0x600 + 1) / 512f)
                     save()
                 }
@@ -601,11 +835,13 @@ class Explorer(
                         ui.line("   BMW %02X → 0x%03X · %s".format(target, rx, t.proto.uppercase()))
                     }
                 } else if (i == 0) {
+                    checkCar()
                     ui.line("Pas de réponse du moteur à l'adresse BMW 12 : voiture sans adressage BMW")
                     break
                 }
-                data.progress["bmw"] = i + 1
-                if (i % 16 == 15) {
+                if (i % 16 == 15 || i == order.lastIndex) {
+                    checkCar()
+                    data.progress["bmw"] = i + 1
                     ui.detail("Adresse BMW 0x%02X · %d trouvée(s)".format(target, found()), (i + 1f) / order.size)
                     save()
                 }
@@ -657,8 +893,9 @@ class Explorer(
                         save(true)
                     }
                 }
-                data.progress["can29"] = target + 1
                 if (target % 16 == 15) {
+                    checkCar()
+                    data.progress["can29"] = target + 1
                     ui.detail("Cible 0x%02X".format(target), (target + 1) / 256f)
                     save()
                 }
@@ -675,6 +912,7 @@ class Explorer(
 
     /** Réveil d'un calculateur de la ligne K (rapide ISO 14230, ou lent à 5 bauds). */
     private suspend fun kInit(adr: Int, slowInit: Boolean): Pair<Boolean, String> {
+        onK = true
         setProto(if (slowInit) "4" else "5")
         hdr(true)
         if (slowInit) at("ATIIA%02X".format(adr))
@@ -682,6 +920,17 @@ class Explorer(
         aim = "${Bus.K}:$adr:$adr"
         val text = e.raw(if (slowInit) "ATSI" else "ATFI", 9000, keepInit = true).uppercase()
         return (text.contains("OK") && !text.contains("ERROR")) to text
+    }
+
+    /** Boîtier passé sur la ligne K par [kInit] : à remettre au protocole de la voiture avant toute demande CAN ou OBD ([offK]). */
+    private var onK = false
+
+    private suspend fun offK() { if (onK && !prepare()) throw CarSilent() }
+
+    /** Réveille un calculateur de la ligne K déjà trouvé : nom du réveil qui marche, ou null. */
+    private suspend fun wakeK(t: Ecu): String? {
+        val adr = t.key.removePrefix("K").toInt(16)
+        return if (kInit(adr, false).first) "rapide" else if (kInit(adr, true).first) "lent" else null
     }
 
     private val K_FIRST = listOf(0x40, 0x41, 0x60, 0x61, 0x10, 0x11, 0x28, 0x29, 0x58, 0x59, 0xC0, 0xC1, 0x18, 0x20, 0x30, 0x50, 0x70, 0x80, 0x48, 0x68)
@@ -728,6 +977,10 @@ class Explorer(
         }
         val order = K_FIRST + (0x01..0xFF).filter { it !in K_FIRST && it != 0xF1 }
         try {
+            // Lectures écourtées aux passages précédents (recherche finie au-delà de ce calculateur) : elles reprennent d'abord.
+            for (t in data.ecus.values.filter { it.bus == Bus.K && (data.progress["kx:${it.key}"] ?: 0) < K_READS.size }) {
+                wakeK(t)?.let { pass -> kRead(t, t.key.removePrefix("K").toInt(16), pass) }
+            }
             for ((pass, slowInit, list) in listOf(Triple("rapide", false, order), Triple("lent", true, slowList))) {
                 val key = "k_$pass"
                 val first = data.progress[key] ?: 0
@@ -735,23 +988,31 @@ class Explorer(
                     val adr = list[i]
                     ui.detail("Réveil $pass 0x%02X · %d/%d".format(adr, i + 1, list.size), (i + 1f) / list.size)
                     val known = data.ecus["K%02X".format(adr)]
-                    if (known != null) {
-                        // Déjà trouvé : ses lectures reprennent là où une exploration arrêtée les avait laissées.
-                        if ((data.progress["kx:${known.key}"] ?: 0) < K_READS.size && kInit(adr, slowInit).first) kRead(known, adr, pass)
-                        data.progress[key] = i + 1
-                        continue
+                    var heard = false
+                    if (known == null) {
+                        val (ok, text) = kInit(adr, slowInit)
+                        if (!ok && i == first && text.contains("?")) { ui.line("Le boîtier ne sait pas réveiller la ligne K : étape sautée"); data.progress[key] = list.size; break }
+                        if (ok) {
+                            // Un calculateur répond : les silences d'avant étaient vrais.
+                            heard = true
+                            data.progress[key] = i
+                            kExplore(adr, pass)
+                        }
                     }
-                    val (ok, text) = kInit(adr, slowInit)
-                    if (!ok && i == first && text.contains("?")) { ui.line("Le boîtier ne sait pas réveiller la ligne K : étape sautée"); data.progress[key] = list.size; break }
-                    if (ok) kExplore(adr, pass)
-                    data.progress[key] = i + 1
+                    if (!heard && (i % 32 == 31 || i == list.lastIndex)) {
+                        // Silence : contact toujours mis ? (avancement enregistré seulement une fois vérifié)
+                        if (!prepare()) throw CarSilent()
+                        heard = true
+                    }
+                    if (heard) data.progress[key] = i + 1
                     save()
                 }
             }
-            data.flags["k"] = data.ecus.values.count { it.bus == Bus.K }.toString()
+            val left = data.ecus.values.filter { it.bus == Bus.K && (data.progress["kx:${it.key}"] ?: 0) < K_READS.size }
+            if (left.isEmpty()) data.flags["k"] = data.ecus.values.count { it.bus == Bus.K }.toString() else cut = true
         } finally {
             // Retour au protocole de la voiture, réglages du modèle compris.
-            prepare()
+            if (onK) prepare()
         }
     }
 
@@ -759,8 +1020,8 @@ class Explorer(
     private suspend fun kExplore(adr: Int, pass: String) {
         var t = Ecu("K%02X".format(adr), Bus.K, adr, adr, "kwp")
         var a = ask(t, "3E")
-        if (a.state == AnswerState.Rien) a = ask(t, "1A8A")
-        if (a.state == AnswerState.Rien) {
+        if (a.state == AnswerState.Rien || a.state == AnswerState.Erreur) a = ask(t, "1A8A")
+        if (a.state == AnswerState.Rien || a.state == AnswerState.Erreur) {
             // Réveil rapide : l'adresse de réveil est celle des messages, le silence veut dire faux positif.
             // Réveil lent : le calculateur a répondu au réveil, il peut attendre une autre adresse dans les messages.
             val found = if (pass == "lent") kTarget(adr) else null
@@ -791,28 +1052,40 @@ class Explorer(
         var mute = 0
         for (i in start until K_READS.size) {
             val req = K_READS[i]
-            val r = ask(t, req)
+            val r = askSure(t, req)
             if (data.note(t.key, req, r) == "ok" && req.startsWith("1A")) {
                 val body = r.payload.drop(2).toIntArray()
                 if (Explore.isText(body)) ui.line("   $req → ${Explore.readable(body)}")
             }
-            data.progress[key] = i + 1
-            save()
+            ExplorerData.UNREAD[r.state]?.let { missed(t, req, it) }
             if (r.state == AnswerState.Rien) {
-                if (++mute >= 8) {
+                if (++mute >= 8 || i == K_READS.lastIndex) {
+                    // Session retombée et pas de nouveau réveil : la suite au prochain lancement, qui repart avant le silence
+                    // (sauf s'il était déjà reparti de là : ces demandes sont alors passées).
+                    if (!kInit(adr, pass == "lent").first) {
+                        data.progress[key] = if (i + 1 - mute > start) i + 1 - mute else i + 1
+                        if (data.progress[key] == K_READS.size) return
+                        ui.line("⚠️ ${t.label} ne répond plus : on passe au suivant (relancez pour reprendre)")
+                        cut = true
+                        return
+                    }
                     mute = 0
-                    if (!kInit(adr, pass == "lent").first) { data.progress[key] = K_READS.size; break } // session retombée et pas de nouveau réveil
                 }
             } else mute = 0
+            data.progress[key] = i + 1 - mute
+            save()
         }
     }
+
+    /** Réponse OBD attendue : redemandée une fois, puis la voiture est vérifiée avant de conclure qu'il n'y en a pas. */
+    private suspend fun obdSure(hexReq: String): IntArray? = obdOne(hexReq) ?: obdOne(hexReq).also { if (it == null) checkCar() }
 
     private suspend fun obdModes() {
         for ((mode, label) in listOf(0x01 to "mesures temps réel", 0x09 to "infos véhicule", 0x06 to "résultats d'autotests")) {
             val supported = mutableListOf<Int>()
             var base = 0
             while (base <= 0xE0) {
-                val p = obdOne("%02X%02X".format(mode, base)) ?: break
+                val p = obdSure("%02X%02X".format(mode, base)) ?: break
                 if (p.size < 6) break
                 val bits = (p[2].toLong() shl 24) or (p[3].toLong() shl 16) or (p[4].toLong() shl 8) or p[5].toLong()
                 for (k in 0 until 32) if (bits and (1L shl (31 - k)) != 0L) supported += base + k + 1
@@ -824,7 +1097,8 @@ class Explorer(
             for ((i, pid) in list.withIndex()) {
                 val req = "%02X%02X".format(mode, pid)
                 ui.detail("Mode %02X · PID %02X".format(mode, pid), (i + 1f) / list.size)
-                val p = obdOne(req) ?: continue
+                val p = obdSure(req)
+                if (p == null) { if ("OBD:$req" !in data.answers) data.unread["OBD:$req"] = "annoncée par la voiture, mais pas de réponse"; continue }
                 data.note("OBD", req, Answer(AnswerState.Ok, p))
                 val pidDef = Explore.PIDS[pid]
                 val v = if (mode == 0x01 && pidDef?.f != null) Explore.decodeMode01(p, listOf(pid))[pidDef.name] else null
@@ -854,14 +1128,20 @@ class Explorer(
      * qui l'acceptent aussi. Reprise là où il s'est arrêté.
      */
     private suspend fun udsSweep() {
-        for (t in canEcus.filter { it.proto == "kwp" && it.key !in ExplorerData.UDS_SKIPPED && data.flags["s22:${it.key}"] == null }) {
+        // « non » : le calculateur a dit ne pas connaître le service. « muet » : silence, donc réessayé à chaque lancement.
+        for (t in canEcus.filter { it.proto == "kwp" && it.key !in ExplorerData.UDS_SKIPPED && data.flags["s22:${it.key}"] !in setOf("oui", "non") }) {
             openSession(t)
-            val knows = listOf("22F190", "220101", "22F187").any { req -> ask(t, req).let { it.ok || (it.nrc != null && it.nrc != 0x11) } }
-            data.flags["s22:${t.key}"] = if (knows) "oui" else "non"
+            val got = listOf("22F190", "220101", "22F187").map { req -> askSure(t, req).also { record(t, req, it) } }
+            val knows = got.any { it.ok || it.state == AnswerState.Attente || it.state == AnswerState.Incomplet || (it.nrc != null && it.nrc != 0x11) }
+            if (!knows && got.none { it.nrc == 0x11 }) checkCar()
+            data.flags["s22:${t.key}"] = if (knows) "oui" else if (got.any { it.nrc == 0x11 }) "non" else "muet"
             if (knows) ui.line("${t.label} (KWP2000) connaît aussi le service 22 : balayage complet")
+            else if (data.flags["s22:${t.key}"] == "muet") ui.line("${t.label} : muet aux demandes 22 xxxx d'essai, pas de balayage complet")
         }
         val list = data.sweep22()
         if (list.isEmpty()) ui.line("Aucun calculateur ne connaît le service 22")
+        // Identification 22 F1 xx des KWP2000 (hors du balayage complet ; celle des UDS est déjà faite à l'étape identification).
+        for (t in list.filter { it.proto == "kwp" }) sweep(t, 0x22, 0x100, 2, "22id:${t.key}") { 0xF100 + it }
         for (t in list) {
             ui.line("── ${t.label} : ${data.progress["22:${t.key}"] ?: 0}/${Explore.UDS_TOTAL} déjà testés")
             sweep(t, 0x22, Explore.UDS_TOTAL, 2, "22:${t.key}") { Explore.udsAt(it) }
@@ -871,11 +1151,11 @@ class Explorer(
     /**
      * Identifiants 22 B000 à B0FF de chaque calculateur CAN, combiné d'abord (7C6 sur les Hyundai / Kia) : là où le
      * combiné range le kilométrage et le carburant (22 B002 sur d'autres Hyundai / Kia, pas encore vu sur la Picanto). Le combiné ne répond pas aux
-     * identifiants qu'il ne connaît pas : le test de présence du service 22 le croit muet, il est donc balayé quand même.
+     * identifiants qu'il ne connaît pas : le test de présence du service 22 peut le croire muet, il est donc balayé quand même.
      * Repris là où il s'est arrêté.
      */
     private suspend fun clusterB0() {
-        val list = canEcus.filter { it.key !in ExplorerData.UDS_SKIPPED }.sortedBy { if (it.key == "7C6") 0 else 1 }
+        val list = canEcus.filter { it.key !in ExplorerData.UDS_SKIPPED }.sortedBy { if (it.key == ExplorerData.CLUSTER) 0 else 1 }
         if (list.isEmpty()) { ui.line("Aucun calculateur CAN"); return }
         for (t in list) {
             ui.line("── ${t.label} : ${data.progress["22b0:${t.key}"] ?: 0}/256 déjà testés")
@@ -891,17 +1171,19 @@ class Explorer(
             "uds 2+1" to { a, n -> "2312%04X%02X".format(a, n) },
         )
         for (t in canEcus) {
-            if (data.flags["s23:${t.key}"] != null) continue
+            if (data.flags["s23:${t.key}"].let { it != null && it != S23_MUTE && it != S23_UNREAD }) continue
             openSession(t)
-            var verdict = "aucun format accepté"
+            var verdict = S23_MUTE
             for ((name, f) in formats) {
-                val a = ask(t, f(0, 16))
+                val a = askSure(t, f(0, 16))
+                if (a.state == AnswerState.Attente || a.state == AnswerState.Incomplet) { verdict = S23_UNREAD; break }
                 if (a.ok) { verdict = "🟢 OUVERT en $name → ${Explore.hex(a.payload.drop(1).toIntArray())}"; break }
                 val nrc = a.nrc ?: continue
                 if (nrc == 0x33) { verdict = "🔒 verrouillé (accès sécurisé requis)"; break }
                 if (nrc == 0x11) { verdict = "service 23 inconnu de ce calculateur"; break }
                 verdict = Explore.REFUSALS[nrc]?.first ?: "0x%02X".format(nrc)
             }
+            if (verdict == S23_MUTE) checkCar()
             data.flags["s23:${t.key}"] = verdict
             ui.line("${t.label} : $verdict")
         }
@@ -923,6 +1205,7 @@ class Explorer(
         val csv = (if (start > 0) canDir.listFiles { f -> f.name.endsWith("_carto.csv") }?.maxByOrNull { it.name } else null)
             ?: File(canDir, "${stampFile()}_carto.csv").also { f -> runCatching { canDir.mkdirs(); f.writeText("id,hex\n") } }
         if (start in 0x010..0x7F0) ui.line("↩️ Reprise à l'adresse 0x%03X : %d déjà trouvé(s)".format(start, data.bus.size))
+        var quiet = 0
         for (base in start until 0x800 step 0x10) {
             ui.detail("Écoute 0x%03X-0x%03X".format(base, base + 15), (base + 16) / 2048f)
             val frames = e.monitor(listOf((base until base + 0x10).toList() to ms)).toSortedMap()
@@ -935,7 +1218,12 @@ class Explorer(
             if (frames.isNotEmpty()) runCatching {
                 csv.appendText(frames.entries.joinToString("") { (id, list) -> list.joinToString("") { "%03X,%s\n".format(id, Explore.hex(it)) } })
             }
-            data.progress["bus"] = base + 0x10
+            // Tranches muettes : l'avancement attend de savoir si la voiture répond toujours (contact coupé, tout paraît vide).
+            quiet = if (frames.isEmpty()) quiet + 1 else 0
+            if (quiet % 8 == 0 || base == 0x7F0) {
+                if (quiet > 0) checkCar()
+                data.progress["bus"] = base + 0x10
+            }
             save()
         }
         data.flags["bus"] = data.bus.size.toString()
@@ -948,6 +1236,8 @@ class Explorer(
         if (blocks.isEmpty()) { ui.line("Rien à relever pour l'instant (aucun bloc connu)"); return }
         val refs = LinkedHashMap<String, Double>()
         for (g in Explore.REFERENCE_GROUPS) refs += obdValues(g)
+        if (refs.isEmpty()) checkCar()
+        var mute = 0
         val values = LinkedHashMap<String, String>()
         val opened = HashSet<String>()
         var complete = false
@@ -957,7 +1247,10 @@ class Explorer(
                 if (opened.add(c)) openSession(t)
                 val a = ask(t, req)
                 if (a.ok) { values["$c:$req"] = Explore.hex(a.payload); data.note(c, req, a) }
+                mute = if (a.state == AnswerState.Rien || a.state == AnswerState.Erreur) mute + 1 else 0
+                if (mute >= 10) { checkCar(); mute = 0 }
             }
+            if (mute > 0) checkCar()
             complete = true
         } finally {
             // Relevé interrompu : les blocs déjà lus restent un instantané valable pour la corrélation.
@@ -973,7 +1266,7 @@ class Explorer(
      * une tranche du bus. Tout est horodaté sur la même horloge, dans route/<date>/. S'arrête quand on le demande,
      * ou quand la voiture ne répond plus pendant 20 s (contact coupé).
      */
-    suspend fun drive(version: String, vehicle: String) {
+    suspend fun drive(version: String, vehicle: String): ExplorerEnd {
         val folder = stampFile()
         val out = File(dir, "route/$folder").apply { mkdirs() }
         val t0 = System.currentTimeMillis()
@@ -999,8 +1292,9 @@ class Explorer(
         val refused = (data.flags["refus_21"] ?: "").split(',').filter { it.isNotBlank() }.toMutableSet()
         // Recherche des blocs 21 xx : reprend où le trajet précédent (ou le balayage à l'arrêt) s'est arrêté.
         val from = kwp.associate { it.key to maxOf(data.progress["21:${it.key}"] ?: 0, data.progress["21route:${it.key}"] ?: 0) }
-        val discover = ArrayDeque((0x00..0xFF).flatMap { i -> kwp.filter { i >= from.getValue(it.key) }.map { it.key to "21%02X".format(i) } }
-            .filter { it !in known && "${it.first}:${it.second}" !in refused })
+        val again = data.unread.keys.map { it.substringBefore(':') to it.substringAfter(':') }.filter { (c, req) -> req.startsWith("21") && kwp.any { it.key == c } }
+        val discover = ArrayDeque(again + (0x00..0xFF).flatMap { i -> kwp.filter { i >= from.getValue(it.key) }.map { it.key to "21%02X".format(i) } }
+            .filter { it !in known && it !in again && "${it.first}:${it.second}" !in refused })
         for (t in kwp) openSession(t)
         val mute = HashMap<String, Int>()
 
@@ -1024,18 +1318,19 @@ class Explorer(
             else if (n > 0) ui.line("↪️ ${t.label} : recherche des blocs reprise à 21 %02X".format(n))
         }
 
-        val rows = ArrayList<Map<String, Double>>()
+        var end = ExplorerEnd.DriveCarSilent
         val lastRefs = LinkedHashMap<String, Double>()
         val lastBlocks = LinkedHashMap<String, String>()
         var nObd = 0; var nDiag = 0; var nBus = 0; var nNew = 0
         var iObd = 0; var iRot = 0; var iBus = 0; var fails = 0
-        var lastAnswer = System.currentTimeMillis()
+        var lastAnswer = clock()
+        var restarted = false
         var lastSnap = System.currentTimeMillis()
         var lastFlush = System.currentTimeMillis()
         /** Réponse à une demande de bloc pendant le trajet : enregistrée, nouveau bloc ajouté à la relecture, inexistant écarté. */
         suspend fun handle(t: Ecu, c: String, req: String, a: Answer) {
             if (a.ok) {
-                lastAnswer = System.currentTimeMillis()
+                lastAnswer = clock(); restarted = false
                 fDiag.write("${t()},$c,$req,${Explore.hex(a.payload)}\n")
                 data.note(c, req, a)
                 lastBlocks["$c:$req"] = Explore.hex(a.payload)
@@ -1059,10 +1354,8 @@ class Explorer(
                         val p = if (g.size > 1) obdOne("01" + g.joinToString("") { "%02X".format(it) }) else obdOne("01%02X".format(g[0]))
                         val v = p?.let { Explore.decodeMode01(it, g) }.orEmpty()
                         if (v.isNotEmpty()) {
-                            lastAnswer = System.currentTimeMillis()
+                            lastAnswer = clock(); restarted = false
                             lastRefs += v
-                            rows += v
-                            if (rows.size > 60_000) rows.subList(0, 10_000).clear()
                             fObd.write((listOf(t(), Explore.hex(p!!)) + names.map { n -> v[n]?.let { "%.3f".format(Locale.US, it) } ?: "" }).joinToString(",") + "\n")
                             nObd++
                         }
@@ -1078,6 +1371,8 @@ class Explorer(
                             // Demande faite (ou calculateur disparu) : on retient où en est la recherche, pour le prochain trajet.
                             val t = data.ecus[c]
                             val a = t?.let { ask(it, req) }
+                            // Réponse pas lue : le bloc existe sans doute, il sera redemandé au prochain balayage ou trajet.
+                            if (t != null && a != null) ExplorerData.UNREAD[a.state]?.let { data.note(c, req, a); missed(t, req, it) }
                             discover.removeFirst()
                             data.progress["21route:$c"] = maxOf(data.progress["21route:$c"] ?: 0, req.substring(2).toInt(16) + 1)
                             if (t != null && a != null) handle(t, c, req, a)
@@ -1107,13 +1402,19 @@ class Explorer(
                 } catch (x: IOException) {
                     // Un raté Bluetooth ne doit pas tuer le trajet.
                     fails++
-                    if (fails >= 12) { ui.line("❌ Liaison perdue pour de bon : enregistrement arrêté"); break }
+                    if (fails >= 12) { ui.line("❌ Liaison perdue pour de bon : enregistrement arrêté"); end = ExplorerEnd.DriveLinkLost; break }
                     if (fails % 2 == 0) runCatching { prepare(); kwp.forEach { openSession(it) } }
-                    delay(1000)
+                    delay(pauseMs)
                     continue
                 }
                 val now = System.currentTimeMillis()
-                if (now - lastAnswer > 20_000) { ui.line("⏹ La voiture ne répond plus depuis 20 s (contact coupé ?) : enregistrement terminé"); break }
+                if (clock() - lastAnswer > 20_000 && !restarted) {
+                    // Contact coupé, ou boîtier redémarré (baisse de tension au démarrage du moteur) qui a perdu ses réglages : une remise en route le dit.
+                    restarted = true
+                    val back = try { prepare().also { ok -> if (ok) for (t in kwp) openSession(t) } } catch (x: IOException) { false }
+                    if (back) { lastAnswer = clock(); continue }
+                }
+                if (clock() - lastAnswer > 20_000) { ui.line("⏹ La voiture ne répond plus depuis 20 s (contact coupé ?) : enregistrement terminé"); break }
                 if (now - lastSnap > 10_000 && lastRefs.isNotEmpty() && lastBlocks.isNotEmpty()) {
                     data.addSnapshot(Snapshot(ExplorerData.stamp(), "route", LinkedHashMap(lastRefs), LinkedHashMap(lastBlocks)))
                     lastBlocks.clear()
@@ -1133,10 +1434,17 @@ class Explorer(
                 runCatching { fObd.close() }; runCatching { fDiag.close() }; runCatching { fBus.close() }
                 data.flags["refus_21"] = refused.sorted().joinToString(",")
                 ui.line("💾 ${"%.1f".format((System.currentTimeMillis() - t0) / 60000.0)} min : $nObd lectures OBD, $nDiag blocs ($nNew découverts), $nBus trames bus")
-                finish(version, vehicle, rows)
+                finish(version, vehicle)
             }
         }
+        return end
     }
+
+    /**
+     * Horloge (ms) du silence de la voiture, qui s'arrête quand le téléphone dort : au réveil, un trajet ne doit pas passer
+     * pour « 20 s sans réponse ». Remplacée dans les tests.
+     */
+    internal var clock: () -> Long = { System.nanoTime() / 1_000_000 }
 
     private fun stampFile() = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
 

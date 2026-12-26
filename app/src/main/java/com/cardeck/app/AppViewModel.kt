@@ -704,6 +704,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         explorer.running = true
         explorerJob = viewModelScope.launch(Dispatchers.IO) {
             obd.exploring = true
+            var end: com.cardeck.app.explorer.ExplorerEnd? = null
             try {
                 val r = obd.use { e ->
                     val wasReadOnly = e.readOnly
@@ -718,12 +719,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         if (speed != null && speed >= 3) {
                             explorer.mode = "Enregistrement en roulant"
                             explorer.line("🚗 La voiture roule (${speed.toInt()} km/h) : enregistrement en roulant")
-                            ex.drive(BuildConfig.VERSION_NAME, name)
+                            end = ex.drive(BuildConfig.VERSION_NAME, name)
                         } else {
                             explorer.mode = "Balayage à l'arrêt"
                             explorer.line("🅿️ La voiture est à l'arrêt : balayage complet")
-                            ex.stationary(BuildConfig.VERSION_NAME, name)
+                            end = ex.stationary(BuildConfig.VERSION_NAME, name)
                         }
+                        // Liaison perdue pendant le travail : la connexion est fermée pour de bon, sinon elle resterait affichée « connectée ».
+                        if (end?.lost == true) throw java.io.IOException("Connexion au boîtier perdue")
                         null
                     } finally {
                         withContext(kotlinx.coroutines.NonCancellable) {
@@ -733,9 +736,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 }
-                explorer.done = r ?: if (obd.state.value is com.cardeck.app.obd.ObdState.Connected) "Exploration terminée" else "Liaison avec le boîtier perdue : reconnectez-le et relancez, l'exploration reprendra où elle s'est arrêtée."
+                explorer.done = r ?: (end ?: com.cardeck.app.explorer.ExplorerEnd.LinkLost).text
             } catch (c: kotlinx.coroutines.CancellationException) {
-                explorer.done = "Exploration arrêtée : relancez pour reprendre où elle s'est arrêtée."
+                explorer.done = (if (explorer.mode == "Enregistrement en roulant") com.cardeck.app.explorer.ExplorerEnd.Drive else com.cardeck.app.explorer.ExplorerEnd.Stopped).text
                 throw c
             } finally {
                 obd.exploring = false
@@ -753,7 +756,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!dir.exists()) return null
         val v = repo.vehicles.value.find { it.id == vehicleId }
         val data = com.cardeck.app.explorer.ExplorerData.load(java.io.File(dir, "decouvertes.json"))
-        runCatching { java.io.File(dir, "RAPPORT.md").writeText(data.report(v?.let { "${it.nickname} (${it.template.fullName})" } ?: "Véhicule", BuildConfig.VERSION_NAME)) }
+        runCatching { java.io.File(dir, "RAPPORT.md").writeText(data.report(v?.let { "${it.nickname} (${it.template.fullName})" } ?: "Véhicule", BuildConfig.VERSION_NAME, com.cardeck.app.explorer.DriveDecode.maps(dir, data.drives))) }
         val out = java.io.File(java.io.File(ctx.cacheDir, "exports").apply { mkdirs() }, "CarDeck_exploration_${v?.nickname?.replace(Regex("[^A-Za-z0-9]+"), "_") ?: vehicleId}.zip")
         // Numéro de série du VIN masqué dans tous les fichiers texte : celui du profil, et ceux lus par l'explorateur.
         val small = listOf("decouvertes.json", "RAPPORT.md").mapNotNull { n -> java.io.File(dir, n).takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() } }

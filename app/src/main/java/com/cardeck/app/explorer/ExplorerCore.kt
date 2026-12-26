@@ -69,6 +69,17 @@ object Explore {
 
     val ELM_ERRORS = listOf("CAN ERROR", "BUS ERROR", "BUS BUSY", "BUFFER FULL", "FB ERROR", "DATA ERROR", "RX ERROR", "LV RESET", "STOPPED", "UNABLE TO CONNECT")
 
+    /**
+     * Le contrôle de flux automatique du boîtier atteint-il ce calculateur ? Il part vers « réponse − 8 » en 11 bits, et vers les
+     * adresses échangées en 29 bits : un calculateur à un autre écart (71A → 71B) n'envoie alors que le début de ses longues réponses.
+     */
+    fun autoFlow(t: Ecu): Boolean = when (t.bus) {
+        Bus.Can11 -> t.rx == t.tx + 8
+        Bus.Can29 -> t.rx == ((t.tx and 0xFFFF.inv()) or ((t.tx and 0xFF) shl 8) or ((t.tx shr 8) and 0xFF))
+        Bus.K -> true
+        Bus.Bmw -> false
+    }
+
     /** Octets d'identifiant que le calculateur répète dans sa réponse (contrôle des réponses tardives). */
     private val ECHO = mapOf(0x01 to 1, 0x02 to 1, 0x06 to 1, 0x09 to 1, 0x10 to 1, 0x19 to 1, 0x1A to 1, 0x21 to 1, 0x22 to 2, 0x24 to 2, 0x3E to 1)
 
@@ -148,12 +159,17 @@ object Explore {
         return Answer(if (list.isNotEmpty()) AnswerState.Attente else AnswerState.Rien)
     }
 
-    /** Ligne K (KWP2000, en-têtes affichés) : « 83 F1 40 5A 8A 31 cs » → (adresse source, données). */
+    /**
+     * Ligne K (KWP2000, en-têtes affichés) : « 83 F1 40 5A 8A 31 cs » → (adresse source, données). Trame abîmée (signalée par le
+     * boîtier, « <DATA ERROR », ou somme de contrôle fausse) : null, ses octets ressembleraient à une vraie réponse.
+     */
     fun kDecode(line: String): Pair<Int, IntArray>? {
+        if (ELM_ERRORS.any { line.contains(it, ignoreCase = true) }) return null
         val o = runCatching { bytes(line) }.getOrNull() ?: return null
         if (o.size < 4 || o[0] and 0x80 == 0) return null
         val (n, h) = if (o[0] and 0x3F != 0) (o[0] and 0x3F) to 3 else o[3] to 4
         if (n == 0 || o.size < h + n) return null
+        if (o.size > h + n && o[h + n] != (0 until h + n).sumOf { o[it] } and 0xFF) return null
         return o[2] to o.copyOfRange(h, h + n)
     }
 
