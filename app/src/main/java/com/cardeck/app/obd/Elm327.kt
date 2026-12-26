@@ -199,16 +199,18 @@ class Elm327(private val t: ObdTransport) {
      */
     suspend fun contact(search: Boolean, stop: () -> Boolean = { false }): Boolean {
         if (selected != firstProtocol) raw("ATSP$firstProtocol")
-        var r = raw("0100", if (firstProtocol in SLOW_PROTOCOLS) SLOW_MS else QUICK_MS, stop = stop)
-        if (!answered(r) && search && r != BLOCKED && !stop()) {
-            raw("ATSP0")
+        val wait = if (firstProtocol == AUTO) SEARCH_MS else if (firstProtocol in SLOW_PROTOCOLS) SLOW_MS else QUICK_MS
+        var r = raw("0100", wait, stop = stop)
+        if (!answered(r) && search && firstProtocol != AUTO && r != BLOCKED && !stop()) {
+            raw("ATSP$AUTO")
             r = raw("0100", SEARCH_MS, stop = stop)
         }
         if (!answered(r)) return false
         // Boîtier qui ne sait pas dire son protocole : celui qu'on vient d'imposer, s'il y en a un.
-        protocolNum = raw("ATDPN").trim().uppercase().takeIf { PROTOCOL.matches(it) } ?: selected?.takeIf { it != "0" }.orEmpty()
+        protocolNum = raw("ATDPN").trim().uppercase().takeIf { PROTOCOL.matches(it) } ?: selected?.takeIf { it != AUTO }.orEmpty()
         protocolName = raw("ATDP").trim().takeIf { !isError(it) }.orEmpty()
-        foundProtocol?.let { firstProtocol = it }
+        // Recherche réussie, mais boîtier incapable de dire sur quoi : il reste en automatique, seul réglage dont on est sûr.
+        firstProtocol = foundProtocol ?: if (selected == AUTO) AUTO else firstProtocol
         // Protocole trouvé par la recherche automatique : imposé ensuite, pour qu'une demande sans réponse (contact coupé) ne
         // relance pas toute la recherche. Pas sur la ligne K, qu'il faudrait réveiller une deuxième fois aussitôt.
         if (firstProtocol !in SLOW_PROTOCOLS && selected != firstProtocol) raw("ATSP$firstProtocol")
@@ -897,6 +899,9 @@ class Elm327(private val t: ObdTransport) {
 
         /** CAN 11 bits à 500 kb/s : presque toutes les voitures depuis 2008. */
         const val DEFAULT_PROTOCOL = "6"
+
+        /** Recherche automatique du protocole par le boîtier. */
+        private const val AUTO = "0"
 
         /** Ligne K (ISO 9141-2, KWP2000) : le bus doit d'abord être réveillé, ce qui prend plusieurs secondes. */
         private val SLOW_PROTOCOLS = setOf("3", "4", "5")

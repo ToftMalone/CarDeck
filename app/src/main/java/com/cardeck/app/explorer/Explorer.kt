@@ -105,7 +105,7 @@ class Explorer(
     /** Exploration commencée avec une version précédente : voir [ExplorerData.upgrade]. */
     private fun upgrade(flowRefused: Boolean) {
         val (again, lost) = data.upgrade(flowRefused)
-        if (again) ui.line("ℹ️ Exploration d'une version précédente : les recherches restées vides sont refaites une fois")
+        if (again) ui.line("ℹ️ Exploration d'une version précédente : les recherches qui ont pu manquer une réponse sont refaites une fois")
         if (lost.isNotEmpty()) ui.line("↩️ Longues réponses perdues par une version précédente, balayage à refaire : ${lost.joinToString { it.label }} (réponses déjà trouvées gardées)")
         save(true)
     }
@@ -196,7 +196,7 @@ class Explorer(
                 if (src != t.rx || d.isEmpty()) continue
                 if (d[0] == req[0] + 0x40) return Answer(AnswerState.Ok, d)
                 if (d[0] == 0x7F && d.size >= 3 && d[1] == req[0]) {
-                    if (d[2] != 0x78) return Answer(AnswerState.Refus, d)
+                    if (d[2] != 0x78) return Answer(Explore.negative(d[2]), d)
                     state = AnswerState.Attente
                 }
             }
@@ -215,6 +215,7 @@ class Explorer(
         if (l.any { x -> x == "?" || Explore.ELM_ERRORS.any { x.contains(it) } })
             return Answer(if (t.rx in missed || msgs[t.rx].orEmpty().isNotEmpty()) AnswerState.Incomplet else AnswerState.Erreur)
         val a = Explore.classify(msgs, t.rx, req)
+        for (m in msgs[t.rx].orEmpty()) Explore.late(m, req)?.let { if (data.noteLate(t.key, it)) missed(t, it, ExplorerData.LATE) }
         if (quick && (t.rx in missed || (a.state in setOf(AnswerState.Attente, AnswerState.Rien) && msgs[t.rx].orEmpty().isNotEmpty()))) {
             // En réponse rapide, certains boîtiers rendent la main après la 1re trame d'un long message : on relit en mode normal.
             slow += hexReq
@@ -230,7 +231,7 @@ class Explorer(
 
     /**
      * Réponse à [req], redemandée en mode normal et avec le délai le plus long du boîtier si elle n'a pas pu être lue : le
-     * calculateur la prépare (7F xx 78), il en manque des trames, ou le boîtier a signalé une erreur. Toujours pas lue : la
+     * calculateur la prépare (7F xx 78) ou est occupé (7F xx 21), il en manque des trames, ou le boîtier a signalé une erreur. Toujours pas lue : la
      * dernière issue est rendue, à noter ([ExplorerData.note] la garde dans [ExplorerData.unread]). [patient] faux : un seul essai de plus.
      */
     private suspend fun askSure(t: Ecu, req: String, patient: Boolean = true): Answer {
@@ -249,10 +250,16 @@ class Explorer(
                 if (a.state != AnswerState.Rien && a.state != AnswerState.Erreur) last = a
             }
         } finally {
-            if (t.bus != Bus.K) { at("ATST32"); at("ATAT1") }
+            if (t.bus != Bus.K) normalWait()
         }
         return last
     }
+
+    /** Boîtier plus patient que d'habitude (voir [clusterB0]). */
+    private var longWait = false
+
+    /** Délai du boîtier avant de conclure à un silence : 200 ms au plus, qu'il raccourcit lui-même, ou 400 ms fixes. */
+    private suspend fun normalWait() = if (longWait) { at("ATAT0"); at("ATST64") } else { at("ATST32"); at("ATAT1") }
 
     /** Enregistre une réponse et l'écrit au journal ; pas lue, elle va dans la liste à réessayer. Vrai si c'est une vraie réponse. */
     private fun record(t: Ecu, req: String, a: Answer): Boolean {
@@ -344,7 +351,7 @@ class Explorer(
         if (ask(t, "1081").ok) return "kwp"
         if (ask(t, "1001").ok) return "uds"
         val a = ask(t, "22F190")
-        return if (a.ok || (a.nrc != null && a.nrc != 0x11)) "uds" else "kwp"
+        return if (a.ok || a.state == AnswerState.Occupe || (a.nrc != null && a.nrc != 0x11)) "uds" else "kwp"
     }
 
     // ------------------------------------------------------------------ Balayage générique
@@ -1152,14 +1159,22 @@ class Explorer(
      * Identifiants 22 B000 à B0FF de chaque calculateur CAN, combiné d'abord (7C6 sur les Hyundai / Kia) : là où le
      * combiné range le kilométrage et le carburant (22 B002 sur d'autres Hyundai / Kia, pas encore vu sur la Picanto). Le combiné ne répond pas aux
      * identifiants qu'il ne connaît pas : le test de présence du service 22 peut le croire muet, il est donc balayé quand même.
-     * Repris là où il s'est arrêté.
+     * Muet sur l'inconnu, il ne laisse aucun indice d'une réponse un peu lente : le boîtier l'attend donc deux fois plus
+     * longtemps (une minute de plus en tout). Repris là où il s'est arrêté.
      */
     private suspend fun clusterB0() {
         val list = canEcus.filter { it.key !in ExplorerData.UDS_SKIPPED }.sortedBy { if (it.key == ExplorerData.CLUSTER) 0 else 1 }
         if (list.isEmpty()) { ui.line("Aucun calculateur CAN"); return }
         for (t in list) {
             ui.line("── ${t.label} : ${data.progress["22b0:${t.key}"] ?: 0}/256 déjà testés")
-            sweep(t, 0x22, 0x100, 2, "22b0:${t.key}") { 0xB000 + it }
+            longWait = t.key == ExplorerData.CLUSTER
+            try {
+                if (longWait) normalWait()
+                sweep(t, 0x22, 0x100, 2, "22b0:${t.key}") { 0xB000 + it }
+            } finally {
+                longWait = false // après un raté du boîtier, sa remise à zéro rétablit aussi son délai
+            }
+            if (t.key == ExplorerData.CLUSTER) normalWait()
         }
     }
 
@@ -1176,7 +1191,7 @@ class Explorer(
             var verdict = S23_MUTE
             for ((name, f) in formats) {
                 val a = askSure(t, f(0, 16))
-                if (a.state == AnswerState.Attente || a.state == AnswerState.Incomplet) { verdict = S23_UNREAD; break }
+                if (a.state in setOf(AnswerState.Attente, AnswerState.Occupe, AnswerState.Incomplet)) { verdict = S23_UNREAD; break }
                 if (a.ok) { verdict = "🟢 OUVERT en $name → ${Explore.hex(a.payload.drop(1).toIntArray())}"; break }
                 val nrc = a.nrc ?: continue
                 if (nrc == 0x33) { verdict = "🔒 verrouillé (accès sécurisé requis)"; break }

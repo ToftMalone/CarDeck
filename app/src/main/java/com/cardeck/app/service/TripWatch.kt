@@ -68,11 +68,20 @@ internal class TripWatch(
         return if (now - lostSince > lostMs) Verdict.Fin else Verdict.Rien
     }
 
-    /** Comptes remis à zéro : trajet clos, ou boîtier pris par un diagnostic (la voiture a pu repartir entre-temps). */
-    fun reset() {
+    /**
+     * Boîtier pris par un diagnostic, l'explorateur ou le terminal : la voiture a pu repartir entre-temps, les comptes
+     * recommencent ensuite. [endedAt] reste : garé avant un diagnostic, le trajet s'est bien fini là. S'il a continué, la
+     * première lecture l'efface, ou le GPS le montre ([closingDelay]).
+     */
+    fun pause() {
         engineOffSince = 0L
         stoppedSince = 0L
         lostSince = 0L
+    }
+
+    /** Trajet clos ou commencé : tout repart de zéro. */
+    fun reset() {
+        pause()
         endedAt = null
     }
 

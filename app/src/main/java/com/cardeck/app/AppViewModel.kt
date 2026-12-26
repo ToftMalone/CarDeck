@@ -181,13 +181,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         installJob = viewModelScope.launch {
             val (apk, release) = updateReady ?: return@launch
             while (true) {
-                updateWaiting = TripService.recording
+                updateWaiting = TripService.busy
                 if (updateWaiting) { delay(2_000); continue }
                 if (!foreground) return@launch
                 // Le fichier a pu attendre longtemps : vérifié à nouveau juste avant d'être installé.
                 val ok = withContext(Dispatchers.IO) { runCatching { com.cardeck.app.data.Updater.verify(ctx, apk, release) } }
                 if (ok.isFailure) { updateReady = null; updateFailed(ok.exceptionOrNull()?.message ?: "Téléchargement impossible"); return@launch }
-                if (!TripService.recording && foreground) break
+                if (!TripService.busy && foreground) break
             }
             updateReady = null
             runCatching { com.cardeck.app.data.Updater.install(ctx, apk) }
@@ -314,7 +314,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun appShown(on: Boolean) {
         shown = on
         if (Screen.Pair !in stack) return
-        if (!on) hidePairing() else if (!TripService.recording) obd.pairing = true
+        if (!on) hidePairing()
+        else if (!TripService.recording) {
+            obd.pairing = true
+            freeBle()
+        }
+    }
+
+    /**
+     * Page d'appairage à l'écran : un boîtier BLE encore connecté n'émet plus d'annonces et manquerait à la liste. Il est
+     * libéré, sauf si c'est celui que cette page vient de connecter.
+     */
+    fun freeBle() {
+        val s = pairSession ?: return
+        if (!s.connecting && s.connected == null) viewModelScope.launch(Dispatchers.IO) { obd.releaseBle() }
     }
 
     /** Fin d'un essai de connexion de l'appairage : si CarDeck a été quittée entre-temps, le suivi des trajets reprend. */
@@ -1134,6 +1147,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) {
                 runCatching {
+                    // Trajet qui vient de se terminer : sa fin, écrite après coup, irait au trajet restauré qui porte le même numéro.
+                    withTimeoutOrNull(45_000) { while (TripService.busy) delay(200) }
+                        ?: throw java.io.IOException("le dernier trajet finit de s'enregistrer, réessayez dans un instant")
                     // Dossiers de l'explorateur marqués avec le garage actuel : après la restauration, un même numéro peut désigner une autre voiture.
                     explorerFolders.match(repo.createdDates())
                     com.cardeck.app.data.Backup.read(ctx, repo, req.file.inputStream(), req.key, req.header.mode).also {

@@ -868,7 +868,7 @@ class ExplorerTest {
         assertTrue(ui.lines.any { it.startsWith("🟡 7C6 22B003 : réponse non lue") })
         assertTrue(File(dir, "RAPPORT.md").readText().contains("| `7C6:22B003` | a demandé un délai (7F xx 78), puis plus rien |"))
         // Délai long remis à la normale après chaque essai.
-        assertEquals(car.sent.count { it == "ATSTFF" }, car.sent.count { it == "ATAT0" })
+        assertEquals(car.sent.count { it == "ATSTFF" || it == "ATST64" }, car.sent.count { it == "ATAT0" })
         assertTrue(car.sent.lastIndexOf("ATAT1") > car.sent.lastIndexOf("ATAT0"))
 
         // Lancement suivant : réessayée, lue, sortie de la liste.
@@ -881,6 +881,64 @@ class ExplorerTest {
         assertEquals("62B00355", back.answers.getValue("7C6:22B003").hex)
         assertTrue(back.unread.isEmpty())
         dir.deleteRecursively()
+    }
+
+    @Test fun calculateurOccupeRedemande(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("occupe").toFile()
+        val data = kiaData()
+        // 22 B001 : « patientez », puis « occupé » tant qu'il prépare sa réponse. 22 B005 : toujours « occupé ».
+        var asked = 0
+        val car = kia { r ->
+            when (r) {
+                "22B001" -> listOf("7F 22 78", "7F 22 21", "7F 22 21").getOrNull(asked++) ?: "62 B0 01 0E 0A"
+                "22B005" -> "7F 22 21"
+                else -> null
+            }
+        }
+        val ui = NoUi()
+        assertEquals(ExplorerEnd.Done, explorer(car, data, dir, ui).also { assertTrue(it.prepare()) }.stationary("test", "Picanto"))
+        assertEquals("62B0010E0A", data.answers.getValue("7C6:22B001").hex)
+        // Jamais lue : ni un refus, ni un silence, elle sera redemandée au lancement suivant.
+        assertEquals("calculateur occupé", data.unread["7C6:22B005"])
+        assertTrue(data.refusals.keys.none { it.startsWith("7C6") })
+        // Un combiné muet sur l'inconnu est attendu deux fois plus longtemps, et le délai habituel revient ensuite.
+        assertTrue("ATST64" in car.sent)
+        assertTrue(car.sent.lastIndexOf("ATST32") > car.sent.lastIndexOf("ATST64"))
+        dir.deleteRecursively()
+    }
+
+    @Test fun reponseTardiveNotee(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("tardive").toFile()
+        val data = kiaData()
+        // La réponse à 22 B002 arrive pendant la demande suivante, une seule fois ; redemandée, elle est lue à temps.
+        var late = false
+        val car = kia { r ->
+            when {
+                r == "22B003" && !late -> { late = true; "62 B0 02 1E 02" }
+                r == "22B002" && late -> "62 B0 02 1E 02"
+                else -> null
+            }
+        }
+        val ui = NoUi()
+        val ex = explorer(car, data, dir, ui)
+        assertTrue(ex.prepare())
+        ex.stationary("test", "Picanto")
+        assertTrue(ui.lines.any { it == "🟡 7C6 22B002 : réponse non lue (réponse arrivée trop tard)" })
+        assertTrue("7C6:22B003" !in data.answers)
+        assertEquals("62B0021E02", data.answers.getValue("7C6:22B002").hex)
+        assertTrue(data.unread.isEmpty())
+        dir.deleteRecursively()
+    }
+
+    @Test fun reponseTardiveReconnue() {
+        fun late(msg: String, req: String) = Explore.late(Explore.bytes(msg), Explore.bytes(req))
+        assertEquals("22B002", late("62B0021E02", "22B003"))
+        assertEquals("2101", late("6101AA", "2102"))
+        assertNull(late("62B0031E02", "22B003")) // la bonne réponse
+        assertNull(late("7F2231", "22B003"))
+        assertNull(late("6101AA", "22B003")) // autre service
+        assertNull(late("62B002", "22B003")) // sans valeur
+        assertNull(late("410C1AF8", "010D"))
     }
 
     /** Exploration d'une version précédente (fichier au format 1) : 71A (réponses sur 71B) arrêté en plein balayage, conclusions vides. */
@@ -898,6 +956,7 @@ class ExplorerTest {
         d.answers["71A:22F400"] = Resp("62F4000A", "", "")
         d.answers["7E0:2101"] = Resp("6101102030", "", "")
         d.answers["OBD:010D"] = Resp("410D00", "", "")
+        d.refusals["7E0:2101"] = "calculateur occupé"; d.refusals["7E0:2102"] = "calculateur occupé"; d.refusals["7E0:2104"] = "conditions non remplies"
         d.format = 1
         d.save(json(dir))
     }
@@ -918,7 +977,6 @@ class ExplorerTest {
         // Le boîtier refusait le contrôle de flux des versions précédentes : 71A repart de zéro, le moteur (écart + 8) non.
         assertEquals("refusé", data.flags["flux"])
         assertNull(data.progress["22:71A"]); assertNull(data.progress["21:71A"])
-        assertEquals(0x100, data.progress["21:7E0"])
         assertEquals("62F4000A", data.answers.getValue("71A:22F400").hex)
         assertTrue(ui.lines.any { it.startsWith("↩️ Longues réponses perdues") && "71A" in it && "7E0" !in it })
         // Conclusions vides oubliées, le reste gardé.
@@ -951,10 +1009,13 @@ class ExplorerTest {
         car.off = false
         val ui = NoUi()
         assertTrue(explorer(car, data, dir, ui).prepare())
-        // Boîtier tolérant : les balayages étaient bons, on n'y touche pas ; seules les conclusions vides sont revérifiées.
+        // Boîtier tolérant : le long balayage garde son avancement. Les courts sont refaits : une réponse « patientez » ou
+        // « occupé » y était comptée comme testée, ou comme un refus.
         assertEquals("accepté", data.flags["flux"])
         assertEquals(8850, data.progress["22:71A"])
-        assertEquals(0x100, data.progress["21:71A"])
+        assertNull(data.progress["21:71A"])
+        assertEquals(setOf("7E0:2102"), data.unread.keys)
+        assertEquals(setOf("7E0:2104"), data.refusals.keys)
         assertNull(data.flags["can29"])
         assertTrue(ui.lines.none { it.startsWith("↩️ Longues") })
         dir.deleteRecursively()
@@ -1070,9 +1131,10 @@ class ExplorerTest {
             "Réponses non lues la dernière fois", "Réponses non lues, à réessayer", "Réponses non lues · 7C6:22B002 · 1/3",
             "✔ Toutes les réponses manquantes sont lues", "✔ 2 réponse(s) récupérée(s), 1 toujours non lue(s)",
             "🟡 7C6 22B002 : réponse non lue (a demandé un délai (7F xx 78), puis plus rien)", "🟡 7C6 22B002 : réponse non lue (réponse incomplète (trames perdues))",
+            "🟡 7C6 22B002 : réponse non lue (calculateur occupé)", "🟡 7C6 22B002 : réponse non lue (réponse arrivée trop tard)",
             "🟡 7C6 22B002 : réponse non lue (erreur du boîtier)", "🟡 7C6 22B002 : réponse non lue (le boîtier ne répond pas à cette demande)",
             "ℹ️ Ce boîtier ne permet pas de régler le contrôle de flux : certaines longues réponses ne pourront pas être lues",
-            "ℹ️ Exploration d'une version précédente : les recherches restées vides sont refaites une fois",
+            "ℹ️ Exploration d'une version précédente : les recherches qui ont pu manquer une réponse sont refaites une fois",
             "↩️ Longues réponses perdues par une version précédente, balayage à refaire : 71A, 6D1 (réponses déjà trouvées gardées)",
             "⚠️ Étape inachevée : le boîtier n'arrive pas à la terminer (relancez pour réessayer)", "⚠️ Le boîtier a perdu ses réglages : remise à zéro du boîtier",
             "⚠️ Écriture BLE sans réponse : remise à zéro du boîtier",

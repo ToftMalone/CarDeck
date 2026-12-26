@@ -39,6 +39,22 @@ class ContactTest {
         assertEquals(800.0, e.rpm()!!, 0.01)
     }
 
+    @Test fun boitierIncapableDeDireSonProtocole() = TempsVirtuel().run {
+        // Vieux clone (ATDPN : « ? »), voiture en CAN 29 bits : trouvée en automatique, elle y reste. Imposer le CAN 11 bits,
+        // jamais confirmé, la rendrait muette.
+        val bus = BoitierSimule(this, protocol = "7", number = "?")
+        val e = Elm327(bus)
+        e.init()
+        assertTrue(e.contact(search = true))
+        assertNull(e.foundProtocol)
+        assertEquals("ATSP0", bus.sent.last { it.startsWith("ATSP") })
+        assertEquals(800.0, e.rpm()!!, 0.01)
+        assertTrue(e.contact(search = false))
+        // Même chose après une remise à zéro (fin d'une exploration).
+        assertTrue(e.reset(search = false))
+        assertEquals("ATSP0", bus.sent.last { it.startsWith("ATSP") })
+    }
+
     @Test fun protocoleRetenuEssayeEnPremier() = TempsVirtuel().run {
         val bus = BoitierSimule(this, protocol = "7")
         val e = Elm327(bus)

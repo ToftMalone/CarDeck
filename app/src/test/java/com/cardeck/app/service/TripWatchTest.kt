@@ -79,9 +79,15 @@ class TripWatchTest {
         // Boîtier pris 10 minutes par une exploration : l'arrêt d'avant ne clôt pas le trajet d'une voiture repartie.
         val w = TripWatch()
         w.onEngine(0.0, 0, 1_000, true)
-        w.reset()
-        assertNull(w.endedAt)
+        w.pause()
         assertEquals(Verdict.Rien, w.onEngine(0.0, 0, 10 * min, true))
+        // Toujours garé : le trajet s'est fini avant l'exploration, pas après.
+        assertEquals(Verdict.FinArret, w.onEngine(0.0, 0, 15 * min + 1, true))
+        assertEquals(1_000L, w.endedAt)
+        // Repartie : la première lecture oublie cette fin.
+        w.pause()
+        w.onEngine(1500.0, 40, 16 * min, true)
+        assertNull(w.endedAt)
     }
 
     @Test fun rechercheDeProtocoleEspacee() {

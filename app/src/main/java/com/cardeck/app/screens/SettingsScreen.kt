@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -161,6 +162,8 @@ fun SettingsScreen(vm: AppViewModel) {
         }
     }
 
+    // Véhicule supprimé : oublié, sinon la fenêtre reviendrait d'elle-même si une sauvegarde restaurée ramenait son numéro.
+    LaunchedEffect(vehicles, vm.deleting) { if (!vm.deleting && vehicles.none { it.id == toDelete?.id }) toDelete = null }
     // La fenêtre se ferme quand le véhicule a disparu du garage.
     toDelete?.takeIf { v -> vm.deleting || vehicles.any { it.id == v.id } }?.let { v ->
         AlertDialog(
@@ -343,7 +346,7 @@ private fun BackupSection(vm: AppViewModel) {
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.prepareRestore(it) } }
     val saveKey = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri -> uri?.let { vm.exportBackupKey(it) } }
     val openKey = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { vm.importBackupKey(it) } }
-    androidx.compose.runtime.LaunchedEffect(Unit) { vm.loadSmb(); vm.loadBackupKey(); vm.loadBackupPlace(); vm.loadAsideExplorations() }
+    LaunchedEffect(Unit) { vm.loadSmb(); vm.loadBackupKey(); vm.loadBackupPlace(); vm.loadAsideExplorations() }
     val missing = { vm.showSnack(NO_SUCH_SCREEN) }
     val keyPrint = vm.backupKeyPrint
     val busy = vm.backupBusy

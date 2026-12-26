@@ -65,6 +65,8 @@ internal class BoitierSimule(
     private val searchMs: Long = 11_000,
     /** Réponses de la voiture ; « demande + H » : la même, en-têtes affichés (ATH1). */
     private val answers: Map<String, String> = emptyMap(),
+    /** Réponse à ATDPN d'un boîtier qui ne sait pas dire son protocole. */
+    private val number: String? = null,
 ) : ObdTransport {
     override val incoming = Channel<ByteArray>(Channel.UNLIMITED)
     val sent = mutableListOf<String>()
@@ -102,7 +104,7 @@ internal class BoitierSimule(
             if (c.startsWith("ATSP")) { selected = c.drop(4); found = null }
             return when (c) {
                 "ATZ" -> "\r\rELM327 v2.2"
-                "ATDPN" -> if (selected == "0") "A" + (found ?: "0") else selected
+                "ATDPN" -> number ?: if (selected == "0") "A" + (found ?: "0") else selected
                 else -> "OK"
             }
         }

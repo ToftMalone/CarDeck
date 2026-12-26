@@ -10,8 +10,8 @@ import kotlin.math.sqrt
  * décodage par corrélation, cartes moteur et rapport.
  */
 
-/** État d'une réponse : ok, refus (réponse négative), attente (0x78 sans suite), rien, incomplet, erreur. */
-enum class AnswerState { Ok, Refus, Attente, Rien, Incomplet, Erreur }
+/** État d'une réponse : ok, refus (réponse négative), attente (0x78 sans suite), occupé (0x21 : à redemander), rien, incomplet, erreur. */
+enum class AnswerState { Ok, Refus, Attente, Occupe, Rien, Incomplet, Erreur }
 
 class Answer(val state: AnswerState, val payload: IntArray = IntArray(0)) {
     val ok get() = state == AnswerState.Ok
@@ -146,6 +146,19 @@ object Explore {
         return true
     }
 
+    /**
+     * Réponse positive à une autre demande du même service que [req] : elle est arrivée après le délai du boîtier. Renvoie la
+     * demande à laquelle elle répond (« 22B002 »), à refaire, sinon null.
+     */
+    fun late(msg: IntArray, req: IntArray): String? {
+        val n = ECHO[req.firstOrNull() ?: return null] ?: return null
+        if (req[0] == 0x01 || msg.size <= 1 + n || msg[0] != req[0] + 0x40 || correspond(msg, req)) return null
+        return hex(intArrayOf(req[0]) + msg.copyOfRange(1, 1 + n))
+    }
+
+    /** Réponse négative définitive, ou calculateur occupé (0x21) : il ne dit rien de l'identifiant, à redemander. */
+    fun negative(nrc: Int) = if (nrc == 0x21) AnswerState.Occupe else AnswerState.Refus
+
     fun pending(msg: IntArray) = msg.size >= 3 && msg[0] == 0x7F && msg[2] == 0x78
 
     /** État de la réponse du calculateur [rx] à [req]. */
@@ -154,7 +167,7 @@ object Explore {
         val finals = list.filter { !pending(it) }
         if (finals.isNotEmpty()) {
             val m = finals.last()
-            return Answer(if (m[0] == 0x7F) AnswerState.Refus else AnswerState.Ok, m)
+            return Answer(if (m[0] != 0x7F) AnswerState.Ok else negative(m[2]), m)
         }
         return Answer(if (list.isNotEmpty()) AnswerState.Attente else AnswerState.Rien)
     }
@@ -302,7 +315,7 @@ object Explore {
     val REFUSALS = mapOf(
         0x10 to ("refus général" to false), 0x11 to ("service inconnu de ce calculateur" to true),
         0x12 to ("identifiant inconnu" to true), 0x13 to ("longueur de requête incorrecte" to true),
-        0x14 to ("réponse trop longue" to false), 0x21 to ("calculateur occupé" to false),
+        0x14 to ("réponse trop longue" to false),
         0x22 to ("conditions non remplies" to false), 0x31 to ("identifiant hors plage" to true),
         0x33 to ("accès sécurisé requis" to false), 0x78 to ("réponse en préparation" to false),
         0x7E to ("service indisponible dans cette session" to false), 0x7F to ("service indisponible dans cette session" to false),

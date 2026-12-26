@@ -180,11 +180,13 @@ class TripDistanceTest {
     }
 
     @Test fun delaiDeCloture() {
-        assertEquals(65_000, endDelay(1_000_000, 1_065_000))
-        assertEquals(0, endDelay(1_065_000, 1_065_000))
-        // Heure changée entre-temps, dans un sens ou dans l'autre : la fin est l'instant présent.
-        assertEquals(0, endDelay(1_000_000, 90_000_000))
-        assertEquals(0, endDelay(1_000_000, 500_000))
+        // Garé, liaison perdue une minute avant la clôture : le dernier relevé en roulant est plus ancien.
+        assertEquals(65_000, closingDelay(late = 65_000, sinceDrive = 90_000))
+        assertEquals(65_000, closingDelay(late = 65_000, sinceDrive = 500_000_000)) // aucun relevé GPS
+        assertEquals(0, closingDelay(late = 0, sinceDrive = 90_000))
+        // Liaison perdue à 110 km/h, la voiture a continué : cette route est gardée.
+        assertEquals(1_000, closingDelay(late = 65_000, sinceDrive = 1_000))
+        assertEquals(20_000, closingDelay(late = 65_000, sinceDrive = 20_000))
     }
 
     // ------------------------------------------------------------ Trajet interrompu

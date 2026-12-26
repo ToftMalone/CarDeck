@@ -218,8 +218,17 @@ class ObdManager(private val ctx: Context) {
     private suspend fun <T> exchange(block: suspend (Elm327) -> T): T? {
         val e = elm ?: return null
         return try {
-            block(e).also { noteProtocol(e) }
+            block(e).also {
+                // Remise à zéro ratée : ce boîtier refuserait toute demande, sans jamais paraître déconnecté.
+                if (e.unformatted) throw java.io.IOException("Le boîtier n'a pas redémarré correctement : débranchez-le, puis rebranchez-le")
+                noteProtocol(e)
+            }
         } catch (c: CancellationException) {
+            // Même chose quand la remise à zéro d'une exploration arrêtée a échoué : la liaison sera refaite par le suivi.
+            if (e.unformatted) {
+                closeLocked()
+                _state.value = ObdState.Idle
+            }
             throw c
         } catch (x: Exception) {
             val a = (_state.value as? ObdState.Connected)?.adapter
@@ -250,7 +259,7 @@ class ObdManager(private val ctx: Context) {
      * Page d'appairage ouverte : un boîtier BLE connecté n'émet plus d'annonces et resterait introuvable. Il est libéré ; les
      * autres gardent leur liaison (le Bluetooth classique et le Wi-Fi n'en ont pas besoin pour être choisis).
      */
-    suspend fun releaseBle() = disconnect { (_state.value as? ObdState.Connected)?.adapter?.transport == Transport.Ble }
+    suspend fun releaseBle() = disconnect { pairing && (_state.value as? ObdState.Connected)?.adapter?.transport == Transport.Ble }
 
     private fun closeLocked() {
         runCatching { transport?.close() }

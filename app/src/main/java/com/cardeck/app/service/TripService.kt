@@ -137,7 +137,7 @@ class TripService : Service() {
                 // Voiture plus lue par le suivi : le GPS du trajet en cours ne reste pas en pause, et un arrêt commencé avant
                 // ne compte plus (elle a pu repartir entre-temps).
                 recorder?.speedUnknown()
-                watch.reset()
+                watch.pause()
                 status(when (user) {
                     ObdUser.Explorer -> "Exploration en cours…"
                     ObdUser.Terminal -> "Terminal OBD en cours d'utilisation…"
@@ -312,7 +312,7 @@ class TripService : Service() {
     private fun linkLost() {
         // Plus de vitesse lue : le GPS reprend s'il était en pause (la voiture roule peut-être).
         recorder?.speedUnknown()
-        act(watch.onLinkLost(System.currentTimeMillis()))
+        act(watch.onLinkLost(SystemClock.elapsedRealtime()))
     }
 
     /**
@@ -321,7 +321,7 @@ class TripService : Service() {
      * c'est peut-être un long arrêt au feu ou en charge, et c'est le délai de 5 minutes sans trajet qui décide).
      */
     private fun onEngine(vehicleId: Long, rpm: Double?, speed: Int?) {
-        val verdict = watch.onEngine(rpm, speed, System.currentTimeMillis(), recorder != null)
+        val verdict = watch.onEngine(rpm, speed, SystemClock.elapsedRealtime(), recorder != null)
         if (verdict == TripWatch.Verdict.Debut) startTrip(vehicleId)
         if (rpm != null || speed != null) recorder?.onObdSpeed(speed)
         act(verdict)
@@ -445,7 +445,7 @@ class TripService : Service() {
         val r = recorder ?: return
         finishing = r
         // Fin réelle : moteur coupé, calculateur muet ou liaison perdue, souvent bien avant d'en être sûr.
-        r.finish(watch.endedAt ?: System.currentTimeMillis()) { saved, km ->
+        r.finish(watch.endedAt?.let { SystemClock.elapsedRealtime() - it } ?: 0L) { saved, km ->
             lastNote.value = if (saved) "Dernier trajet enregistré · ${fr(km, 1)} km" else "Dernier trajet trop court (moins de 200 m) : non enregistré"
         }
         recorder = null
@@ -475,6 +475,9 @@ class TripService : Service() {
         /** Un trajet est en cours d'enregistrement. */
         @Volatile var recording = false
             private set
+
+        /** Un trajet est en cours, ou sa fin n'est pas encore écrite. */
+        val busy: Boolean get() = recording || TripRecorder.saving
 
         /** Issue du dernier trajet (enregistré ou trop court). */
         val lastNote = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)

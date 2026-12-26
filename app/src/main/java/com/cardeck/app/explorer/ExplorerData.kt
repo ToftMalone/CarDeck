@@ -42,7 +42,9 @@ class ExplorerData {
      * Exploration commencée avec une version précédente, à faire une seule fois, quand la voiture répond :
      *  - une recherche restée vide a pu être faite contact coupé : elle est oubliée, donc refaite ;
      *  - [flowRefused] : le boîtier refusait le contrôle de flux réglé par ces versions. Les longues réponses des calculateurs
-     *    que son réglage automatique n'atteint pas ([Explore.autoFlow]) étaient perdues : leurs balayages repartent de zéro.
+     *    que son réglage automatique n'atteint pas ([Explore.autoFlow]) étaient perdues : leurs balayages repartent de zéro ;
+     *  - une réponse « patientez », « occupé » ou incomplète était comptée comme testée, sans trace (ou comme un refus) : les
+     *    balayages courts sont refaits. Le long (22 xxxx, plusieurs heures) garde son avancement.
      * Les réponses déjà trouvées sont gardées. Renvoie s'il y a des recherches à refaire, et les calculateurs à balayer de nouveau.
      */
     fun upgrade(flowRefused: Boolean): Pair<Boolean, List<Ecu>> {
@@ -73,6 +75,9 @@ class ExplorerData {
         val lost = if (flowRefused) ecus.values.filter { t ->
             !Explore.autoFlow(t) && listOf("1A", "22id", "21", "21route", "22", "22b0", "22bmw").count { progress.remove("$it:${t.key}") != null } > 0
         } else emptyList()
+        for (t in ecus.values) if (t.bus != Bus.K) for (s in listOf("1A", "22id", "21", "21route", "22b0")) if (progress.remove("$s:${t.key}") != null) again = true
+        val busy = UNREAD.getValue(AnswerState.Occupe)
+        for (k in refusals.filterValues { it == busy }.keys) { refusals.remove(k); if (k !in answers) unread[k] = busy }
         return again to lost
     }
 
@@ -97,6 +102,9 @@ class ExplorerData {
         return a.state.name.lowercase()
     }
 
+    /** Réponse à [req] arrivée trop tard pour être lue : à redemander. Vrai si c'est nouveau. */
+    fun noteLate(ecu: String, req: String): Boolean = "$ecu:$req".let { it !in answers && unread.put(it, LATE) == null }
+
     /** Blocs de données constructeur qui ont répondu (hors identification) : (calculateur, requête). */
     fun dataBlocks(ecu: String? = null): List<Pair<String, String>> = answers.keys.mapNotNull { k ->
         val c = k.substringBefore(':')
@@ -113,8 +121,8 @@ class ExplorerData {
 
     private fun knows22(t: Ecu) = "${t.key}:22".let { p ->
         listOf(answers, refusals).any { it.ceilingKey(p)?.startsWith(p) == true } ||
-            // Réponse commencée ou annoncée ; une erreur du boîtier, elle, ne prouve rien.
-            unread.any { (k, v) -> k.startsWith(p) && (v == UNREAD[AnswerState.Attente] || v == UNREAD[AnswerState.Incomplet]) }
+            // Réponse commencée, annoncée ou tardive ; une erreur du boîtier, elle, ne prouve rien.
+            unread.any { (k, v) -> k.startsWith(p) && (v == UNREAD[AnswerState.Attente] || v == UNREAD[AnswerState.Incomplet] || v == LATE) }
     }
 
     /** Avancement du balayage 22 B0 xx d'un calculateur : identifiants testés (sur 256), réponses, et réponses non lues. */
@@ -414,9 +422,13 @@ class ExplorerData {
         /** États où une réponse est arrivée sans pouvoir être lue, et la raison notée dans [unread]. */
         val UNREAD = mapOf(
             AnswerState.Attente to "a demandé un délai (7F xx 78), puis plus rien",
+            AnswerState.Occupe to "calculateur occupé",
             AnswerState.Incomplet to "réponse incomplète (trames perdues)",
             AnswerState.Erreur to "erreur du boîtier",
         )
+
+        /** Raison notée dans [unread] pour une réponse arrivée pendant la demande suivante (voir [Explore.late]). */
+        const val LATE = "réponse arrivée trop tard"
 
         /** Calculateurs UDS jamais balayés en entier : interface ISO 26021 (fin de vie des airbags). */
         val UDS_SKIPPED = setOf("7F1")

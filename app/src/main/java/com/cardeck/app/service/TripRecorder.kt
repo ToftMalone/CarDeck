@@ -93,11 +93,14 @@ internal class GpsListener(private val onFix: (Location) -> Unit) : LocationList
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
 }
 
-/** Temps (ms) écoulé depuis la fin réelle [end] d'un trajet clos à [now] ; 0 si c'est invraisemblable (heure changée en route). */
-internal fun endDelay(end: Long, now: Long): Long = (now - end).takeIf { it in 0..MAX_END_DELAY_MS } ?: 0L
+/**
+ * Temps (ms) à retirer de la fin d'un trajet clos [late] ms après l'arrêt du moteur ou la perte de la liaison. Le GPS a encore
+ * vu la voiture rouler il y a [sinceDrive] ms : elle a continué sans que CarDeck puisse la lire, et cette route est gardée.
+ */
+internal fun closingDelay(late: Long, sinceDrive: Long): Long = minOf(late, sinceDrive).coerceAtLeast(0L)
 
-/** Un trajet est clos une à deux minutes après sa fin réelle : bien au-delà, c'est l'horloge qui a changé. */
-private const val MAX_END_DELAY_MS = 15 * 60_000L
+/** Vitesse GPS (m/s, environ 15 km/h) qu'un conducteur à pied n'atteint pas. */
+private const val DRIVING_MPS = 4f
 
 /** Valeurs moteur lues à un instant (ms) : (id de donnée, valeur). */
 internal typealias SampleRow = Pair<Long, List<Pair<String, Double>>>
@@ -147,6 +150,9 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
     /** Dernière position retenue : répétée au départ quand le GPS reprend après un arrêt. */
     private var lastFix: Location? = null
     private val pending = mutableListOf<TripPoint>()
+
+    /** Dernier relevé GPS à une vitesse de voiture ([SystemClock.elapsedRealtime], 0 : aucun). */
+    private var lastDrive = 0L
 
     val distanceKm: Double get() = distance.km(SystemClock.elapsedRealtime())
 
@@ -237,6 +243,7 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
         // Instant du relevé, pas de son arrivée : plusieurs relevés livrés d'un coup ne sont pas un trou.
         val now = SystemClock.elapsedRealtime()
         val t = if (loc.elapsedRealtimeNanos > 0) minOf(loc.elapsedRealtimeNanos / 1_000_000, now) else now
+        if (loc.hasSpeed() && loc.speed >= DRIVING_MPS) lastDrive = t
         if (distance.onFix(t, d?.toDouble(), moved)) last = loc
         pending += TripPoint(loc.time, loc.latitude, loc.longitude, kmh)
         if (pending.size >= 10) flush()
@@ -251,42 +258,53 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
     }
 
     /**
-     * Termine le trajet ; les trajets de moins de 200 m sont supprimés. [end] : instant réel de la fin (moteur arrêté,
-     * liaison perdue), souvent une minute avant d'en être sûr. Ce qui a été enregistré après (attente à l'arrêt, pas du
-     * conducteur qui s'éloigne) ne fait pas partie du trajet.
+     * Termine le trajet ; les trajets de moins de 200 m sont supprimés. [late] : temps écoulé depuis sa fin réelle (moteur
+     * arrêté, liaison perdue), le temps d'en être sûr. Ce qui a été enregistré depuis (attente à l'arrêt, pas du conducteur
+     * qui s'éloigne) ne fait pas partie du trajet, sauf si la voiture roulait encore (voir [closingDelay]).
      */
     @Synchronized
-    fun finish(end: Long = System.currentTimeMillis(), onDone: (saved: Boolean, km: Double) -> Unit = { _, _ -> }) {
+    fun finish(late: Long = 0L, onDone: (saved: Boolean, km: Double) -> Unit = { _, _ -> }) {
         finished = true
         runCatching { lm?.removeUpdates(listener) }
         flush()
         // Avant la clôture (même file d'attente) : le prix du trajet relit la consommation enregistrée.
         write(samples.drain())
         val now = System.currentTimeMillis()
-        val late = endDelay(end, now)
-        val stop = now - late
-        val dist = distance.km(SystemClock.elapsedRealtime() - late)
+        val real = SystemClock.elapsedRealtime()
+        val cut = closingDelay(late, real - lastDrive)
+        val stop = now - cut
+        val dist = distance.km(real - cut)
         // Même instant sur l'horloge du tracé.
-        val stopGps = (lastFix?.let { gpsNow(it) } ?: now) - late
+        val stopGps = (lastFix?.let { gpsNow(it) } ?: now) - cut
         val ptsMax = maxKmh
+        closing.incrementAndGet()
         io.execute {
-            if (dist < 0.2) {
-                repo.deleteTrip(tripId)
-                onDone(false, dist)
-            } else {
-                if (late > 1000) repo.trimTrip(tripId, stop, stopGps)
-                val hours = (stop - start) / 3_600_000.0
-                val pts = repo.points(tripId)
-                val from = pts.firstOrNull()?.let { place(it) } ?: "Position inconnue"
-                val to = pts.lastOrNull()?.let { place(it) } ?: "Position inconnue"
-                val max = maxOf(ptsMax, pts.maxOfOrNull { it.speedKmh } ?: 0.0)
-                repo.finishTrip(tripId, stop, dist, if (hours > 0) dist / hours else 0.0, max, from, to)
-                onDone(true, dist)
-                // Coût : prix du carburant du jour, près de l'arrivée (sinon obtenu à la première ouverture du trajet).
-                runCatching { repo.trip(tripId)?.let { FuelPrices.priceTrip(repo, it, repo.fuelFor(vehicleId)) } }
+            try {
+                close(cut, stop, stopGps, dist, ptsMax, onDone)
+            } finally {
+                closing.decrementAndGet()
             }
         }
         io.shutdown()
+    }
+
+    /** Écriture de la fin du trajet : lieux de départ et d'arrivée, puis prix du carburant (réseau, plusieurs secondes). */
+    private fun close(cut: Long, stop: Long, stopGps: Long, dist: Double, ptsMax: Double, onDone: (saved: Boolean, km: Double) -> Unit) {
+        if (dist < 0.2) {
+            repo.deleteTrip(tripId)
+            onDone(false, dist)
+            return
+        }
+        if (cut > 1000) repo.trimTrip(tripId, stop, stopGps)
+        val hours = (stop - start) / 3_600_000.0
+        val pts = repo.points(tripId)
+        val from = pts.firstOrNull()?.let { place(it) } ?: "Position inconnue"
+        val to = pts.lastOrNull()?.let { place(it) } ?: "Position inconnue"
+        val max = maxOf(ptsMax, pts.maxOfOrNull { it.speedKmh } ?: 0.0)
+        repo.finishTrip(tripId, stop, dist, if (hours > 0) dist / hours else 0.0, max, from, to)
+        onDone(true, dist)
+        // Coût : prix du carburant du jour, près de l'arrivée (sinon obtenu à la première ouverture du trajet).
+        runCatching { repo.trip(tripId)?.let { FuelPrices.priceTrip(repo, it, repo.fuelFor(vehicleId)) } }
     }
 
     /** Attend la fin de l'enregistrement (données, clôture, prix du carburant), au plus [ms] millisecondes. */
@@ -302,8 +320,13 @@ class TripRecorder(private val ctx: Context, private val repo: Repo, private val
 
     private fun coords(l: TripPoint) = "%.4f, %.4f".format(Locale.FRANCE, l.lat, l.lon)
 
-    private companion object {
+    companion object {
         /** Sans autorisation de localisation, délai avant de regarder à nouveau si elle a été accordée. */
-        const val GPS_RETRY_MS = 30_000L
+        private const val GPS_RETRY_MS = 30_000L
+
+        private val closing = java.util.concurrent.atomic.AtomicInteger()
+
+        /** La fin d'un trajet est en cours d'écriture : sa ligne dans la base est encore attendue sous son numéro. */
+        val saving: Boolean get() = closing.get() > 0
     }
 }

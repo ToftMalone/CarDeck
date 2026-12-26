@@ -219,9 +219,7 @@ fun PairScreen(vm: AppViewModel) {
     BackHandler { goBack() }
     // Encore dans la pile (rotation, guide de la prise) : l'appairage continue.
     DisposableEffect(session) { onDispose { if (com.cardeck.app.Screen.Pair !in vm.stack) vm.closePairSession(session) } }
-    // Boîtier BLE encore connecté : il n'émet plus d'annonces et manquerait à la liste. Il est libéré, le suivi étant en pause
-    // (pas celui que cette page vient de connecter, quand l'écran est seulement recréé).
-    LaunchedEffect(session) { if (!session.connecting && session.connected == null) withContext(Dispatchers.IO) { vm.obd.releaseBle() } }
+    LaunchedEffect(session) { vm.freeBle() }
     LaunchedEffect(mode) { if (mode < 2 && !btGranted) askBluetooth(Perms.bluetooth, false) }
 
     // Bluetooth classique : appareils appairés + découverte
