@@ -980,11 +980,11 @@ class ExplorerTest {
     @Test fun zoneToujoursOccupeeSautee(): Unit = runBlocking {
         val dir = Files.createTempDirectory("zone").toFile()
         val data = kiaData()
-        // 22 B010 à B04F : « patientez » sans suite. Le combiné répond nettement au reste : le balayage va jusqu'au bout.
+        // 22 B010 à B04F : toujours « occupé ». Le combiné répond nettement au reste : le balayage va jusqu'au bout.
         val car = kia { r ->
             when {
                 !r.startsWith("22B0") -> null
-                r.substring(4).toInt(16) in 0x10..0x4F -> "7F 22 78"
+                r.substring(4).toInt(16) in 0x10..0x4F -> "7F 22 21"
                 r == "22B080" -> "62 B0 80 12 34"
                 else -> "7F 22 31"
             }
