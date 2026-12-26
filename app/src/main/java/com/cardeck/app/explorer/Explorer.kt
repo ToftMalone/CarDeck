@@ -376,6 +376,8 @@ class Explorer(
         var lost = 0
         /** Demandes d'affilée restées sans réponse parce que le calculateur se dit occupé ou demande un délai. */
         val stuck = ArrayList<String>()
+        /** Dernière demande de ce balayage à avoir reçu une réponse nette (valeur ou refus). */
+        var clear: String? = null
         // Erreurs du boîtier pendant un silence : notées une fois sûr que le calculateur était toujours là.
         val unsure = ArrayList<String>()
         fun heard() {
@@ -400,10 +402,16 @@ class Explorer(
                 }
                 if (a.state in ExplorerData.UNREAD) lost++
                 if (a.busy) stuck += id else stuck.clear()
+                if (a.ok || a.state == AnswerState.Refus) clear = req
                 if (a.state != AnswerState.Rien && a.state != AnswerState.Erreur) heard() else mute++
                 if (a.state == AnswerState.Erreur) unsure += req else if (record(t, req, a)) found++
                 // KWP2000 qui répond à une demande 22 (même « identifiant inconnu ») : il connaît le service, il sera balayé en entier.
                 if (service == 0x22 && t.proto == "kwp" && (a.ok || (a.nrc != null && a.nrc != 0x11))) data.flags["s22:${t.key}"] = "oui"
+            }
+            if (stuck.size >= STUCK && listOfNotNull(clear, data.answers.keys.firstOrNull { it.startsWith("${t.key}:%02X".format(service)) }?.substringAfter(':'))
+                    .any { ask(t, it).let { a -> a.ok || a.state == AnswerState.Refus } }) {
+                // Il répond toujours ailleurs : seule cette zone est bloquée. Elle reste dans les non lues et le balayage continue.
+                stuck.clear()
             }
             if (stuck.size >= STUCK) {
                 // Occupé pour tout : le reste serait perdu de la même façon, à plus d'une seconde par demande. Repris de là.
@@ -579,7 +587,12 @@ class Explorer(
 
     /** Réponses non lues aux passages précédents : redemandées une à une ; toujours pas lues, elles restent dans la liste. */
     private suspend fun retryUnread() {
-        val keys = data.unread.keys.toList()
+        // Calculateur laissé en route la dernière fois parce qu'il se disait occupé : sa liste reprend après cet endroit.
+        val keys = data.unread.keys.groupBy { it.substringBefore(':') }.flatMap { (c, list) ->
+            val from = data.flags.remove("non_lues:$c").orEmpty()
+            list.filter { it > from } + list.filter { it <= from }
+        }
+        val waiting = setOf(ExplorerData.UNREAD[AnswerState.Occupe], ExplorerData.UNREAD[AnswerState.Attente])
         var ecu: String? = null
         var awake = true
         var lost = 0
@@ -596,7 +609,7 @@ class Explorer(
                 stuck = 0
                 awake = if (t.bus == Bus.K) wakeK(t) != null else { offK(); openSession(t); true }
             }
-            if (!awake) continue
+            if (!awake || (stuck >= STUCK && data.unread[key] in waiting)) continue
             val a = try { askSure(t, req, patient = lost < 30) } catch (x: IOException) {
                 // Demande qui bloque encore le boîtier : elle reste dans la liste, on passe à la suivante.
                 if (!prepare()) throw CarSilent()
@@ -606,10 +619,12 @@ class Explorer(
             }
             if (a.state in ExplorerData.UNREAD) lost++
             record(t, req, a)
+            if (stuck >= STUCK) continue
             stuck = if (a.busy) stuck + 1 else 0
-            if (stuck >= STUCK) {
+            if (stuck == STUCK) {
+                // Les autres demandes en attente donneraient la même chose ; celles perdues autrement sont quand même essayées.
+                data.flags["non_lues:$c"] = key
                 ui.line("⚠️ ${t.label} est occupé sans arrêt : on passe au suivant (relancez pour reprendre)")
-                awake = false
             }
         }
         offK()

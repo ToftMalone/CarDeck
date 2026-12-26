@@ -977,6 +977,37 @@ class ExplorerTest {
         dir.deleteRecursively()
     }
 
+    @Test fun zoneToujoursOccupeeSautee(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("zone").toFile()
+        val data = kiaData()
+        // 22 B010 à B04F : « patientez » sans suite. Le combiné répond nettement au reste : le balayage va jusqu'au bout.
+        val car = kia { r ->
+            when {
+                !r.startsWith("22B0") -> null
+                r.substring(4).toInt(16) in 0x10..0x4F -> "7F 22 78"
+                r == "22B080" -> "62 B0 80 12 34"
+                else -> "7F 22 31"
+            }
+        }
+        val ui = NoUi()
+        explorer(car, data, dir, ui).also { assertTrue(it.prepare()) }.stationary("test", "Picanto")
+        assertEquals(0x100, data.progress["22b0:7C6"])
+        assertEquals("62B0801234", data.answers.getValue("7C6:22B080").hex)
+        assertEquals(0x40, data.unread.keys.count { it.startsWith("7C6:22B0") })
+        // Lancements suivants : 40 demandes en attente au plus, chaque fois à partir d'un autre endroit ; les autres raisons
+        // sont toujours réessayées.
+        data.unread["7C6:22B0F0"] = ExplorerData.UNREAD.getValue(AnswerState.Incomplet)
+        fun asked() = car.sent.filter { it.startsWith("22B0") }.map { it.take(6) }.toSet()
+        car.sent.clear()
+        explorer(car, data, dir).also { assertTrue(it.prepare()) }.stationary("test", "Picanto")
+        assertTrue("7C6:22B0F0" !in data.unread)
+        assertTrue(asked().size in 41..42)
+        car.sent.clear()
+        explorer(car, data, dir).also { assertTrue(it.prepare()) }.stationary("test", "Picanto")
+        assertTrue("22B04F" in asked())
+        dir.deleteRecursively()
+    }
+
     @Test fun reponseTardiveReconnue() {
         fun late(msg: String, req: String) = Explore.late(Explore.bytes(msg), Explore.bytes(req))
         assertEquals("22B002", late("62B0021E02", "22B003"))
