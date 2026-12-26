@@ -62,7 +62,7 @@ class ExplorerData {
         forget(none(Bus.Bmw), "bmw", "bmw")
         forget(bus.isEmpty(), "bus", "bus")
         for ((k, v) in flags.toMap()) forget(
-            (k.startsWith("s22:") && v == "non") || (k.startsWith("s23:") && v == "aucun format accepté") || (k.startsWith("dtc0A:") && v == "-"), k,
+            (k.startsWith("s22:") && v == "non") || (k.startsWith("s23:") && v in setOf("aucun format accepté", UNREAD[AnswerState.Occupe])) || (k.startsWith("dtc0A:") && v == "-"), k,
         )
         // Étapes notées faites alors qu'elles n'avaient rien pu lire.
         flags["faites"]?.split("|")?.let { done ->

@@ -39,6 +39,24 @@ class ContactTest {
         assertEquals(800.0, e.rpm()!!, 0.01)
     }
 
+    @Test fun echangeAbandonneAuMilieuDesReglages() = TempsVirtuel().run {
+        val bus = BoitierSimule(this)
+        val e = Elm327(bus)
+        e.init()
+        assertTrue(e.contact(search = true))
+        assertFalse(e.unsettled)
+        e.rpm(); e.voltage()
+        assertFalse(e.unsettled)
+        // Diagnostic arrêté net sur l'adresse d'un calculateur : la voiture paraîtrait muette, la liaison est à refaire.
+        val scan = launch { e.raw("ATSH7A3"); delay(60_000) }
+        delay(500)
+        scan.cancel()
+        assertTrue(e.unsettled)
+        // Remis à zéro (exploration, terminal) : rien à refaire.
+        assertTrue(e.reset(search = false))
+        assertFalse(e.unsettled)
+    }
+
     @Test fun boitierIncapableDeDireSonProtocole() = TempsVirtuel().run {
         // Vieux clone (ATDPN : « ? »), voiture en CAN 29 bits : trouvée en automatique, elle y reste. Imposer le CAN 11 bits,
         // jamais confirmé, la rendrait muette.

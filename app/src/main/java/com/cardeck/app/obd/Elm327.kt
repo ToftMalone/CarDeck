@@ -56,8 +56,15 @@ class Elm327(private val t: ObdTransport) {
     /** Commande partie sans que le boîtier ait rendu la main (échange abandonné) : la suivante doit d'abord l'interrompre. */
     private var pending = false
 
-    /** Avant chaque commande : échange abandonné interrompu (sinon le boîtier avalerait le début de celle-ci), restes jetés. */
-    private suspend fun ready() {
+    /** Un réglage (en-tête, filtre, affichage, délai…) a été changé depuis la dernière remise à zéro du boîtier. */
+    private var touched = false
+
+    /** Échange abandonné ici : les réglages laissés dans le boîtier feraient paraître la voiture muette. */
+    val unsettled: Boolean get() = rawFrames || touched
+
+    /** Avant [cmd] : échange abandonné interrompu (sinon le boîtier avalerait le début de celle-ci), restes jetés. */
+    private suspend fun ready(cmd: String) {
+        if (cmd.startsWith("AT", ignoreCase = true) && cmd.uppercase() !in QUERIES) touched = true
         if (pending) stopListening(waitMs = PROMPT_MS)
         while (t.incoming.tryReceive().isSuccess) { /* purge */ }
         pending = true
@@ -98,7 +105,7 @@ class Elm327(private val t: ObdTransport) {
      */
     suspend fun raw(cmd: String, timeoutMs: Long = 8000, keepInit: Boolean = false, stop: (() -> Boolean)? = null): String {
         if (!allowed(cmd)) { trace?.append("> ")?.append(cmd)?.append("\nBLOQUÉ (lecture seule)\n"); return BLOCKED }
-        ready()
+        ready(cmd)
         buf.clear()
         t.send((cmd + "\r").toByteArray(Charsets.US_ASCII))
         val done = withTimeoutOrNull(timeoutMs) {
@@ -174,6 +181,7 @@ class Elm327(private val t: ObdTransport) {
         extra.forEach { raw(it) }
         sessions.clear()
         groupMisses.clear()
+        touched = false
     }
 
     /**
@@ -182,7 +190,7 @@ class Elm327(private val t: ObdTransport) {
      */
     suspend fun reset(search: Boolean = true): Boolean {
         init(firstProtocol, extraInit)
-        return if (search) probe() else contact(search = false)
+        return (if (search) probe() else contact(search = false)).also { touched = false }
     }
 
     /**
@@ -390,7 +398,7 @@ class Elm327(private val t: ObdTransport) {
     /** ATMA pendant [ms], puis un espace pour l'arrêter (jamais un retour chariot seul : il répète la commande). */
     private suspend fun listen(ms: Long): String {
         if (!allowed("ATMA")) return ""
-        ready()
+        ready("ATMA")
         val sb = StringBuilder()
         t.send("ATMA\r".toByteArray(Charsets.US_ASCII))
         try {
@@ -696,7 +704,7 @@ class Elm327(private val t: ObdTransport) {
      */
     suspend fun terminal(cmd: String, timeoutMs: Long, maxChars: Int = 20_000, until: (CharSequence) -> Boolean = { false }): TerminalReply {
         if (!allowed(cmd)) return TerminalReply(BLOCKED, false)
-        ready()
+        ready(cmd)
         val sb = StringBuilder()
         t.send((cmd + "\r").toByteArray(Charsets.US_ASCII))
         val done = withTimeoutOrNull(timeoutMs) {
@@ -899,6 +907,9 @@ class Elm327(private val t: ObdTransport) {
 
         /** CAN 11 bits à 500 kb/s : presque toutes les voitures depuis 2008. */
         const val DEFAULT_PROTOCOL = "6"
+
+        /** Commandes AT qui ne règlent rien : elles lisent (tension, protocole, version) ou écoutent. */
+        private val QUERIES = setOf("ATRV", "ATDP", "ATDPN", "ATI", "ATMA")
 
         /** Recherche automatique du protocole par le boîtier. */
         private const val AUTO = "0"

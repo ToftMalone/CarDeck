@@ -248,8 +248,9 @@ class TripService : Service() {
      */
     private suspend fun contact(v: com.cardeck.app.data.VehicleProfile): Boolean {
         val obd = cardeck.obd
-        // Pendant un trajet, le protocole vient de servir : une recherche ferait seulement perdre du temps.
-        val search = recorder == null && !lastLook && plan.search(SystemClock.elapsedRealtime())
+        // Pendant un trajet, le protocole vient de servir : une recherche ferait seulement perdre du temps. Sauf si le boîtier
+        // n'a pas su dire lequel : après une liaison refaite, il faut le trouver à nouveau.
+        val search = (recorder == null || !obd.protocolKnown) && !lastLook && plan.search(SystemClock.elapsedRealtime())
         if (obd.ecu.value == EcuState.Searching) status("${v.nickname} · recherche du calculateur…")
         var cut = false
         val ok = obd.poll { e -> e.contact(search) { (obd.wanted || obd.pairing || cardeck.repo.active?.id != v.id).also { if (it) cut = true } } }

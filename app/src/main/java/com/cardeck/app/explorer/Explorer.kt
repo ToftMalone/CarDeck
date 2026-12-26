@@ -210,19 +210,22 @@ class Explorer(
             ui.line("ℹ️ Ce boîtier ne gère pas la réponse rapide : mode normal (plus lent)")
             return ask(t, hexReq)
         }
-        val (msgs, missed) = Explore.reassemble(l, t.bus == Bus.Can29, t.bus == Bus.Bmw)
+        val starts = ArrayList<Pair<Int, IntArray>>()
+        val (msgs, missed) = Explore.reassemble(l, t.bus == Bus.Can29, t.bus == Bus.Bmw, starts)
         // « ? » : demande abîmée en route vers le boîtier.
         if (l.any { x -> x == "?" || Explore.ELM_ERRORS.any { x.contains(it) } })
             return Answer(if (t.rx in missed || msgs[t.rx].orEmpty().isNotEmpty()) AnswerState.Incomplet else AnswerState.Erreur)
         val a = Explore.classify(msgs, t.rx, req)
-        for (m in msgs[t.rx].orEmpty()) Explore.late(m, req)?.let { if (data.noteLate(t.key, it)) missed(t, it, ExplorerData.LATE) }
+        // Réponse à une demande précédente, entière ou seulement son début (il porte déjà l'identifiant).
+        val begun = starts.filter { it.first == t.rx }.map { it.second }
+        for (m in msgs[t.rx].orEmpty() + begun) Explore.late(m, req)?.let { if (data.noteLate(t.key, it)) missed(t, it, ExplorerData.LATE) }
         if (quick && (t.rx in missed || (a.state in setOf(AnswerState.Attente, AnswerState.Rien) && msgs[t.rx].orEmpty().isNotEmpty()))) {
             // En réponse rapide, certains boîtiers rendent la main après la 1re trame d'un long message : on relit en mode normal.
             slow += hexReq
             delay(300)
             return ask(t, hexReq)
         }
-        if (t.rx in missed && a.state == AnswerState.Rien) return Answer(AnswerState.Incomplet)
+        if (t.rx in missed && a.state == AnswerState.Rien && begun.any { Explore.correspond(it, req) }) return Answer(AnswerState.Incomplet)
         return a
     }
 
@@ -231,12 +234,14 @@ class Explorer(
 
     /**
      * Réponse à [req], redemandée en mode normal et avec le délai le plus long du boîtier si elle n'a pas pu être lue : le
-     * calculateur la prépare (7F xx 78) ou est occupé (7F xx 21), il en manque des trames, ou le boîtier a signalé une erreur. Toujours pas lue : la
-     * dernière issue est rendue, à noter ([ExplorerData.note] la garde dans [ExplorerData.unread]). [patient] faux : un seul essai de plus.
+     * calculateur la prépare (7F xx 78) ou est occupé (7F xx 21), il en manque des trames, le boîtier a signalé une erreur, ou
+     * elle est déjà arrivée trop tard une fois ([ExplorerData.LATE]). Toujours pas lue : la dernière issue est rendue, à noter
+     * ([ExplorerData.note] la garde dans [ExplorerData.unread]). [patient] faux : un seul essai de plus.
      */
     private suspend fun askSure(t: Ecu, req: String, patient: Boolean = true): Answer {
         val first = ask(t, req)
-        if (first.state !in ExplorerData.UNREAD) return first
+        val late = first.state == AnswerState.Rien && data.unread["${t.key}:$req"] == ExplorerData.LATE
+        if (first.state !in ExplorerData.UNREAD && !late) return first
         slow += req
         // Erreur du boîtier : rien ne dit que l'identifiant existe, un essai propre suffit.
         val exists = first.state != AnswerState.Erreur
@@ -369,6 +374,8 @@ class Explorer(
         var found = 0
         var mute = 0
         var lost = 0
+        /** Demandes d'affilée restées sans réponse parce que le calculateur se dit occupé ou demande un délai. */
+        val stuck = ArrayList<String>()
         // Erreurs du boîtier pendant un silence : notées une fois sûr que le calculateur était toujours là.
         val unsure = ArrayList<String>()
         fun heard() {
@@ -382,6 +389,7 @@ class Explorer(
             val id = "${t.key}:$req"
             if ((failures[id] ?: 0) >= 2) {
                 // Deux ratés du boîtier sur cette même demande : elle reste à réessayer, le balayage continue.
+                stuck.clear()
                 data.unread[id] = NO_PROMPT
                 missed(t, req, NO_PROMPT)
             } else {
@@ -391,10 +399,20 @@ class Explorer(
                     throw x
                 }
                 if (a.state in ExplorerData.UNREAD) lost++
+                if (a.busy) stuck += id else stuck.clear()
                 if (a.state != AnswerState.Rien && a.state != AnswerState.Erreur) heard() else mute++
                 if (a.state == AnswerState.Erreur) unsure += req else if (record(t, req, a)) found++
                 // KWP2000 qui répond à une demande 22 (même « identifiant inconnu ») : il connaît le service, il sera balayé en entier.
                 if (service == 0x22 && t.proto == "kwp" && (a.ok || (a.nrc != null && a.nrc != 0x11))) data.flags["s22:${t.key}"] = "oui"
+            }
+            if (stuck.size >= STUCK) {
+                // Occupé pour tout : le reste serait perdu de la même façon, à plus d'une seconde par demande. Repris de là.
+                stuck.forEach { data.unread.remove(it) }
+                data.progress[key] = n + 1 - stuck.size
+                save(true)
+                ui.line("⚠️ ${t.label} est occupé sans arrêt : on passe au suivant (relancez pour reprendre)")
+                cut = true
+                return found
             }
             if (mute >= 20 || (n == end - 1 && mute > 0)) {
                 data.progress[key] = n + 1 - mute
@@ -420,6 +438,10 @@ class Explorer(
         }
         data.progress[key] = end
         save(true)
+        // Réponses arrivées trop tard pendant ce balayage : redemandées aussitôt, avec le délai long.
+        val again = data.unread.filter { (k, v) -> v == ExplorerData.LATE && k.startsWith("${t.key}:%02X".format(service)) }.keys.map { it.substringAfter(':') }
+        for (req in again) if (record(t, req, askSure(t, req, patient = lost < 30))) found++
+        if (again.isNotEmpty()) save(true)
         ui.line("   ✔ ${t.label} : ${end - start} testés, $found réponse(s)")
         return found
     }
@@ -561,6 +583,7 @@ class Explorer(
         var ecu: String? = null
         var awake = true
         var lost = 0
+        var stuck = 0
         for ((i, key) in keys.withIndex()) {
             val c = key.substringBefore(':')
             val req = key.substringAfter(':')
@@ -570,6 +593,7 @@ class Explorer(
             if (t == null) { data.unread.remove(key); continue } // écho écarté depuis
             if (ecu != c) {
                 ecu = c
+                stuck = 0
                 awake = if (t.bus == Bus.K) wakeK(t) != null else { offK(); openSession(t); true }
             }
             if (!awake) continue
@@ -582,6 +606,11 @@ class Explorer(
             }
             if (a.state in ExplorerData.UNREAD) lost++
             record(t, req, a)
+            stuck = if (a.busy) stuck + 1 else 0
+            if (stuck >= STUCK) {
+                ui.line("⚠️ ${t.label} est occupé sans arrêt : on passe au suivant (relancez pour reprendre)")
+                awake = false
+            }
         }
         offK()
         ui.line(if (data.unread.isEmpty()) "✔ Toutes les réponses manquantes sont lues" else "✔ ${keys.size - data.unread.size} réponse(s) récupérée(s), ${data.unread.size} toujours non lue(s)")
@@ -594,6 +623,9 @@ class Explorer(
 
         /** Étapes sans reprise propre : faites une fois par balayage, même interrompu plusieurs fois. */
         private val ONCE = setOf(STEP_FAULTS, STEP_OBD, STEP_SNAPSHOT)
+
+        /** Demandes d'affilée auxquelles un calculateur se dit occupé, avant de le laisser. */
+        private const val STUCK = 40
 
         /** Reprises d'une même étape sans avancer, au plus. */
         private const val TRIES = 3

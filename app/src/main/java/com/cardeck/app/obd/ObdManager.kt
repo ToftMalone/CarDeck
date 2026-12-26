@@ -224,8 +224,9 @@ class ObdManager(private val ctx: Context) {
                 noteProtocol(e)
             }
         } catch (c: CancellationException) {
-            // Même chose quand la remise à zéro d'une exploration arrêtée a échoué : la liaison sera refaite par le suivi.
-            if (e.unformatted) {
+            // Diagnostic abandonné (CarDeck balayée des applis récentes…) au milieu de ses réglages : la voiture paraîtrait
+            // muette. La liaison est fermée, le suivi la refait. Exploration et terminal remettent le boîtier à zéro eux-mêmes.
+            if (e.unsettled) {
                 closeLocked()
                 _state.value = ObdState.Idle
             }

@@ -99,6 +99,7 @@ class ObdTerminalTest {
         assertEquals("Aucun code", run("03", "7E8 02 43 00").first.infos.single().value)
         assertEquals("83 °C", run("0105", "7E8 03 41 05 7B").first.infos.single().value)
         assertEquals("Refus du calculateur" to "identifiant inconnu", run("0906", "7E8 03 7F 09 12").first.infos.single().let { it.label to it.value })
+        assertEquals("calculateur occupé", run("0906", "7E8 03 7F 09 21").first.infos.single().value)
         val none = run("0906", "NO DATA").first
         assertTrue(none.infos.isEmpty() && none.note!!.startsWith("Aucune réponse"))
         assertEquals("12.4V", run("ATRV", "12.4V").first.let { assertTrue(it.infos.isEmpty() && it.note == null); it.raw })

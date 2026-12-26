@@ -15,6 +15,8 @@ enum class AnswerState { Ok, Refus, Attente, Occupe, Rien, Incomplet, Erreur }
 
 class Answer(val state: AnswerState, val payload: IntArray = IntArray(0)) {
     val ok get() = state == AnswerState.Ok
+    /** Le calculateur a réagi sans rien donner : occupé, ou délai demandé puis plus rien. */
+    val busy get() = state == AnswerState.Occupe || state == AnswerState.Attente
     /** Code de refus (NRC) d'une réponse négative 7F, sinon null. */
     val nrc: Int? get() = if (state == AnswerState.Refus && payload.size >= 3) payload[2] else null
 }
@@ -93,7 +95,7 @@ object Explore {
      * Renvoie les messages par identifiant et les messages incomplets (identifiant → raison).
      * [ext] : adressage étendu BMW, chaque trame commence par l'adresse du testeur (F1), retirée avant le recollage.
      */
-    fun reassemble(lines: List<String>, wide: Boolean = false, ext: Boolean = false): Pair<Map<Int, List<IntArray>>, Map<Int, String>> {
+    fun reassemble(lines: List<String>, wide: Boolean = false, ext: Boolean = false, starts: MutableList<Pair<Int, IntArray>>? = null): Pair<Map<Int, List<IntArray>>, Map<Int, String>> {
         val re = if (wide) FRAME29 else FRAME11
         val messages = LinkedHashMap<Int, MutableList<IntArray>>()
         val running = HashMap<Int, Triple<Int, MutableList<Int>, Int>>()
@@ -114,6 +116,7 @@ object Explore {
                 }
                 1 -> if (o.size >= 2) {
                     running[id] = Triple(((o[0] and 0x0F) shl 8) or o[1], o.drop(2).toMutableList(), 1)
+                    starts?.add(id to o.copyOfRange(2, o.size))
                     missed.remove(id)
                 }
                 2 -> {
@@ -315,7 +318,7 @@ object Explore {
     val REFUSALS = mapOf(
         0x10 to ("refus général" to false), 0x11 to ("service inconnu de ce calculateur" to true),
         0x12 to ("identifiant inconnu" to true), 0x13 to ("longueur de requête incorrecte" to true),
-        0x14 to ("réponse trop longue" to false),
+        0x14 to ("réponse trop longue" to false), 0x21 to ("calculateur occupé" to false),
         0x22 to ("conditions non remplies" to false), 0x31 to ("identifiant hors plage" to true),
         0x33 to ("accès sécurisé requis" to false), 0x78 to ("réponse en préparation" to false),
         0x7E to ("service indisponible dans cette session" to false), 0x7F to ("service indisponible dans cette session" to false),

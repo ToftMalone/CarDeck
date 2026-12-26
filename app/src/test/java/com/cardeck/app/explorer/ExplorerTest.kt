@@ -57,6 +57,8 @@ private class FakeCar(private val ecus: Map<String, FakeEcu>, private val broadc
     var fails: (String) -> Boolean = { false }
     /** Boîtier conforme à sa notice : ATFCSM1 refusé (« ? ») tant que l'adresse et les données du contrôle de flux ne sont pas réglées. */
     var strictFlow = true
+    /** Boîtier qui, en réponse rapide, rend la main après la première trame d'un long message. */
+    var cutQuick = false
     private var flowHeader: String? = null
     private var flowData = false
     private var flowCustom = false
@@ -91,8 +93,9 @@ private class FakeCar(private val ecus: Map<String, FakeEcu>, private val broadc
             cmd.startsWith("AT") -> "OK"
             off -> "NO DATA"
             else -> {
-                val req = if (cmd.length % 2 == 1) cmd.dropLast(1) else cmd
-                when (header) {
+                val quick = cmd.length % 2 == 1
+                val req = if (quick) cmd.dropLast(1) else cmd
+                val r = when (header) {
                     "7DF" -> broadcast[req]?.let { if (bare) it else frames("7E8", it) } ?: "NO DATA"
                     "6F1" -> cea?.let { a ->
                         if (req == "3E00") bmwProbes += a
@@ -100,6 +103,7 @@ private class FakeCar(private val ecus: Map<String, FakeEcu>, private val broadc
                     } ?: "NO DATA"
                     else -> ecus[header]?.let { e -> (e.answers[req] ?: e.unknown(req))?.let { if (bare) it else flow(header, e.rx, frames(e.rx, it)) } } ?: "NO DATA"
                 }
+                if (quick && cutQuick) r.substringBefore('\r') else r
             }
         }
         incoming.trySend("$r\r\r>".toByteArray())
@@ -910,23 +914,66 @@ class ExplorerTest {
     @Test fun reponseTardiveNotee(): Unit = runBlocking {
         val dir = Files.createTempDirectory("tardive").toFile()
         val data = kiaData()
-        // La réponse à 22 B002 arrive pendant la demande suivante, une seule fois ; redemandée, elle est lue à temps.
-        var late = false
-        val car = kia { r ->
+        // Réponse longue à 22 B002, plus lente que le délai du boîtier : elle arrive pendant la demande suivante, dont le boîtier
+        // ne rend que la première trame. Seul le délai le plus long permet de la lire.
+        val km = "62 B0 02 E0 00 00 00 AA BB CC 24 07 1E 02"
+        lateinit var car: FakeCar
+        var waiting = false
+        car = kia { r ->
             when {
-                r == "22B003" && !late -> { late = true; "62 B0 02 1E 02" }
-                r == "22B002" && late -> "62 B0 02 1E 02"
+                r == "22B002" -> if (car.sent.last { it.startsWith("ATST") } == "ATSTFF") km else { waiting = true; null }
+                waiting -> { waiting = false; km }
+                else -> null
+            }
+        }
+        car.cutQuick = true
+        val ui = NoUi()
+        val ex = explorer(car, data, dir, ui)
+        assertTrue(ex.prepare())
+        // « Arrêter » dès la fin du combiné : la réponse est déjà là, sans attendre un autre balayage.
+        car.stopAt = "22B0FF1"
+        runCatching { ex.stationary("test", "Picanto") }
+        assertTrue(ui.lines.any { it == "🟡 7C6 22B002 : réponse non lue (réponse arrivée trop tard)" })
+        assertEquals(setOf("7C6:22B002"), data.unread.keys)
+        assertEquals(ExplorerEnd.Done, explorer(car, data, dir, ui).also { assertTrue(it.prepare()) }.stationary("test", "Picanto"))
+        assertTrue("7C6:22B003" !in data.answers)
+        assertEquals(km.replace(" ", ""), data.answers.getValue("7C6:22B002").hex)
+        assertTrue(data.unread.isEmpty())
+        dir.deleteRecursively()
+    }
+
+    @Test fun reponseTardiveLueDansLeMemeBalayage(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("tardive2").toFile()
+        val data = kiaData()
+        lateinit var car: FakeCar
+        var waiting = false
+        car = kia { r ->
+            when {
+                r == "22B002" -> if (car.sent.last { it.startsWith("ATST") } == "ATSTFF") "62 B0 02 1E 02" else { waiting = true; null }
+                waiting -> { waiting = false; "62 B0 02 1E 02" }
                 else -> null
             }
         }
         val ui = NoUi()
-        val ex = explorer(car, data, dir, ui)
-        assertTrue(ex.prepare())
-        ex.stationary("test", "Picanto")
-        assertTrue(ui.lines.any { it == "🟡 7C6 22B002 : réponse non lue (réponse arrivée trop tard)" })
-        assertTrue("7C6:22B003" !in data.answers)
-        assertEquals("62B0021E02", data.answers.getValue("7C6:22B002").hex)
-        assertTrue(data.unread.isEmpty())
+        assertEquals(ExplorerEnd.Done, explorer(car, data, dir, ui).also { assertTrue(it.prepare()) }.stationary("test", "Picanto"))
+        val read = ui.lines.indexOfFirst { it.startsWith("🟢 7C6 22B002") }
+        assertTrue(read in 1 until ui.lines.indexOfFirst { it == "   ✔ 7C6 : 256 testés, 1 réponse(s)" })
+        dir.deleteRecursively()
+    }
+
+    @Test fun calculateurToujoursOccupe(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("sature").toFile()
+        val data = kiaData()
+        val car = kia { r -> if (r.startsWith("22")) "7F 22 21" else null }
+        data.flags["s22:7C6"] = "oui"
+        val ui = NoUi()
+        assertEquals(ExplorerEnd.Partial, explorer(car, data, dir, ui).also { assertTrue(it.prepare()) }.stationary("test", "Picanto"))
+        // Laissé après quelques dizaines de demandes, au lieu d'un jour entier ; reprise au même endroit, sans liste sans fin.
+        assertTrue(ui.lines.any { it == "⚠️ 7C6 est occupé sans arrêt : on passe au suivant (relancez pour reprendre)" })
+        assertEquals(0, data.progress["22:7C6"])
+        assertEquals(0, data.progress["22b0:7C6"])
+        assertTrue("${data.unread.size}", data.unread.keys.count { it.startsWith("7C6:22") } <= 3)
+        assertTrue(car.sent.count { it.startsWith("22") } < 1_500)
         dir.deleteRecursively()
     }
 
@@ -956,6 +1003,7 @@ class ExplorerTest {
         d.answers["71A:22F400"] = Resp("62F4000A", "", "")
         d.answers["7E0:2101"] = Resp("6101102030", "", "")
         d.answers["OBD:010D"] = Resp("410D00", "", "")
+        d.flags["s23:7E0"] = "calculateur occupé"
         d.refusals["7E0:2101"] = "calculateur occupé"; d.refusals["7E0:2102"] = "calculateur occupé"; d.refusals["7E0:2104"] = "conditions non remplies"
         d.format = 1
         d.save(json(dir))
@@ -1015,6 +1063,7 @@ class ExplorerTest {
         assertEquals(8850, data.progress["22:71A"])
         assertNull(data.progress["21:71A"])
         assertEquals(setOf("7E0:2102"), data.unread.keys)
+        assertNull(data.flags["s23:7E0"])
         assertEquals(setOf("7E0:2104"), data.refusals.keys)
         assertNull(data.flags["can29"])
         assertTrue(ui.lines.none { it.startsWith("↩️ Longues") })
@@ -1139,7 +1188,7 @@ class ExplorerTest {
             "⚠️ Étape inachevée : le boîtier n'arrive pas à la terminer (relancez pour réessayer)", "⚠️ Le boîtier a perdu ses réglages : remise à zéro du boîtier",
             "⚠️ Écriture BLE sans réponse : remise à zéro du boîtier",
             "7C6 : muet aux demandes de codes défaut", "7C6 : muet aux demandes 22 xxxx d'essai, pas de balayage complet",
-            "7C6 : aucune réponse", "7C6 : réponse non lue",
+            "7C6 : aucune réponse", "7C6 : réponse non lue", "⚠️ 7C6 est occupé sans arrêt : on passe au suivant (relancez pour reprendre)",
             com.cardeck.app.screens.clusterText(scan), com.cardeck.app.screens.clusterText(ExplorerData.ScanB0("7C6", 256, 2, 1)),
             com.cardeck.app.screens.clusterText(ExplorerData.ScanB0("7C6", 100, 2, 0)), com.cardeck.app.screens.clusterText(ExplorerData.ScanB0("7C6", 100, 2, 1)),
             "Si vous ne cherchiez que le combiné, vous pouvez arrêter maintenant.",
