@@ -732,7 +732,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         withContext(kotlinx.coroutines.NonCancellable) {
                             e.trace = null
                             e.readOnly = wasReadOnly
-                            runCatching { e.reset() }
+                            runCatching { e.reset(search = false) }
                         }
                     }
                 }

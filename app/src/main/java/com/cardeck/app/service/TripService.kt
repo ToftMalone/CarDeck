@@ -444,8 +444,8 @@ class TripService : Service() {
     private fun endTrip() {
         val r = recorder ?: return
         finishing = r
-        // Fin réelle du trajet : [TripWatch.endedAt] (moteur coupé, calculateur muet ou liaison perdue), avant la remise à zéro.
-        r.finish { saved, km ->
+        // Fin réelle : moteur coupé, calculateur muet ou liaison perdue, souvent bien avant d'en être sûr.
+        r.finish(watch.endedAt ?: System.currentTimeMillis()) { saved, km ->
             lastNote.value = if (saved) "Dernier trajet enregistré · ${fr(km, 1)} km" else "Dernier trajet trop court (moins de 200 m) : non enregistré"
         }
         recorder = null

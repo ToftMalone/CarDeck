@@ -171,6 +171,7 @@ object Updater {
      * ceux d'un fichier APK que si l'ancien drapeau est demandé : avec le nouveau seul, l'APK paraît sans signature et toute mise
      * à jour est refusée. Demandés ensemble, les deux remplissent aussi signingInfo (Android 9 et plus), comparé en premier.
      */
+    @android.annotation.SuppressLint("InlinedApi")
     @Suppress("DEPRECATION")
     internal fun signerFlags(sdk: Int): Int =
         if (sdk >= 28) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES else PackageManager.GET_SIGNATURES
@@ -189,11 +190,12 @@ object Updater {
 
     @Suppress("DEPRECATION")
     private fun signers(p: PackageInfo): Signers {
-        val s = if (Build.VERSION.SDK_INT >= 28) p.signingInfo else null
+        if (Build.VERSION.SDK_INT >= 28) p.signingInfo?.let { s ->
+            val now = prints(s.apkContentsSigners)
+            return Signers(now, if (s.hasMultipleSigners()) now else prints(s.signingCertificateHistory) + now, s.hasMultipleSigners())
+        }
         // Avant Android 9 : pas d'historique, seulement les certificats. Aucun certificat lu : ensemble vide, toujours refusé.
-        if (s == null) return Signers(prints(p.signatures))
-        val now = prints(s.apkContentsSigners)
-        return Signers(now, if (s.hasMultipleSigners()) now else prints(s.signingCertificateHistory) + now, s.hasMultipleSigners())
+        return Signers(prints(p.signatures))
     }
 
     /**
