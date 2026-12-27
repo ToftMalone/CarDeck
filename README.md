@@ -38,7 +38,8 @@ each at its own pace.
 |---|---|
 | ⚡ **Every round** | Speed, RPM, engine load, ignition advance, manifold pressure, air flow, throttle, barometric pressure |
 | 🔁 **1 round in 3** | Absolute load; demanded, actual and friction torque; coolant, intake and manifold surface temperatures; relative throttle, B, C and commanded; short and long term fuel trims (banks 1 and 2); commanded air-fuel ratio; fuel and fuel rail pressures; injection timing; fuel rate; fuel per cylinder; oxygen sensors; EVAP purge |
-| 🐢 **1 round in 6** | Fuel level (in % and estimated litres), ethanol content, outside temperature, odometer, engine run time, distance with the warning light on, oil temperature |
+| 🐢 **1 round in 6** | Fuel level, ethanol content, outside temperature, odometer, engine run time, distance with the warning light on, oil temperature |
+| 👂 **Once a minute** | What CarDeck can only get by listening to the CAN bus: odometer, fuel level (% and estimated litres) and outside temperature on the Swift Sport, outside temperature on the Picanto. While it listens, nothing else can be read |
 
 Only these values are read, and only if your car provides them. Instant fuel consumption, manifold pressure in bar, and a trip's fuel
 consumption and cost are **calculated** from these measurements. A diesel runs with a lot of excess air, so its air flow alone says

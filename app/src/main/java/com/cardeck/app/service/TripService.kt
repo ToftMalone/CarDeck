@@ -220,6 +220,7 @@ class TripService : Service() {
     /** Début et fin des trajets, d'après ce que répond la voiture. */
     private val watch = TripWatch()
     private val idle = IdleTimer(IDLE_MS)
+    private val busRhythm = BusRhythm()
 
     /** Véhicule du trajet en cours. */
     private var tripVehicle: Long? = null
@@ -254,7 +255,7 @@ class TripService : Service() {
         if (obd.ecu.value == EcuState.Searching) status("${v.nickname} · recherche du calculateur…")
         var cut = false
         val ok = obd.poll { e -> e.contact(search) { (obd.wanted || obd.pairing || cardeck.repo.active?.id != v.id).also { if (it) cut = true } } }
-        if (ok == true) { answering = true; return true }
+        if (ok == true) { answering = true; busRhythm.reset(); return true }
         if (ok == null) {
             if (obd.users.value.isNotEmpty()) return false
             if (recorder != null) linkLost()
@@ -339,7 +340,7 @@ class TripService : Service() {
      * Les données moteur de [HOT_IDS] sont relues à chaque tour, et entre chaque paquet de 4 requêtes.
      * Les données du modèle qui changent vite (consommation) sont lues une fois par tour.
      * Les autres sont réparties sur 3 tours (chacune est lue un tour sur 3) ; les données lentes (compteurs,
-     * kilométrage, huile, carburant…) sur 6 tours : elles ne bougent presque pas et certaines coûtent jusqu'à 1,2 s.
+     * huile, carburant…) sur 6 tours : elles ne bougent presque pas. Celles qui demandent d'écouter le bus, une fois par minute.
      */
     private suspend fun readEverything(v: com.cardeck.app.data.VehicleProfile, cycle: Int) {
         val obd = cardeck.obd
@@ -351,23 +352,35 @@ class TripService : Service() {
         val all = v.template.readable(sup)
         val hot = all.filter { it.id in HOT_IDS && it.can == null && it.header == null }
         val (often, others) = all.filter { it !in hot }.partition { it.often }
-        val (slow, normal) = others.partition { it.slow }
+        val (lazy, normal) = others.partition { it.slow }
+        // Écoute du bus : une fois par minute, à part des tours (voir [BusRhythm]).
+        val (listened, slow) = lazy.partition { it.can != null }
         fun share(defs: List<com.cardeck.app.data.PidDef>, turns: Int) =
             defs.groupBy { it.request to it.header }.values.chunked(4).filterIndexed { i, _ -> i % turns == cycle % turns }
         val chunks = share(often, 1) + share(normal, 3) + share(slow, 6)
 
         // Lit un paquet, le publie et l'enregistre ; false si la liaison est perdue (le tour s'arrête).
-        suspend fun read(defs: List<com.cardeck.app.data.PidDef>): Boolean {
+        suspend fun read(defs: List<com.cardeck.app.data.PidDef>, onGot: (String) -> Unit = {}): Boolean {
             // Boîtier demandé par un diagnostic, l'explorateur ou le terminal, ou autre véhicule choisi : le tour s'arrête là.
             if (sleeping || obd.pairing || obd.users.value.isNotEmpty() || cardeck.repo.active?.id != v.id) return false
             if (defs.isEmpty()) return true
             val now = System.currentTimeMillis()
             val values = obd.poll { e -> e.readAll(defs) } ?: return false
+            values.forEach { onGot(it.first) }
             obd.publish(values)
             recorder?.addSamples(now, values)
             // Régime relu dans la voie rapide : le trajet s'arrête dès que le moteur est coupé, sans attendre la fin du tour.
             val rpm = values.firstOrNull { it.first == "std0C" }?.second
             if (rpm != null) onEngine(v.id, rpm, values.firstOrNull { it.first == "std0D" }?.second?.toInt())
+            return true
+        }
+
+        suspend fun listen(defs: List<com.cardeck.app.data.PidDef>): Boolean {
+            val due = defs.filter { busRhythm.due(it.id, SystemClock.elapsedRealtime()) }
+            if (due.isEmpty()) return true
+            val got = HashSet<String>()
+            if (!read(due) { got += it }) return false
+            busRhythm.done(due.map { it.id }, got, SystemClock.elapsedRealtime())
             return true
         }
 
@@ -380,7 +393,8 @@ class TripService : Service() {
                 // jamais pendant un chrono.
                 if (cycle % 4 == 0 && !obd.perfBusy) {
                     val cond = all.filter { it.id in setOf("std46", "std0F", "std33") }
-                    if (!read(cond)) return
+                    val (heard, asked) = cond.partition { it.can != null }
+                    if (!read(asked) || !listen(heard)) return
                 }
                 val end = System.currentTimeMillis() + 1500
                 var k = 0
@@ -393,11 +407,13 @@ class TripService : Service() {
             if (!read(chunk.flatten())) return
             if (!read(hot)) return
         }
+        listen(listened)
     }
 
     private fun startTrip(vehicleId: Long) {
         if (!withLocation && Perms.locationOk(this)) goForeground("Trajet en cours")
         watch.reset()
+        busRhythm.reset() // chaque trajet a ces données dès son départ
         tripVehicle = vehicleId
         recorder = TripRecorder(this, cardeck.repo, vehicleId).also { it.begin() }
         recording = true

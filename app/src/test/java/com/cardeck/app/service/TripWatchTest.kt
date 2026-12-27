@@ -90,6 +90,23 @@ class TripWatchTest {
         assertNull(w.endedAt)
     }
 
+    @Test fun ecouteDuBusUneFoisParMinute() {
+        val b = BusRhythm()
+        val ids = listOf("km", "essence")
+        assertTrue(ids.all { b.due(it, 5_000) })
+        b.done(ids, setOf("km"), 7_000)
+        assertFalse(b.due("km", 66_999))
+        assertTrue(b.due("km", 67_000))
+        // Donnée manquée : un seul essai rapproché, puis le rythme normal.
+        assertTrue(b.due("essence", 17_000))
+        b.done(listOf("essence"), emptySet(), 19_000)
+        assertFalse(b.due("essence", 78_999))
+        assertTrue(b.due("essence", 79_000))
+        // Nouveau trajet : tout est relu.
+        b.reset()
+        assertTrue(ids.all { b.due(it, 20_000) })
+    }
+
     @Test fun rechercheDeProtocoleEspacee() {
         val inconnu = ContactPlan(known = false, start = 0)
         assertTrue(inconnu.search(0))

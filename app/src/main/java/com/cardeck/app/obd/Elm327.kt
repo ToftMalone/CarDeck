@@ -355,21 +355,26 @@ class Elm327(private val t: ObdTransport) {
      */
     private suspend fun readBus(defs: List<com.cardeck.app.data.PidDef>): List<Pair<String, Double>> {
         val byId = defs.groupBy { it.can!! }
-        val frames = monitor(busGroups(byId.keys).map { g -> g to g.maxOf { id -> byId.getValue(id).maxOf { it.window } } })
+        fun value(p: com.cardeck.app.data.PidDef, d: IntArray): Double? =
+            if (d.size < p.size) null else runCatching { p.decode(d) }.getOrNull()?.takeIf { !it.isNaN() }
+        val frames = monitor(busGroups(byId.keys).map { g -> g to g.maxOf { id -> byId.getValue(id).maxOf { it.window } } }) { ids, seen ->
+            // Tout est reçu : inutile d'écouter jusqu'au bout (sauf pour un maximum, cherché sur toute la durée).
+            ids.all { id -> byId.getValue(id).all { p -> !p.peak && seen[id].orEmpty().any { value(p, it) != null } } }
+        }
         return defs.mapNotNull { p ->
-            val seen = frames[p.can!!].orEmpty().filter { it.size >= p.size }
-            if (seen.isEmpty()) return@mapNotNull null
-            val v = if (p.peak) seen.mapNotNull { runCatching { p.decode(it) }.getOrNull() }.maxOrNull()
-            else runCatching { p.decode(seen.last()) }.getOrNull()
-            v?.takeIf { !it.isNaN() }?.let { p.id to it }
+            val seen = frames[p.can!!].orEmpty().mapNotNull { value(p, it) }
+            (if (p.peak) seen.maxOrNull() else seen.lastOrNull())?.let { p.id to it }
         }
     }
 
     /**
      * Écoute du bus : pour chaque groupe (identifiants, durée en ms), filtre ATCF/ATCM puis ATMA, arrêt par un caractère.
      * L'adaptateur ne répond à aucune requête pendant l'écoute ; il est remis en mode requête à la fin.
+     * [enough] : l'écoute d'un groupe s'arrête plus tôt si les trames déjà reçues suffisent.
      */
-    suspend fun monitor(groups: List<Pair<List<Int>, Long>>): Map<Int, List<IntArray>> {
+    suspend fun monitor(
+        groups: List<Pair<List<Int>, Long>>, enough: ((List<Int>, Map<Int, List<IntArray>>) -> Boolean)? = null,
+    ): Map<Int, List<IntArray>> {
         val out = HashMap<Int, MutableList<IntArray>>()
         if (groups.isEmpty()) return out
         raw("ATH1"); raw("ATCAF0"); raw("ATCRA")
@@ -378,15 +383,9 @@ class Elm327(private val t: ObdTransport) {
                 val m = busMask(ids)
                 raw("ATCF%03X".format(ids[0] and m))
                 raw("ATCM%03X".format(m))
-                val text = listen(ms)
-                for (line in text.replace('\r', '\n').lines()) {
-                    val parts = line.trim().split(Regex("\\s+"))
-                    if (parts.size < 2 || parts[0].length != 3) continue
-                    val id = parts[0].toIntOrNull(16) ?: continue
-                    if (id !in ids) continue
-                    val data = parts.drop(1).mapNotNull { if (it.length == 2) it.toIntOrNull(16) else null }
-                    if (data.isNotEmpty()) out.getOrPut(id) { mutableListOf() } += data.toIntArray()
-                }
+                // Dernière ligne écartée tant que l'écoute dure : sa trame n'est peut-être pas arrivée en entier.
+                val text = listen(ms, enough?.let { f -> { sb -> f(ids, busFrames(sb.substring(0, sb.lastIndexOf("\r") + 1), ids)) } })
+                for ((id, list) in busFrames(text, ids)) out.getOrPut(id) { mutableListOf() } += list
             }
         } finally {
             // Même si l'écoute est annulée (explorateur arrêté, service coupé) : le boîtier doit revenir en mode requête.
@@ -395,8 +394,22 @@ class Elm327(private val t: ObdTransport) {
         return out
     }
 
-    /** ATMA pendant [ms], puis un espace pour l'arrêter (jamais un retour chariot seul : il répète la commande). */
-    private suspend fun listen(ms: Long): String {
+    /** Trames des identifiants [ids] dans le texte d'une écoute. */
+    private fun busFrames(text: String, ids: List<Int>): Map<Int, List<IntArray>> {
+        val out = HashMap<Int, MutableList<IntArray>>()
+        for (line in text.replace('\r', '\n').lines()) {
+            val parts = line.trim().split(Regex("\\s+"))
+            if (parts.size < 2 || parts[0].length != 3) continue
+            val id = parts[0].toIntOrNull(16) ?: continue
+            if (id !in ids) continue
+            val data = parts.drop(1).mapNotNull { if (it.length == 2) it.toIntOrNull(16) else null }
+            if (data.isNotEmpty()) out.getOrPut(id) { mutableListOf() } += data.toIntArray()
+        }
+        return out
+    }
+
+    /** ATMA pendant [ms] au plus ([enough] : arrêt anticipé), puis un espace pour l'arrêter (jamais un retour chariot seul : il répète la commande). */
+    private suspend fun listen(ms: Long, enough: ((StringBuilder) -> Boolean)? = null): String {
         if (!allowed("ATMA")) return ""
         ready("ATMA")
         val sb = StringBuilder()
@@ -407,6 +420,7 @@ class Elm327(private val t: ObdTransport) {
                     val chunk = t.incoming.receiveCatching().getOrNull() ?: throw IOException("Connexion au boîtier perdue")
                     sb.append(String(chunk, Charsets.US_ASCII))
                     if (sb.length > MAX_LISTEN) break // écoute assez longue : la suite est ignorée
+                    if (enough?.invoke(sb) == true) break
                 }
             }
         } finally {

@@ -238,4 +238,48 @@ class ContactTest {
         assertFalse(e.clearDtcs())
         assertTrue("04" !in bus.sent)
     }
+
+    /** Boîtier en écoute (ATMA) : chaque trame de [frames] arrive après son délai, jusqu'à l'espace qui arrête l'écoute. */
+    private class BoitierEcoute(private val scope: kotlinx.coroutines.CoroutineScope, private val frames: List<Pair<Long, String>>) : ObdTransport {
+        override val incoming = kotlinx.coroutines.channels.Channel<ByteArray>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        private var job: kotlinx.coroutines.Job? = null
+        val sent = mutableListOf<String>()
+        override suspend fun open() {}
+        override fun close() {}
+        private fun say(s: String) { incoming.trySend(s.toByteArray()) }
+        override suspend fun send(data: ByteArray) {
+            if (job?.isActive == true) { job?.cancel(); say("STOPPED\r\r>"); return }
+            val c = String(data).trim()
+            sent += c
+            if (c == "ATMA") job = scope.launch { for ((ms, f) in frames) { delay(ms); say(f) }; delay(600_000) }
+            else say(when (c) { "ATZ" -> "ELM327 v2.2"; "ATDPN" -> "6"; "0100", "01001" -> "41 00 BE 3F A8 13"; else -> "OK" } + "\r\r>")
+        }
+    }
+
+    @Test fun ecouteArreteeDesQueLaValeurEstRecue() {
+        val odo = com.cardeck.app.data.SWIFT_SPORT_ZC33S.pids.filter { it.id == "swift_odo" }
+        fun listen(vararg frames: Pair<Long, String>): Pair<Double?, Long> {
+            val t = TempsVirtuel()
+            var out: Pair<Double?, Long> = null to 0L
+            t.run {
+                val bus = BoitierEcoute(this, frames.toList())
+                val e = Elm327(bus)
+                e.init()
+                assertTrue(e.contact(search = false))
+                val before = t.now
+                val v = e.readAll(odo).toMap()["swift_odo"]
+                assertEquals("ATH0", bus.sent.last())
+                out = v to t.now - before
+            }
+            return out
+        }
+        // 71701 km, trame arrivée en deux morceaux : jamais lue à moitié, et rien n'est attendu ensuite.
+        val (km, ms) = listen(300L to "460 01 18 ", 50L to "15 00 00\r")
+        assertEquals(71_701.0, km!!, 0.0)
+        assertTrue("$ms ms", ms in 350..500)
+        // Rien reçu : l'écoute va au bout.
+        val (none, all) = listen()
+        assertNull(none)
+        assertTrue("$all ms", all >= 1_200)
+    }
 }
