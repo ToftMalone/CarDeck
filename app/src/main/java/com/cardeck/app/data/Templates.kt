@@ -25,6 +25,8 @@ data class PidDef(
     val max: Double = 100.0,
     /** Lu moins souvent (valeur qui varie peu). */
     val slow: Boolean = false,
+    /** Lue seulement toutes les [every] minutes, sur toutes les voitures (0 = à chaque tour prévu). */
+    val every: Int = 0,
     /** Nombre minimal d'octets de données attendus (réponse trop courte ignorée). */
     val size: Int = 1,
     /** Catégorie d'affichage (tableau de bord, historique des trajets). */
@@ -45,6 +47,14 @@ data class PidDef(
 ) {
     /** Valeur mise en forme pour l'affichage (état en clair ou nombre à la française), sans l'unité. */
     fun text(v: Double): String = states?.getOrNull(v.toInt()) ?: fr(v, decimals)
+
+    companion object {
+        /** Kilométrage : lu chaque minute. */
+        const val ODOMETER_MIN = 1
+
+        /** Niveau de carburant et température extérieure : toutes les 5 minutes. */
+        const val LEVEL_MIN = 5
+    }
 }
 
 /**
@@ -95,10 +105,10 @@ private fun u16(d: IntArray, i: Int) = (d[i] * 256 + d[i + 1]).toDouble()
 private fun bus(
     id: String, label: String, unit: String, icon: ImageVector, can: Int, category: String, size: Int, window: Long,
     min: Double = 0.0, max: Double = 1.0, decimals: Int = 0, slow: Boolean = false, states: List<String>? = null, peak: Boolean = false,
-    decode: (IntArray) -> Double,
+    every: Int = 0, decode: (IntArray) -> Double,
 ) = PidDef(
     id, label, unit, icon, request = "", decimals = decimals, min = min, max = max, slow = slow, size = size,
-    category = category, can = can, window = window, states = states, peak = peak, decode = decode,
+    category = category, can = can, window = window, states = states, peak = peak, every = every, decode = decode,
 )
 
 private const val COUNTERS = "Compteurs"
@@ -109,10 +119,10 @@ private const val COUNTERS = "Compteurs"
  */
 private val SWIFT_BUS = listOf(
     // Carburant : octet 5 de 0x3B9 (lissé), 240 = plein ≈ 37 L. L'octet 4 (flotteur brut) n'est jamais utilisé.
-    bus("std2F", "Carburant", "%", Icons.Rounded.LocalGasStation, 0x3B9, "Carburant", 6, 200, max = 100.0, slow = true) { (it[5] / 240.0 * 100).coerceAtMost(100.0) },
-    bus("swift_fuel_l", "Carburant (litres, estimé)", "L", Icons.Rounded.LocalGasStation, 0x3B9, "Carburant", 6, 200, max = 37.0, decimals = 1, slow = true) { it[5] / 6.5 },
-    bus("std46", "Temp. extérieure", "°C", Icons.Rounded.Thermostat, 0x3BA, "Températures", 1, 200, min = -20.0, max = 50.0, slow = true) { it[0] / 2.0 - 40 },
-    bus("swift_odo", "Kilométrage", "km", Icons.Rounded.Speed, 0x460, COUNTERS, 3, 1200, max = 300_000.0, slow = true) { it[0] * 65536.0 + it[1] * 256 + it[2] },
+    bus("std2F", "Carburant", "%", Icons.Rounded.LocalGasStation, 0x3B9, "Carburant", 6, 200, max = 100.0, slow = true, every = PidDef.LEVEL_MIN) { (it[5] / 240.0 * 100).coerceAtMost(100.0) },
+    bus("swift_fuel_l", "Carburant (litres, estimé)", "L", Icons.Rounded.LocalGasStation, 0x3B9, "Carburant", 6, 200, max = 37.0, decimals = 1, slow = true, every = PidDef.LEVEL_MIN) { it[5] / 6.5 },
+    bus("std46", "Temp. extérieure", "°C", Icons.Rounded.Thermostat, 0x3BA, "Températures", 1, 200, min = -20.0, max = 50.0, slow = true, every = PidDef.LEVEL_MIN) { it[0] / 2.0 - 40 },
+    bus("swift_odo", "Kilométrage", "km", Icons.Rounded.Speed, 0x460, COUNTERS, 3, 1200, max = 300_000.0, slow = true, every = PidDef.ODOMETER_MIN) { it[0] * 65536.0 + it[1] * 256 + it[2] },
 )
 
 val SWIFT_SPORT_ZC33S = VehicleTemplate(
@@ -143,7 +153,7 @@ val SWIFT_SPORT_ZC33S = VehicleTemplate(
 private val PICANTO_PIDS = listOf(
     // Trame de la climatisation, ~100/s. Octet 3 = valeur filtrée (l'octet 4, sonde brute, chauffe à l'arrêt) ; octet 7 = OU
     // exclusif des autres : une trame abîmée est ignorée. Remplace le PID 01 46, bloqué à 3 °C sur cette voiture.
-    bus("std46", "Temp. extérieure", "°C", Icons.Rounded.Thermostat, 0x350, StdPids.TEMPS, 8, 60, min = -20.0, max = 50.0, slow = true) { d ->
+    bus("std46", "Temp. extérieure", "°C", Icons.Rounded.Thermostat, 0x350, StdPids.TEMPS, 8, 60, min = -20.0, max = 50.0, slow = true, every = PidDef.LEVEL_MIN) { d ->
         if (d.size == 8 && d.reduce { a, b -> a xor b } == 0) d[3] / 2.0 - 40 else Double.NaN
     },
     // Débit injecté (octets 1-2, poids faible en premier), ~100/s : 0 en coupure d'injection. Échelle vérifiée à ±20 % seulement.

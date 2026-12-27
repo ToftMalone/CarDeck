@@ -90,24 +90,39 @@ class TripWatchTest {
         assertNull(w.endedAt)
     }
 
-    @Test fun rythmeDeLEcouteDuBus() {
-        val b = BusRhythm()
-        val ids = listOf("swift_odo", "std2F", "std46")
-        assertTrue(ids.all { b.due(it, 5_000) })
-        b.done(ids, setOf("swift_odo", "std2F"), 7_000)
-        // Kilométrage : chaque minute. Carburant : toutes les 5 minutes.
-        assertFalse(b.due("swift_odo", 7_000 + min - 1))
-        assertTrue(b.due("swift_odo", 7_000 + min))
-        assertFalse(b.due("std2F", 7_000 + 5 * min - 1))
-        assertTrue(b.due("std2F", 7_000 + 5 * min))
+    @Test fun rythmeDesDonneesRares() {
+        val r = RareRhythm()
+        val ids = listOf("km", "essence", "dehors")
+        assertTrue(ids.all { r.due(it, 5_000) })
+        r.done("km", 1, true, 7_000)
+        r.done("essence", 5, true, 7_000)
+        r.done("dehors", 5, false, 7_000)
+        assertFalse(r.due("km", 7_000 + min - 1))
+        assertTrue(r.due("km", 7_000 + min))
+        assertFalse(r.due("essence", 7_000 + 5 * min - 1))
+        assertTrue(r.due("essence", 7_000 + 5 * min))
         // Donnée manquée : un seul essai rapproché, puis le rythme normal.
-        assertTrue(b.due("std46", 17_000))
-        b.done(listOf("std46"), emptySet(), 19_000)
-        assertFalse(b.due("std46", 19_000 + 5 * min - 1))
-        assertTrue(b.due("std46", 19_000 + 5 * min))
+        assertTrue(r.due("dehors", 17_000))
+        r.done("dehors", 5, false, 19_000)
+        assertFalse(r.due("dehors", 19_000 + 5 * min - 1))
+        assertTrue(r.due("dehors", 19_000 + 5 * min))
         // Nouveau trajet : tout est relu.
-        b.reset()
-        assertTrue(ids.all { b.due(it, 20_000) })
+        r.reset()
+        assertTrue(ids.all { r.due(it, 20_000) })
+    }
+
+    @Test fun memeRythmeSurToutesLesVoitures() {
+        val all = com.cardeck.app.data.StdPids.all + com.cardeck.app.data.DEDICATED.flatMap { it.pids }
+        for (p in all) {
+            val expected = when {
+                p.label == "Kilométrage" -> 1
+                p.label in setOf("Carburant", "Carburant (litres, estimé)", "Temp. extérieure") -> 5
+                else -> 0
+            }
+            assertEquals(p.id + " " + p.label, expected, p.every)
+            if (p.every > 0) assertTrue(p.id, p.slow)
+        }
+        assertTrue(all.map { it.id }.containsAll(listOf("stdA6", "std2F", "std46", "swift_odo")))
     }
 
     @Test fun rechercheDeProtocoleEspacee() {

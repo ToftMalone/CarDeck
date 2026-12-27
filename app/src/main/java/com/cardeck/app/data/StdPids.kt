@@ -36,10 +36,10 @@ object StdPids {
 
     private fun p(
         pid: Int, label: String, unit: String, icon: ImageVector, category: String, min: Double, max: Double,
-        decimals: Int = 0, slow: Boolean = false, size: Int = 1, suffix: String = "", decode: (IntArray) -> Double,
+        decimals: Int = 0, slow: Boolean = false, size: Int = 1, suffix: String = "", every: Int = 0, decode: (IntArray) -> Double,
     ) = PidDef(
         id = "std%02X".format(pid) + suffix, label = label, unit = unit, icon = icon, request = "01%02X".format(pid),
-        decimals = decimals, min = min, max = max, slow = slow, size = size, category = category, decode = decode,
+        decimals = decimals, min = min, max = max, slow = slow, size = size, category = category, every = every, decode = decode,
     )
 
     /** Grandeurs affichées en grandes jauges (si le véhicule les supporte). */
@@ -47,7 +47,7 @@ object StdPids {
         p(0x0C, "Régime", "tr/min", Icons.Rounded.Cyclone, ENGINE, 0.0, 7000.0, size = 2) { u16(it) / 4 },
         p(0x0D, "Vitesse", "km/h", Icons.Rounded.Speed, VEHICLE, 0.0, 220.0) { it[0].toDouble() },
         p(0x05, "Temp. liquide", "°C", Icons.Rounded.DeviceThermostat, TEMPS, 40.0, 130.0) { it[0] - 40.0 },
-        p(0x2F, "Carburant", "%", Icons.Rounded.LocalGasStation, FUEL, 0.0, 100.0, slow = true) { pct(it[0]) },
+        p(0x2F, "Carburant", "%", Icons.Rounded.LocalGasStation, FUEL, 0.0, 100.0, slow = true, every = PidDef.LEVEL_MIN) { pct(it[0]) },
     )
 
     private val o2Narrow: List<PidDef> = (0..7).flatMap { n ->
@@ -88,14 +88,14 @@ object StdPids {
         p(0x62, "Couple réel", "%", Icons.Rounded.Cyclone, ENGINE, -125.0, 130.0) { it[0] - 125.0 },
         p(0x8E, "Couple de frottement", "%", Icons.Rounded.Cyclone, ENGINE, -125.0, 130.0) { it[0] - 125.0 },
         p(0x1F, "Durée moteur tournant", "min", Icons.Rounded.Timer, ENGINE, 0.0, 120.0, slow = true, size = 2) { u16(it) / 60 },
-        p(0xA6, "Kilométrage", "km", Icons.Rounded.Route, VEHICLE, 0.0, 300000.0, decimals = 1, slow = true, size = 4) {
+        p(0xA6, "Kilométrage", "km", Icons.Rounded.Route, VEHICLE, 0.0, 300000.0, decimals = 1, slow = true, every = PidDef.ODOMETER_MIN, size = 4) {
             (it[0].toLong() shl 24 or (it[1].toLong() shl 16) or (it[2].toLong() shl 8) or it[3].toLong()) / 10.0
         },
         p(0x21, "Distance voyant allumé", "km", Icons.Rounded.Route, VEHICLE, 0.0, 1000.0, slow = true, size = 2) { u16(it) },
         p(0x0F, "Temp. admission", "°C", Icons.Rounded.Thermostat, TEMPS, -10.0, 80.0) { it[0] - 40.0 },
         p(0x5C, "Temp. huile", "°C", Icons.Rounded.DeviceThermostat, TEMPS, 20.0, 150.0, slow = true) { it[0] - 40.0 },
         p(0x84, "Temp. surface collecteur", "°C", Icons.Rounded.Thermostat, TEMPS, 0.0, 150.0) { it[0] - 40.0 },
-        p(0x46, "Temp. extérieure", "°C", Icons.Rounded.Thermostat, TEMPS, -20.0, 50.0, slow = true) { it[0] - 40.0 },
+        p(0x46, "Temp. extérieure", "°C", Icons.Rounded.Thermostat, TEMPS, -20.0, 50.0, slow = true, every = PidDef.LEVEL_MIN) { it[0] - 40.0 },
         p(0x11, "Papillon", "%", Icons.Rounded.Tune, INTAKE, 0.0, 100.0) { pct(it[0]) },
         p(0x45, "Papillon relatif", "%", Icons.Rounded.Tune, INTAKE, 0.0, 100.0) { pct(it[0]) },
         p(0x47, "Papillon B", "%", Icons.Rounded.Tune, INTAKE, 0.0, 100.0) { pct(it[0]) },

@@ -112,31 +112,27 @@ internal class ContactPlan(private val known: Boolean, start: Long) {
 }
 
 /**
- * Données lentes lues en écoutant le bus : le kilométrage chaque minute, le carburant et la température extérieure toutes les
- * 5 minutes. Pendant cette écoute, jusqu'à 2 s, le boîtier ne répond à aucune question et le régime, la vitesse ou la pression ne sont pas relevés.
+ * Rythme des données lues toutes les quelques minutes, sur toutes les voitures ([PidDef.every][com.cardeck.app.data.PidDef.every]) :
+ * kilométrage, carburant, température extérieure. Sur certaines, il faut écouter le bus CAN : pendant ce temps, jusqu'à 2 s,
+ * le boîtier ne répond à aucune question et le régime, la vitesse ou la pression ne sont pas relevés.
  */
-internal class BusRhythm {
+internal class RareRhythm {
     private val next = HashMap<String, Long>()
     private val missed = HashSet<String>()
 
     fun due(id: String, now: Long): Boolean = now >= (next[id] ?: now)
 
-    /** [asked] viennent d'être écoutées, [got] ont été reçues. Une donnée manquée est retentée une fois plus tôt. */
-    fun done(asked: List<String>, got: Set<String>, now: Long) {
-        for (id in asked) {
-            val again = id !in got && missed.add(id)
-            if (!again) missed -= id
-            next[id] = now + if (again) RETRY_MS else if (id in EACH_MINUTE) MINUTE_MS else PERIOD_MS
-        }
+    /** Donnée [id], prévue toutes les [every] minutes, qui vient d'être demandée. Si elle manque, elle est retentée une fois plus tôt. */
+    fun done(id: String, every: Int, received: Boolean, now: Long) {
+        val again = !received && missed.add(id)
+        if (!again) missed -= id
+        next[id] = now + if (again) RETRY_MS else every * 60_000L
     }
 
     /** Voiture retrouvée ou trajet commencé : tout est relu aussitôt. */
     fun reset() { next.clear(); missed.clear() }
 
     companion object {
-        const val PERIOD_MS = 5 * 60_000L
-        const val MINUTE_MS = 60_000L
-        private val EACH_MINUTE = setOf("swift_odo")
         const val RETRY_MS = 10_000L
     }
 }

@@ -166,6 +166,7 @@ class TripService : Service() {
             }
             if (adapter == null || obd.pairing) {
                 endTrip()
+                answering = false // liaison refaite par l'appairage : valeurs effacées, tout est à relire
                 // Véhicule sans boîtier : la liaison de l'autre voiture ne reste pas ouverte sous son nom.
                 if (adapter == null && obd.state.value != ObdState.Idle) obd.disconnect { !obd.pairing }
                 status(if (adapter == null) "Aucun boîtier associé à ${v.nickname}" else "Appairage en cours…")
@@ -220,7 +221,7 @@ class TripService : Service() {
     /** Début et fin des trajets, d'après ce que répond la voiture. */
     private val watch = TripWatch()
     private val idle = IdleTimer(IDLE_MS)
-    private val busRhythm = BusRhythm()
+    private val rareRhythm = RareRhythm()
 
     /** Véhicule du trajet en cours. */
     private var tripVehicle: Long? = null
@@ -255,7 +256,7 @@ class TripService : Service() {
         if (obd.ecu.value == EcuState.Searching) status("${v.nickname} · recherche du calculateur…")
         var cut = false
         val ok = obd.poll { e -> e.contact(search) { (obd.wanted || obd.pairing || cardeck.repo.active?.id != v.id).also { if (it) cut = true } } }
-        if (ok == true) { answering = true; busRhythm.reset(); return true }
+        if (ok == true) { answering = true; rareRhythm.reset(); return true }
         if (ok == null) {
             if (obd.users.value.isNotEmpty()) return false
             if (recorder != null) linkLost()
@@ -340,7 +341,7 @@ class TripService : Service() {
      * Les données moteur de [HOT_IDS] sont relues à chaque tour, et entre chaque paquet de 4 requêtes.
      * Les données du modèle qui changent vite (consommation) sont lues une fois par tour.
      * Les autres sont réparties sur 3 tours (chacune est lue un tour sur 3) ; les données lentes (compteurs,
-     * huile, carburant…) sur 6 tours : elles ne bougent presque pas. Celles qui demandent d'écouter le bus : voir [BusRhythm].
+     * huile…) sur 6 tours : elles ne bougent presque pas. Kilométrage, carburant et température extérieure : voir [RareRhythm].
      */
     private suspend fun readEverything(v: com.cardeck.app.data.VehicleProfile, cycle: Int) {
         val obd = cardeck.obd
@@ -353,8 +354,8 @@ class TripService : Service() {
         val hot = all.filter { it.id in HOT_IDS && it.can == null && it.header == null }
         val (often, others) = all.filter { it !in hot }.partition { it.often }
         val (lazy, normal) = others.partition { it.slow }
-        // Écoute du bus : toutes les 1 à 5 minutes, à part des tours (voir [BusRhythm]).
-        val (listened, slow) = lazy.partition { it.can != null }
+        // Lues toutes les 1 à 5 minutes, à part des tours (voir [RareRhythm]).
+        val (rare, slow) = lazy.partition { it.every > 0 }
         fun share(defs: List<com.cardeck.app.data.PidDef>, turns: Int) =
             defs.groupBy { it.request to it.header }.values.chunked(4).filterIndexed { i, _ -> i % turns == cycle % turns }
         val chunks = share(often, 1) + share(normal, 3) + share(slow, 6)
@@ -375,12 +376,12 @@ class TripService : Service() {
             return true
         }
 
-        suspend fun listen(defs: List<com.cardeck.app.data.PidDef>): Boolean {
-            val due = defs.filter { busRhythm.due(it.id, SystemClock.elapsedRealtime()) }
+        suspend fun readRare(defs: List<com.cardeck.app.data.PidDef>): Boolean {
+            val due = defs.filter { rareRhythm.due(it.id, SystemClock.elapsedRealtime()) }
             if (due.isEmpty()) return true
             val got = HashSet<String>()
             if (!read(due) { got += it }) return false
-            busRhythm.done(due.map { it.id }, got, SystemClock.elapsedRealtime())
+            due.forEach { rareRhythm.done(it.id, it.every, it.id in got, SystemClock.elapsedRealtime()) }
             return true
         }
 
@@ -393,8 +394,8 @@ class TripService : Service() {
                 // jamais pendant un chrono.
                 if (cycle % 4 == 0 && !obd.perfBusy) {
                     val cond = all.filter { it.id in setOf("std46", "std0F", "std33") }
-                    val (heard, asked) = cond.partition { it.can != null }
-                    if (!read(asked) || !listen(heard)) return
+                    val (seldom, asked) = cond.partition { it.every > 0 }
+                    if (!read(asked) || !readRare(seldom)) return
                 }
                 val end = System.currentTimeMillis() + 1500
                 var k = 0
@@ -407,13 +408,13 @@ class TripService : Service() {
             if (!read(chunk.flatten())) return
             if (!read(hot)) return
         }
-        listen(listened)
+        readRare(rare)
     }
 
     private fun startTrip(vehicleId: Long) {
         if (!withLocation && Perms.locationOk(this)) goForeground("Trajet en cours")
         watch.reset()
-        busRhythm.reset() // chaque trajet a ces données dès son départ
+        rareRhythm.reset() // chaque trajet a ces données dès son départ
         tripVehicle = vehicleId
         recorder = TripRecorder(this, cardeck.repo, vehicleId).also { it.begin() }
         recording = true
