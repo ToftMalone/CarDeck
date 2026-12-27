@@ -340,7 +340,7 @@ class TripService : Service() {
      * Les données moteur de [HOT_IDS] sont relues à chaque tour, et entre chaque paquet de 4 requêtes.
      * Les données du modèle qui changent vite (consommation) sont lues une fois par tour.
      * Les autres sont réparties sur 3 tours (chacune est lue un tour sur 3) ; les données lentes (compteurs,
-     * huile, carburant…) sur 6 tours : elles ne bougent presque pas. Celles qui demandent d'écouter le bus, une fois par minute.
+     * huile, carburant…) sur 6 tours : elles ne bougent presque pas. Celles qui demandent d'écouter le bus : voir [BusRhythm].
      */
     private suspend fun readEverything(v: com.cardeck.app.data.VehicleProfile, cycle: Int) {
         val obd = cardeck.obd
@@ -353,7 +353,7 @@ class TripService : Service() {
         val hot = all.filter { it.id in HOT_IDS && it.can == null && it.header == null }
         val (often, others) = all.filter { it !in hot }.partition { it.often }
         val (lazy, normal) = others.partition { it.slow }
-        // Écoute du bus : une fois par minute, à part des tours (voir [BusRhythm]).
+        // Écoute du bus : toutes les 1 à 5 minutes, à part des tours (voir [BusRhythm]).
         val (listened, slow) = lazy.partition { it.can != null }
         fun share(defs: List<com.cardeck.app.data.PidDef>, turns: Int) =
             defs.groupBy { it.request to it.header }.values.chunked(4).filterIndexed { i, _ -> i % turns == cycle % turns }

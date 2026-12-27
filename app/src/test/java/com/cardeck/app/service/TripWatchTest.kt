@@ -90,18 +90,21 @@ class TripWatchTest {
         assertNull(w.endedAt)
     }
 
-    @Test fun ecouteDuBusUneFoisParMinute() {
+    @Test fun rythmeDeLEcouteDuBus() {
         val b = BusRhythm()
-        val ids = listOf("km", "essence")
+        val ids = listOf("swift_odo", "std2F", "std46")
         assertTrue(ids.all { b.due(it, 5_000) })
-        b.done(ids, setOf("km"), 7_000)
-        assertFalse(b.due("km", 66_999))
-        assertTrue(b.due("km", 67_000))
+        b.done(ids, setOf("swift_odo", "std2F"), 7_000)
+        // Kilométrage : chaque minute. Carburant : toutes les 5 minutes.
+        assertFalse(b.due("swift_odo", 7_000 + min - 1))
+        assertTrue(b.due("swift_odo", 7_000 + min))
+        assertFalse(b.due("std2F", 7_000 + 5 * min - 1))
+        assertTrue(b.due("std2F", 7_000 + 5 * min))
         // Donnée manquée : un seul essai rapproché, puis le rythme normal.
-        assertTrue(b.due("essence", 17_000))
-        b.done(listOf("essence"), emptySet(), 19_000)
-        assertFalse(b.due("essence", 78_999))
-        assertTrue(b.due("essence", 79_000))
+        assertTrue(b.due("std46", 17_000))
+        b.done(listOf("std46"), emptySet(), 19_000)
+        assertFalse(b.due("std46", 19_000 + 5 * min - 1))
+        assertTrue(b.due("std46", 19_000 + 5 * min))
         // Nouveau trajet : tout est relu.
         b.reset()
         assertTrue(ids.all { b.due(it, 20_000) })

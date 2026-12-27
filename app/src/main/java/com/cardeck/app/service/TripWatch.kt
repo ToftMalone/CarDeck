@@ -112,8 +112,8 @@ internal class ContactPlan(private val known: Boolean, start: Long) {
 }
 
 /**
- * Données lentes lues en écoutant le bus (kilométrage, carburant, température extérieure) : une fois par minute. Pendant cette
- * écoute, jusqu'à 2 s, le boîtier ne répond à aucune question et le régime, la vitesse ou la pression ne sont pas relevés.
+ * Données lentes lues en écoutant le bus : le kilométrage chaque minute, le carburant et la température extérieure toutes les
+ * 5 minutes. Pendant cette écoute, jusqu'à 2 s, le boîtier ne répond à aucune question et le régime, la vitesse ou la pression ne sont pas relevés.
  */
 internal class BusRhythm {
     private val next = HashMap<String, Long>()
@@ -126,7 +126,7 @@ internal class BusRhythm {
         for (id in asked) {
             val again = id !in got && missed.add(id)
             if (!again) missed -= id
-            next[id] = now + if (again) RETRY_MS else PERIOD_MS
+            next[id] = now + if (again) RETRY_MS else if (id in EACH_MINUTE) MINUTE_MS else PERIOD_MS
         }
     }
 
@@ -134,7 +134,9 @@ internal class BusRhythm {
     fun reset() { next.clear(); missed.clear() }
 
     companion object {
-        const val PERIOD_MS = 60_000L
+        const val PERIOD_MS = 5 * 60_000L
+        const val MINUTE_MS = 60_000L
+        private val EACH_MINUTE = setOf("swift_odo")
         const val RETRY_MS = 10_000L
     }
 }
